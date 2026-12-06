@@ -1,0 +1,524 @@
+import AppKit
+
+/// 单个文档的编辑区：查找栏 + 文本视图（含行号）+ 状态栏
+final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuItemValidation {
+    let document: Document
+
+    private(set) var textView: EditorTextView!
+    private var scrollView: NSScrollView!
+    private var lineNumberView: LineNumberRulerView!
+    private let findBar = FindBarView()
+    private let statusBar = StatusBarView()
+    private let settings = EditorSettings.shared
+
+    private var lineIndex = LineIndex()
+    private var findMatches: [NSTextCheckingResult] = []
+    private var findRegex: NSRegularExpression?
+    private var needsFindRefresh = false
+
+    init(document: Document) {
+        self.document = document
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // MARK: 视图搭建
+
+    override func loadView() {
+        // TextKit 1：手动搭建 storage → layoutManager → container → textView
+        let layoutManager = NSLayoutManager()
+        layoutManager.allowsNonContiguousLayout = true
+        document.textStorage.addLayoutManager(layoutManager)
+
+        let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layoutManager.addTextContainer(container)
+
+        let textView = EditorTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.isVerticallyResizable = true
+        textView.autoresizingMask = [.width]
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.usesFindBar = false
+        textView.usesFontPanel = false
+        textView.smartInsertDeleteEnabled = false
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isAutomaticLinkDetectionEnabled = false
+        textView.isAutomaticDataDetectionEnabled = false
+        textView.isContinuousSpellCheckingEnabled = false
+        textView.isGrammarCheckingEnabled = false
+        textView.textContainerInset = NSSize(width: 2, height: 4)
+        textView.delegate = self
+        self.textView = textView
+
+        let scrollView = NSScrollView()
+        scrollView.borderType = .noBorder
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.documentView = textView
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        self.scrollView = scrollView
+
+        let ruler = LineNumberRulerView(textView: textView, scrollView: scrollView)
+        scrollView.verticalRulerView = ruler
+        scrollView.hasVerticalRuler = true
+        lineNumberView = ruler
+
+        findBar.delegate = self
+        findBar.isHidden = true
+
+        statusBar.lineEndingPopup.target = self
+        statusBar.lineEndingPopup.action = #selector(changeLineEnding(_:))
+        statusBar.encodingPopup.target = self
+        statusBar.encodingPopup.action = #selector(changeEncoding(_:))
+
+        // 根视图：查找栏（可隐藏）/ 编辑区 / 状态栏，手动约束便于切换查找栏
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
+        for subview in [findBar, scrollView, statusBar] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(subview)
+            NSLayoutConstraint.activate([
+                subview.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+                subview.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            ])
+        }
+        scrollTopToFindBar = scrollView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
+        scrollTopToRoot = scrollView.topAnchor.constraint(equalTo: root.topAnchor)
+        NSLayoutConstraint.activate([
+            findBar.topAnchor.constraint(equalTo: root.topAnchor),
+            scrollTopToRoot,
+            scrollView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            statusBar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
+        ])
+        view = root
+    }
+
+    private var scrollTopToFindBar: NSLayoutConstraint!
+    private var scrollTopToRoot: NSLayoutConstraint!
+
+    private func setFindBarVisible(_ visible: Bool) {
+        findBar.isHidden = !visible
+        scrollTopToRoot.isActive = !visible
+        scrollTopToFindBar.isActive = visible
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
+        center.addObserver(self, selector: #selector(documentDidReloadText(_:)), name: .documentDidReloadText, object: document)
+        center.addObserver(self, selector: #selector(documentFormatDidChange(_:)), name: .documentFormatDidChange, object: document)
+        center.addObserver(self, selector: #selector(storageDidProcessEditing(_:)), name: NSTextStorage.didProcessEditingNotification, object: document.textStorage)
+        center.addObserver(self, selector: #selector(scrollViewDidScroll(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+
+        rebuildLineIndex()
+        applySettings()
+        updateStatus()
+    }
+
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        applyAppearance()
+        view.window?.makeFirstResponder(textView)
+    }
+
+    // MARK: 设置 / 主题
+
+    private func applyAppearance() {
+        view.window?.appearance = settings.theme.appearance.flatMap { NSAppearance(named: $0) }
+    }
+
+    private func applySettings() {
+        let theme = settings.theme
+        let font = settings.font
+
+        applyAppearance()
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.tabStops = []
+        paragraph.defaultTabInterval = CGFloat(settings.tabWidth) * (" " as NSString).size(withAttributes: [.font: font]).width
+
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: theme.text,
+            .paragraphStyle: paragraph,
+        ]
+        textView.backgroundColor = theme.background
+        textView.insertionPointColor = theme.text
+        textView.selectedTextAttributes = [.backgroundColor: theme.selection]
+        textView.currentLineColor = theme.currentLine
+        textView.defaultParagraphStyle = paragraph
+        textView.typingAttributes = attributes
+        scrollView.backgroundColor = theme.background
+
+        let storage = document.textStorage
+        storage.beginEditing()
+        storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+        storage.endEditing()
+
+        lineNumberView.font = .monospacedDigitSystemFont(ofSize: max(8, font.pointSize - 1.5), weight: .regular)
+        lineNumberView.textColor = theme.lineNumber
+        lineNumberView.currentTextColor = theme.currentLineNumber
+        lineNumberView.backgroundColor = theme.background
+        scrollView.rulersVisible = settings.showsLineNumbers
+
+        setWrapsLines(settings.wrapsLines)
+        if !findBar.isHidden { scheduleFindRefresh() }
+    }
+
+    private func setWrapsLines(_ wraps: Bool) {
+        guard let container = textView.textContainer else { return }
+        let huge = CGFloat.greatestFiniteMagnitude
+        if wraps {
+            scrollView.hasHorizontalScroller = false
+            textView.isHorizontallyResizable = false
+            textView.autoresizingMask = [.width]
+            container.widthTracksTextView = true
+            textView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: textView.frame.height))
+            container.containerSize = NSSize(width: scrollView.contentSize.width, height: huge)
+        } else {
+            scrollView.hasHorizontalScroller = true
+            textView.isHorizontallyResizable = true
+            textView.autoresizingMask = []
+            container.widthTracksTextView = false
+            container.containerSize = NSSize(width: huge, height: huge)
+        }
+        textView.sizeToFit()
+    }
+
+    @objc private func settingsDidChange(_ notification: Notification) {
+        applySettings()
+    }
+
+    // MARK: 文本变化
+
+    @objc private func documentDidReloadText(_ notification: Notification) {
+        applySettings()
+    }
+
+    @objc private func documentFormatDidChange(_ notification: Notification) {
+        updateStatus()
+    }
+
+    @objc private func storageDidProcessEditing(_ notification: Notification) {
+        guard document.textStorage.editedMask.contains(.editedCharacters) else { return }
+        rebuildLineIndex()
+        if !findBar.isHidden { scheduleFindRefresh() }
+        // storage 处理编辑期间布局尚未更新，状态栏放到下一轮刷新
+        DispatchQueue.main.async { [weak self] in self?.updateStatus() }
+    }
+
+    @objc private func scrollViewDidScroll(_ notification: Notification) {
+        lineNumberView.needsDisplay = true
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+        lineNumberView.needsDisplay = true
+        updateStatus()
+    }
+
+    func undoManager(for view: NSTextView) -> UndoManager? {
+        document.undoManager
+    }
+
+    private func rebuildLineIndex() {
+        lineIndex = LineIndex(string: document.textStorage.string as NSString)
+        lineNumberView?.lineIndex = lineIndex
+    }
+
+    private func updateStatus() {
+        let text = document.textStorage.string as NSString
+        let selection = textView.selectedRange()
+        let location = min(selection.location, text.length)
+        let line = lineIndex.line(at: location)
+        let lineStart = lineIndex.start(ofLine: line)
+        let column = text.substring(with: NSRange(location: lineStart, length: location - lineStart)).count + 1
+
+        var status = "行 \(line + 1)  列 \(column)"
+        if selection.length > 0 {
+            let lastLine = lineIndex.line(at: max(selection.location, NSMaxRange(selection) - 1))
+            let lines = lastLine - line + 1
+            status += "  ·  已选 \(selection.length) 字符" + (lines > 1 ? "，\(lines) 行" : "")
+        }
+        status += "  ·  共 \(lineIndex.count) 行"
+        statusBar.positionLabel.stringValue = status
+        statusBar.update(lineEnding: document.lineEnding, encoding: document.fileEncoding)
+    }
+
+    // MARK: 换行符 / 编码
+
+    @objc func changeLineEnding(_ sender: Any?) {
+        guard let tag = Self.tag(of: sender), let ending = LineEnding(tag: tag) else { return }
+        document.setLineEnding(ending)
+    }
+
+    @objc func changeEncoding(_ sender: Any?) {
+        guard let tag = Self.tag(of: sender), FileEncoding.presets.indices.contains(tag) else {
+            updateStatus()
+            return
+        }
+        let target = FileEncoding.presets[tag]
+        guard target != document.fileEncoding else { return }
+
+        // 未修改的已存盘文件：询问是「按新编码重新解读」还是「转换为新编码」
+        if document.fileURL != nil, !document.isDocumentEdited, target.encoding != document.fileEncoding.encoding,
+           let window = view.window {
+            let alert = NSAlert()
+            alert.messageText = "切换为 \(target.name)"
+            alert.informativeText = "「重新解读」：用 \(target.name) 重新读取文件（用于修正乱码）。\n「转换」：保持文本内容，保存时使用 \(target.name)。"
+            alert.addButton(withTitle: "重新解读")
+            alert.addButton(withTitle: "转换")
+            alert.addButton(withTitle: "取消")
+            alert.beginSheetModal(for: window) { [weak self] response in
+                guard let self else { return }
+                switch response {
+                case .alertFirstButtonReturn:
+                    do { try self.document.reinterpret(as: target.encoding) } catch { self.presentError(error) }
+                case .alertSecondButtonReturn:
+                    self.convertEncoding(to: target)
+                default:
+                    break
+                }
+                self.updateStatus()
+            }
+            return
+        }
+        convertEncoding(to: target)
+    }
+
+    private func convertEncoding(to target: FileEncoding) {
+        if target.encode(document.textStorage.string) == nil {
+            let alert = NSAlert()
+            alert.messageText = "部分字符无法用 \(target.name) 表示"
+            alert.informativeText = "仍然切换的话，保存时会失败。建议使用 UTF-8。"
+            alert.addButton(withTitle: "取消")
+            alert.addButton(withTitle: "仍然切换")
+            if let window = view.window {
+                alert.beginSheetModal(for: window) { [weak self] response in
+                    if response == .alertSecondButtonReturn { self?.document.setFileEncoding(target) }
+                    self?.updateStatus()
+                }
+            }
+            return
+        }
+        document.setFileEncoding(target)
+    }
+
+    private static func tag(of sender: Any?) -> Int? {
+        if let popup = sender as? NSPopUpButton { return popup.selectedTag() }
+        if let item = sender as? NSMenuItem { return item.tag }
+        return nil
+    }
+
+    // MARK: 查找菜单动作
+
+    @objc func showFind(_ sender: Any?) {
+        openFindBar(replace: false)
+    }
+
+    @objc func showReplace(_ sender: Any?) {
+        openFindBar(replace: true)
+    }
+
+    @objc func findNextMatch(_ sender: Any?) {
+        if findBar.query.isEmpty { return openFindBar(replace: false) }
+        refreshFindMatchesIfNeeded()
+        selectMatch(forward: true)
+    }
+
+    @objc func findPreviousMatch(_ sender: Any?) {
+        if findBar.query.isEmpty { return openFindBar(replace: false) }
+        refreshFindMatchesIfNeeded()
+        selectMatch(forward: false)
+    }
+
+    @objc func useSelectionForFind(_ sender: Any?) {
+        let selection = textView.selectedRange()
+        guard selection.length > 0 else { return }
+        findBar.findField.stringValue = (document.textStorage.string as NSString).substring(with: selection)
+        if findBar.isHidden { setFindBarVisible(true); findBar.isReplaceVisible = false }
+        refreshFindMatches()
+    }
+
+    private func openFindBar(replace: Bool) {
+        let selection = textView.selectedRange()
+        if selection.length > 0, selection.length < 500 {
+            let selected = (document.textStorage.string as NSString).substring(with: selection)
+            if !selected.contains("\n") { findBar.findField.stringValue = selected }
+        }
+        setFindBarVisible(true)
+        findBar.isReplaceVisible = replace
+        findBar.focusFindField()
+        refreshFindMatches()
+    }
+
+    // MARK: 查找实现
+
+    private func scheduleFindRefresh() {
+        guard !needsFindRefresh else { return }
+        needsFindRefresh = true
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshFindMatchesIfNeeded()
+        }
+    }
+
+    private func refreshFindMatchesIfNeeded() {
+        if needsFindRefresh { refreshFindMatches() }
+    }
+
+    private func clearFindHighlights() {
+        guard let layoutManager = textView.layoutManager else { return }
+        let fullRange = NSRange(location: 0, length: document.textStorage.length)
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: fullRange)
+    }
+
+    /// 重新计算所有匹配并高亮
+    private func refreshFindMatches() {
+        needsFindRefresh = false
+        clearFindHighlights()
+        findMatches = []
+        findRegex = nil
+
+        let query = findBar.query
+        guard !query.isEmpty, !findBar.isHidden else {
+            findBar.setStatus("")
+            return
+        }
+        do {
+            findRegex = try TextSearch.regex(pattern: query, options: findBar.options)
+        } catch {
+            findBar.setStatus("正则有误", isError: true)
+            return
+        }
+
+        let string = document.textStorage.string
+        findMatches = findRegex!.matches(in: string, range: NSRange(location: 0, length: (string as NSString).length))
+
+        if let layoutManager = textView.layoutManager {
+            let color = settings.theme.findHighlight
+            for match in findMatches.prefix(10_000) where match.range.length > 0 {
+                layoutManager.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: match.range)
+            }
+        }
+        updateFindStatus()
+    }
+
+    private func updateFindStatus() {
+        let total = findMatches.count
+        guard total > 0 else {
+            findBar.setStatus(findBar.query.isEmpty ? "" : "无结果", isError: !findBar.query.isEmpty)
+            return
+        }
+        let selection = textView.selectedRange()
+        if let index = findMatches.firstIndex(where: { $0.range == selection }) {
+            findBar.setStatus("\(index + 1)/\(total)")
+        } else {
+            findBar.setStatus("\(total) 个")
+        }
+    }
+
+    private func selectMatch(forward: Bool) {
+        let candidates = findMatches.map(\.range).filter { $0.length > 0 }
+        guard !candidates.isEmpty else { NSSound.beep(); return }
+        let selection = textView.selectedRange()
+        let target: NSRange
+        if forward {
+            target = candidates.first(where: { $0.location >= NSMaxRange(selection) && $0 != selection }) ?? candidates[0]
+        } else {
+            target = candidates.last(where: { NSMaxRange($0) <= selection.location && $0 != selection }) ?? candidates[candidates.count - 1]
+        }
+        select(range: target)
+    }
+
+    private func select(range: NSRange) {
+        textView.setSelectedRange(range)
+        textView.scrollRangeToVisible(range)
+        textView.showFindIndicator(for: range)
+        updateFindStatus()
+    }
+
+    private func replacementString(for match: NSTextCheckingResult, in string: String) -> String {
+        guard let regex = findRegex else { return "" }
+        let template = TextSearch.template(for: findBar.replacement, options: findBar.options)
+        return regex.replacementString(for: match, in: string, offset: 0, template: template)
+    }
+}
+
+// MARK: - FindBarViewDelegate
+
+extension EditorViewController: FindBarViewDelegate {
+    func findBarQueryDidChange(_ findBar: FindBarView) {
+        refreshFindMatches()
+        // 增量查找：从当前选区起点开始找第一个匹配
+        let selection = textView.selectedRange()
+        if let match = findMatches.map(\.range).first(where: { $0.length > 0 && $0.location >= selection.location })
+            ?? findMatches.map(\.range).first(where: { $0.length > 0 }) {
+            select(range: match)
+        }
+    }
+
+    func findBar(_ findBar: FindBarView, findForward forward: Bool) {
+        refreshFindMatchesIfNeeded()
+        selectMatch(forward: forward)
+    }
+
+    func findBarReplace(_ findBar: FindBarView) {
+        refreshFindMatchesIfNeeded()
+        let string = document.textStorage.string
+        let selection = textView.selectedRange()
+        if let match = findMatches.first(where: { $0.range == selection }) {
+            let replacement = replacementString(for: match, in: string)
+            let caret = NSRange(location: selection.location + (replacement as NSString).length, length: 0)
+            textView.replace(ranges: [selection], with: [replacement], selectedRanges: [caret], actionName: "替换")
+            refreshFindMatches()
+        }
+        selectMatch(forward: true)
+    }
+
+    func findBarReplaceAll(_ findBar: FindBarView) {
+        refreshFindMatches()
+        guard !findMatches.isEmpty else { NSSound.beep(); return }
+        let string = document.textStorage.string
+        let ranges = findMatches.map(\.range)
+        let replacements = findMatches.map { replacementString(for: $0, in: string) }
+        let count = ranges.count
+        textView.replace(ranges: ranges, with: replacements, actionName: "全部替换")
+        refreshFindMatches()
+        findBar.setStatus("已替换 \(count) 处")
+    }
+
+    func findBarClose(_ findBar: FindBarView) {
+        setFindBarVisible(false)
+        clearFindHighlights()
+        findMatches = []
+        view.window?.makeFirstResponder(textView)
+    }
+}
+
+// MARK: - 菜单校验
+
+extension EditorViewController {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(changeLineEnding(_:)):
+            menuItem.state = menuItem.tag == document.lineEnding.tag ? .on : .off
+        case #selector(changeEncoding(_:)):
+            menuItem.state = menuItem.tag == document.fileEncoding.presetTag ? .on : .off
+        case #selector(useSelectionForFind(_:)):
+            return textView.selectedRange().length > 0
+        default:
+            break
+        }
+        return true
+    }
+}

@@ -1,0 +1,93 @@
+import AppKit
+
+extension Notification.Name {
+    /// 文本被整体替换（打开 / 还原 / 重新解读编码）
+    static let documentDidReloadText = Notification.Name("FlaxDocumentDidReloadText")
+    /// 编码或换行符改变
+    static let documentFormatDidChange = Notification.Name("FlaxDocumentFormatDidChange")
+}
+
+final class Document: NSDocument {
+    /// 文本内容（内部换行统一为 LF）
+    let textStorage = NSTextStorage()
+
+    private(set) var fileEncoding: FileEncoding = .utf8
+    private(set) var lineEnding: LineEnding = .lf
+
+    override class var autosavesInPlace: Bool { true }
+
+    override func makeWindowControllers() {
+        addWindowController(DocumentWindowController(document: self))
+    }
+
+    // MARK: 读写
+
+    override func read(from data: Data, ofType typeName: String) throws {
+        let (string, encoding) = FileEncoding.detect(data)
+        load(string: string, encoding: encoding)
+    }
+
+    override func data(ofType typeName: String) throws -> Data {
+        let text = textStorage.string.converting(to: lineEnding)
+        guard let data = fileEncoding.encode(text) else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding, userInfo: [
+                NSLocalizedDescriptionKey: "无法用 \(fileEncoding.name) 编码保存",
+                NSLocalizedRecoverySuggestionErrorKey: "文本中有该编码无法表示的字符，请换一种编码（如 UTF-8）后再保存。",
+            ])
+        }
+        return data
+    }
+
+    override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
+        savePanel.allowsOtherFileTypes = true
+        savePanel.isExtensionHidden = false
+        return true
+    }
+
+    override var shouldRunSavePanelWithAccessoryView: Bool { false }
+
+    private func load(string: String, encoding: FileEncoding) {
+        fileEncoding = encoding
+        lineEnding = LineEnding.detect(in: string) ?? .lf
+        let normalized = string.normalizingLineEndings()
+        textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: normalized)
+        NotificationCenter.default.post(name: .documentDidReloadText, object: self)
+        NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+    }
+
+    // MARK: 编码 / 换行符
+
+    /// 修改保存时使用的换行符（可撤销）
+    func setLineEnding(_ newValue: LineEnding) {
+        guard newValue != lineEnding else { return }
+        let old = lineEnding
+        undoManager?.registerUndo(withTarget: self) { $0.setLineEnding(old) }
+        undoManager?.setActionName("更改换行符")
+        lineEnding = newValue
+        NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+    }
+
+    /// 修改保存时使用的编码（文本不变，可撤销）
+    func setFileEncoding(_ newValue: FileEncoding) {
+        guard newValue != fileEncoding else { return }
+        let old = fileEncoding
+        undoManager?.registerUndo(withTarget: self) { $0.setFileEncoding(old) }
+        undoManager?.setActionName("更改编码")
+        fileEncoding = newValue
+        NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+    }
+
+    /// 用指定编码重新读取磁盘上的文件（用于识别错误时纠正）
+    func reinterpret(as encoding: String.Encoding) throws {
+        guard let url = fileURL else { return }
+        let data = try Data(contentsOf: url)
+        guard let (string, fileEncoding) = FileEncoding.decode(data, as: encoding) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding, userInfo: [
+                NSLocalizedDescriptionKey: "无法用 \(String.localizedName(of: encoding)) 解读该文件",
+            ])
+        }
+        undoManager?.removeAllActions()
+        load(string: string, encoding: fileEncoding)
+        updateChangeCount(.changeCleared)
+    }
+}
