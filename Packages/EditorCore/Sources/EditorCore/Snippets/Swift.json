@@ -1,0 +1,99 @@
+{
+  "snippets": [
+    {
+      "name": "func",
+      "prefix": "func",
+      "body": [
+        "func ${1:name}(${2}) ${3:-> ${4:Void} }{",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "guard let",
+      "prefix": "guard",
+      "body": [
+        "guard let ${1:value} = ${2:optional} else {",
+        "\t${3:return}",
+        "}",
+        "$0"
+      ]
+    },
+    {
+      "name": "if let",
+      "prefix": "iflet",
+      "body": [
+        "if let ${1:value} = ${2:optional} {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "for in",
+      "prefix": "for",
+      "body": [
+        "for ${1:item} in ${2:items} {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "switch",
+      "prefix": "switch",
+      "body": [
+        "switch ${1:value} {",
+        "case ${2:pattern}:",
+        "\t$0",
+        "default:",
+        "\tbreak",
+        "}"
+      ]
+    },
+    {
+      "name": "struct",
+      "prefix": "struct",
+      "body": [
+        "struct ${1:Name} {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "class",
+      "prefix": "class",
+      "body": [
+        "final class ${1:Name} {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "extension",
+      "prefix": "ext",
+      "body": [
+        "extension ${1:Type} {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "MARK",
+      "prefix": "mark",
+      "body": [
+        "// MARK: - ${1:Section}"
+      ]
+    },
+    {
+      "name": "do catch",
+      "prefix": "do",
+      "body": [
+        "do {",
+        "\t${1:try work()}",
+        "} catch {",
+        "\t${2:print(error)}",
+        "}"
+      ]
+    }
+  ],
+  "scope": "Swift"
+}

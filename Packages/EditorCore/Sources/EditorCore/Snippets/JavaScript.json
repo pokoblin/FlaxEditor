@@ -1,0 +1,80 @@
+{
+  "snippets": [
+    {
+      "name": "function",
+      "prefix": "fn",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "function ${1:name}(${2}) {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "箭头函数",
+      "prefix": "af",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "const ${1:name} = (${2}) => {",
+        "\t$0",
+        "};"
+      ]
+    },
+    {
+      "name": "console.log",
+      "prefix": "log",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "console.log(${1:${SELECTION}});$0"
+      ]
+    },
+    {
+      "name": "for of",
+      "prefix": "for",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "for (const ${1:item} of ${2:items}) {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "import",
+      "prefix": "imp",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "import { ${2:name} } from \"${1:module}\";$0"
+      ]
+    },
+    {
+      "name": "try catch",
+      "prefix": "try",
+      "scope": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "body": [
+        "try {",
+        "\t${1}",
+        "} catch (${2:error}) {",
+        "\t$0",
+        "}"
+      ]
+    }
+  ]
+}

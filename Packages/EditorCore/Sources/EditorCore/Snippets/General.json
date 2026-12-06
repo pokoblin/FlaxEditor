@@ -1,0 +1,18 @@
+{
+  "snippets": [
+    {
+      "name": "日期",
+      "prefix": "date",
+      "body": [
+        "${DATE}$0"
+      ]
+    },
+    {
+      "name": "时间",
+      "prefix": "now",
+      "body": [
+        "${DATE} ${TIME}$0"
+      ]
+    }
+  ]
+}

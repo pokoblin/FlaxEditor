@@ -1,0 +1,58 @@
+{
+  "snippets": [
+    {
+      "name": "代码块",
+      "prefix": "code",
+      "body": [
+        "```${1:lang}",
+        "${0:${SELECTION}}",
+        "```"
+      ]
+    },
+    {
+      "name": "表格",
+      "prefix": "table",
+      "body": [
+        "| ${1:列 1} | ${2:列 2} |",
+        "| --- | --- |",
+        "| ${3} | ${4} |",
+        "$0"
+      ]
+    },
+    {
+      "name": "链接",
+      "prefix": "link",
+      "body": [
+        "[${1:${SELECTION:文字}}](${2:url})$0"
+      ]
+    },
+    {
+      "name": "图片",
+      "prefix": "img",
+      "body": [
+        "![${1:说明}](${2:path})$0"
+      ]
+    },
+    {
+      "name": "任务列表",
+      "prefix": "todo",
+      "body": [
+        "- [ ] ${1:任务}",
+        "- [ ] ${2:任务}$0"
+      ]
+    },
+    {
+      "name": "折叠块",
+      "prefix": "details",
+      "body": [
+        "<details>",
+        "<summary>${1:标题}</summary>",
+        "",
+        "$0",
+        "",
+        "</details>"
+      ]
+    }
+  ],
+  "scope": "Markdown"
+}

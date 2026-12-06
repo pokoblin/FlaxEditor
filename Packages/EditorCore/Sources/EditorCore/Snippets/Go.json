@@ -1,0 +1,44 @@
+{
+  "snippets": [
+    {
+      "name": "func",
+      "prefix": "func",
+      "body": [
+        "func ${1:name}(${2}) ${3:error }{",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "if err",
+      "prefix": "iferr",
+      "body": [
+        "if err != nil {",
+        "\treturn ${1:err}",
+        "}",
+        "$0"
+      ]
+    },
+    {
+      "name": "main",
+      "prefix": "main",
+      "body": [
+        "package main",
+        "",
+        "func main() {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "for range",
+      "prefix": "for",
+      "body": [
+        "for ${1:_}, ${2:v} := range ${3:items} {",
+        "\t$0",
+        "}"
+      ]
+    }
+  ],
+  "scope": "Go"
+}

@@ -1,0 +1,43 @@
+{
+  "snippets": [
+    {
+      "name": "fn",
+      "prefix": "fn",
+      "body": [
+        "fn ${1:name}(${2}) ${3:-> ${4:()} }{",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "test",
+      "prefix": "test",
+      "body": [
+        "#[test]",
+        "fn ${1:it_works}() {",
+        "\t$0",
+        "}"
+      ]
+    },
+    {
+      "name": "match",
+      "prefix": "match",
+      "body": [
+        "match ${1:value} {",
+        "\t${2:pattern} => ${3:todo!()},",
+        "\t_ => $0,",
+        "}"
+      ]
+    },
+    {
+      "name": "impl",
+      "prefix": "impl",
+      "body": [
+        "impl ${1:Type} {",
+        "\t$0",
+        "}"
+      ]
+    }
+  ],
+  "scope": "Rust"
+}
