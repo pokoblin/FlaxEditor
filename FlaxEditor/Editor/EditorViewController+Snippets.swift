@@ -64,7 +64,9 @@ final class SnippetStore {
 
 // MARK: - 编辑器接入
 
-extension EditorViewController: EditorSnippetSource {
+extension EditorViewController: EditorTextSource {
+    var editingRules: EditingRules { document.syntax?.editing ?? .plainText }
+
     func snippet(matchingTextBefore text: String) -> Snippet? {
         SnippetStore.shared.library.match(textBeforeCaret: text, language: document.syntax?.name)
     }
@@ -86,8 +88,6 @@ extension EditorViewController: EditorSnippetSource {
         }
         return variables
     }
-
-    var snippetIndentUnit: String { indentUnit }
 
     /// 「文本 › 插入片段」里的菜单项
     @objc func insertSnippetFromMenu(_ sender: NSMenuItem) {

@@ -19,7 +19,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private let statusBar = StatusBarView()
     private let settings = EditorSettings.shared
 
-    private var highlighter: SyntaxHighlighter!
+    private(set) var highlighter: SyntaxHighlighter!
+    private(set) var folding: FoldingController!
+    /// 缩进单位的缓存（判断要扫全文，两秒内复用）
+    var indentUnitCache: (unit: String, date: Date)?
     private lazy var outlinePalette = OutlinePaletteController { [weak self] item in self?.jump(to: item) }
     /// 当前文档的大纲（后台随高亮一起提取）
     private(set) var outline: [OutlineItem] = []
@@ -50,6 +53,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         layoutManager.addTextContainer(container)
 
         let textView = EditorTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
+        let folding = FoldingController(layoutManager: layoutManager)
+        textView.folding = folding
+        self.folding = folding
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isVerticallyResizable = true
@@ -70,7 +76,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.isGrammarCheckingEnabled = false
         textView.textContainerInset = NSSize(width: 2, height: 4)
         textView.delegate = self
-        textView.snippetSource = self
+        textView.textSource = self
         self.textView = textView
 
         let scrollView = NSScrollView()
@@ -85,6 +91,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         scrollView.verticalRulerView = ruler
         scrollView.hasVerticalRuler = true
         lineNumberView = ruler
+        ruler.folding = folding
+        folding.onChange = { [weak self] in
+            guard let self else { return }
+            self.textView.needsDisplay = true
+            self.lineNumberView.needsDisplay = true
+        }
 
         findBar.delegate = self
         findBar.isHidden = true
@@ -147,7 +159,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             self.outline = items
             NotificationCenter.default.post(name: .editorOutlineDidChange, object: self)
         }
+        highlighter.onFoldRegionsChange = { [weak self] regions in self?.folding.setRegions(regions) }
         highlighter.definition = document.syntax
+        highlighter.textDidReload()
         statusBar.update(syntax: document.syntax)
 
         rebuildLineIndex()
@@ -245,6 +259,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func documentDidReloadText(_ notification: Notification) {
         textView.resetEditingState()
+        folding.reset()
         applySettings()
         highlighter.textDidReload()
     }
@@ -282,6 +297,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
+        if folding.hasFolds {
+            // 编辑时选区先于折叠位置调整，等这一轮处理完再判断选区是否进了折叠
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                for selection in self.textView.cursorSelections { self.folding.reveal(selection.range) }
+            }
+        }
+        updateBracketHighlight()
         lineNumberView.needsDisplay = true
         updateStatus()
         NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)
@@ -645,6 +668,7 @@ extension EditorViewController {
             return textView.selectedRange().length > 0
         default:
             if let valid = validateTextCommand(menuItem) { return valid }
+            if let valid = validateFoldingCommand(menuItem) { return valid }
         }
         return true
     }

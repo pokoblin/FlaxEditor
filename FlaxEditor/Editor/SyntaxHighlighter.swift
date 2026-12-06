@@ -23,12 +23,25 @@ final class SyntaxHighlighter {
             parsedRange = NSRange(location: 0, length: 0)
             clearAll()
             if definition == nil { onOutlineChange?([]) }
+            protectedCache = nil
             invalidate(delay: 0)
         }
     }
 
     /// 大纲更新（主线程回调）
     var onOutlineChange: (([OutlineItem]) -> Void)?
+    /// 可折叠块更新（主线程回调；纯文本也按缩进计算）
+    var onFoldRegionsChange: (([FoldRegion]) -> Void)?
+
+    /// 注释、字符串等区间（括号匹配时跳过）；分词结果与当前文本一致时才有
+    var protectedRanges: [NSRange]? {
+        guard tokensVersion == version.value else { return nil }
+        if let protectedCache { return protectedCache }
+        let ranges = SyntaxDefinition.protectedRanges(tokens)
+        protectedCache = ranges
+        return ranges
+    }
+    private var protectedCache: [NSRange]?
 
     var colors: [TokenKind: NSColor] = [:] {
         didSet { applyVisible() }
@@ -84,7 +97,7 @@ final class SyntaxHighlighter {
     // MARK: 解析
 
     private func parse() {
-        guard let definition else { return }
+        guard let definition else { return parseFoldsOnly() }
         let length = storage.length
         let range: NSRange
         if length <= Self.fullParseLimit {
@@ -103,13 +116,33 @@ final class SyntaxHighlighter {
             let result = definition.tokenize(text, in: range, isCancelled: cancelled)
             // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
             let outline = cancelled() ? [] : definition.outline(text, tokens: result, tabWidth: tabWidth, isCancelled: cancelled)
+            let folds = cancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
+                                                           skipping: SyntaxDefinition.protectedRanges(result), isCancelled: cancelled)
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition === definition else { return }
                 self.onOutlineChange?(outline)
+                self.onFoldRegionsChange?(folds)
+                self.protectedCache = nil
                 self.tokens = result
                 self.tokensVersion = current
                 self.parsedRange = range
                 self.applyVisible()
+            }
+        }
+    }
+
+    /// 纯文本：只按缩进算折叠块
+    private func parseFoldsOnly() {
+        guard onFoldRegionsChange != nil, storage.length <= Self.fullParseLimit else { return }
+        let text = (storage.string as NSString).copy() as! NSString
+        let current = version.value
+        let counter = version
+        let tabWidth = EditorSettings.shared.tabWidth
+        queue.async { [weak self] in
+            let folds = Folding.regions(in: text, tabWidth: tabWidth, isCancelled: { counter.value != current })
+            DispatchQueue.main.async {
+                guard let self, counter.value == current, self.definition == nil else { return }
+                self.onFoldRegionsChange?(folds)
             }
         }
     }

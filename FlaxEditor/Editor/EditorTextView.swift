@@ -32,9 +32,22 @@ final class EditorTextView: NSTextView {
     /// 片段占位符跳转
     private(set) var snippetSession: SnippetSession?
     /// 片段查找与变量，由编辑器控制器提供
-    weak var snippetSource: EditorSnippetSource?
+    weak var textSource: EditorTextSource?
 
     var tabWidth: Int { EditorSettings.shared.tabWidth }
+
+    /// 代码折叠（由编辑器控制器创建，同时是 layoutManager 的代理）
+    var folding: FoldingController?
+
+    /// 括号配对高亮：光标旁的括号和它的配对；找不到配对时 unmatched 为 true
+    var bracketHighlight: (ranges: [NSRange], unmatched: Bool)? {
+        didSet {
+            guard oldValue?.ranges != bracketHighlight?.ranges || oldValue?.unmatched != bracketHighlight?.unmatched else { return }
+            for range in (oldValue?.ranges ?? []) + (bracketHighlight?.ranges ?? []) {
+                if let rect = glyphRect(for: range) { setNeedsDisplay(rect.insetBy(dx: -3, dy: -3)) }
+            }
+        }
+    }
 
     // MARK: - 选区
 
@@ -135,6 +148,59 @@ final class EditorTextView: NSTextView {
             }
         }
         drawSnippetPlaceholders(in: rect)
+        drawBracketHighlight(in: rect)
+        drawFoldPlaceholders(in: rect)
+    }
+
+    /// 字符区间的矩形（视图坐标）
+    private func glyphRect(for range: NSRange) -> NSRect? {
+        guard let layoutManager, let textContainer, NSMaxRange(range) <= (textStorage?.length ?? 0) else { return nil }
+        let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        guard glyphs.length > 0 else { return nil }
+        return layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
+            .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+    }
+
+    private func drawBracketHighlight(in rect: NSRect) {
+        guard let bracketHighlight else { return }
+        let base = bracketHighlight.unmatched ? NSColor.systemRed : (insertionPointColor ?? .textColor)
+        for range in bracketHighlight.ranges {
+            guard let box = glyphRect(for: range)?.insetBy(dx: -0.5, dy: 1), box.intersects(rect) else { continue }
+            let path = NSBezierPath(roundedRect: box, xRadius: 2, yRadius: 2)
+            base.withAlphaComponent(bracketHighlight.unmatched ? 0.25 : 0.14).setFill()
+            path.fill()
+            base.withAlphaComponent(bracketHighlight.unmatched ? 0.6 : 0.4).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
+
+    /// 折叠处的「⋯」占位矩形
+    func foldPlaceholderRects() -> [(rect: NSRect, fold: FoldRegion)] {
+        guard let folding else { return [] }
+        return folding.outermost.compactMap { fold in
+            guard var rect = glyphRect(for: NSRange(location: fold.range.location, length: 1)) else { return nil }
+            rect.size.width = FoldingController.placeholderWidth
+            return (rect.insetBy(dx: 3, dy: 2), fold)
+        }
+    }
+
+    private func drawFoldPlaceholders(in rect: NSRect) {
+        guard folding?.hasFolds == true else { return }
+        let color = insertionPointColor ?? .textColor
+        let font = NSFont.systemFont(ofSize: max(9, (self.font?.pointSize ?? 13) - 2), weight: .bold)
+        for (box, _) in foldPlaceholderRects() where box.intersects(rect) {
+            let path = NSBezierPath(roundedRect: box, xRadius: 3, yRadius: 3)
+            color.withAlphaComponent(0.12).setFill()
+            path.fill()
+            color.withAlphaComponent(0.35).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+            let label = "⋯" as NSString
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.withAlphaComponent(0.7)]
+            let size = label.size(withAttributes: attributes)
+            label.draw(at: NSPoint(x: box.midX - size.width / 2, y: box.midY - size.height / 2), withAttributes: attributes)
+        }
     }
 
     /// 各空光标所在行的矩形（有非空选区时不高亮）
@@ -288,6 +354,7 @@ final class EditorTextView: NSTextView {
     override func didChangeText() {
         if let changes = pendingChanges {
             pendingChanges = nil
+            folding?.adjust(for: changes)
             if undoManager?.isUndoing == true || undoManager?.isRedoing == true {
                 snippetSession = nil
             } else {
@@ -316,24 +383,13 @@ final class EditorTextView: NSTextView {
 
     // MARK: - 输入
 
-    /// 回车时沿用当前行的缩进
+    /// 回车：沿用当前行缩进，按语言规则多缩进一级，在空括号中间展开成三行
     override func insertNewline(_ sender: Any?) {
-        guard let storage = textStorage else { return super.insertNewline(sender) }
-        if let multiSelections {
-            perform(MultiCursor.insertNewline(storage.string as NSString, at: multiSelections), actionName: "输入")
-            return
-        }
-        let text = storage.string as NSString
-        let selection = selectedRange()
-        let lineStart = text.lineRange(for: NSRange(location: selection.location, length: 0)).location
-        var end = lineStart
-        while end < selection.location {
-            let char = text.character(at: end)
-            guard char == 0x20 || char == 0x09 else { break }
-            end += 1
-        }
-        let indent = text.substring(with: NSRange(location: lineStart, length: end - lineStart))
-        insertText("\n" + indent, replacementRange: selection)
+        guard let storage = textStorage, !hasMarkedText() else { return super.insertNewline(sender) }
+        let rules = textSource?.editingRules
+        let edit = SmartIndent.newline(in: storage.string as NSString, at: cursorSelections, rules: rules,
+                                       indentUnit: textSource?.indentUnit ?? "\t")
+        perform(edit, actionName: "输入")
     }
 
     /// 输入 / 粘贴 / 拖放进来的文本统一为 LF；多光标时在每个光标处输入
@@ -362,10 +418,38 @@ final class EditorTextView: NSTextView {
                 markedSelectionIndex = nil
                 if selections.indices.contains(index) { selections[index] = TextSelection(range: marked) }
             }
-            perform(MultiCursor.insert(text, at: selections), actionName: "输入")
+            if !isUnmarking, let edit = typingEdit(text, selections: selections) {
+                perform(edit, actionName: "输入")
+            } else {
+                perform(MultiCursor.insert(text, at: selections), actionName: "输入")
+            }
+            return
+        }
+        // 键盘输入的单个字符：自动补全括号、跳过右括号、减少缩进
+        if !isUnmarking, !hasMarkedText(), replacementRange.location == NSNotFound,
+           let edit = typingEdit(text, selections: cursorSelections) {
+            perform(edit, actionName: "输入")
             return
         }
         super.insertText(text, replacementRange: replacementRange)
+    }
+
+    private func typingEdit(_ text: String, selections: [TextSelection]) -> MultiCursor.Edit? {
+        guard text.count == 1, let textSource else { return nil }
+        return TypingAssist.insert(text, in: string as NSString, at: selections, rules: textSource.editingRules,
+                                   autoPair: Self.autoPairsBrackets, indentUnit: textSource.indentUnit, tabWidth: tabWidth)
+    }
+
+    // MARK: 自动补全括号开关
+
+    private static let autoPairKey = "autoPairBrackets"
+
+    static var autoPairsBrackets: Bool {
+        UserDefaults.standard.object(forKey: autoPairKey) as? Bool ?? true
+    }
+
+    @objc func toggleAutoPairing(_ sender: Any?) {
+        UserDefaults.standard.set(!Self.autoPairsBrackets, forKey: Self.autoPairKey)
     }
 
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -441,6 +525,12 @@ final class EditorTextView: NSTextView {
     // MARK: 删除
 
     override func deleteBackward(_ sender: Any?) {
+        // 空的一对括号 / 引号中间退格时两边一起删
+        if Self.autoPairsBrackets, !hasMarkedText(), let rules = textSource?.editingRules,
+           let edit = TypingAssist.deleteBackward(in: string as NSString, at: cursorSelections, rules: rules) {
+            perform(edit, actionName: "删除")
+            return
+        }
         multiDelete(MultiCursor.deleteBackward) ?? super.deleteBackward(sender)
     }
 
@@ -615,6 +705,11 @@ final class EditorTextView: NSTextView {
             trackColumnSelection(from: event)
             return
         }
+        let point = convert(event.locationInWindow, from: nil)
+        if let hit = foldPlaceholderRects().first(where: { $0.rect.contains(point) }) {
+            folding?.unfold(hit.fold)
+            return
+        }
         snippetSession = nil
         super.mouseDown(with: event)
     }
@@ -679,10 +774,10 @@ final class EditorTextView: NSTextView {
         while indentEnd < target.location, [0x20, 0x09].contains(text.character(at: indentEnd)) { indentEnd += 1 }
         let indent = text.substring(with: NSRange(location: lineStart, length: indentEnd - lineStart))
 
-        var variables = snippetSource?.snippetVariables() ?? [:]
+        var variables = textSource?.snippetVariables() ?? [:]
         variables["SELECTION"] = selected
         let expanded = SnippetParser.expand(snippet.body, indent: indent,
-                                            indentUnit: snippetSource?.snippetIndentUnit ?? "\t",
+                                            indentUnit: textSource?.indentUnit ?? "\t",
                                             variables: variables)
         guard replace(ranges: [target], with: [expanded.text], actionName: "插入片段") else { return }
         let session = SnippetSession(expanded: expanded, offset: target.location)
@@ -697,11 +792,11 @@ final class EditorTextView: NSTextView {
     /// 光标前是某个片段的前缀时展开它
     private func expandSnippetBeforeCaret() -> Bool {
         let selection = selectedRange()
-        guard selection.length == 0, let snippetSource else { return false }
+        guard selection.length == 0, let textSource else { return false }
         let text = string as NSString
         let lineStart = text.lineRange(for: NSRange(location: selection.location, length: 0)).location
         let before = text.substring(with: NSRange(location: lineStart, length: selection.location - lineStart))
-        guard let snippet = snippetSource.snippet(matchingTextBefore: before) else { return false }
+        guard let snippet = textSource.snippet(matchingTextBefore: before) else { return false }
         let prefixLength = (snippet.prefix as NSString).length
         insertSnippet(snippet, replacing: NSRange(location: selection.location - prefixLength, length: prefixLength))
         return true
@@ -743,17 +838,23 @@ final class EditorTextView: NSTextView {
             return cursorSelections.contains { !$0.isEmpty }
         case #selector(singleCursor(_:)):
             return multiSelections != nil
+        case #selector(toggleAutoPairing(_:)):
+            (item as? NSMenuItem)?.state = Self.autoPairsBrackets ? .on : .off
+            return true
         default:
             return super.validateUserInterfaceItem(item)
         }
     }
 }
 
-/// 编辑器给文本视图提供的片段信息
-protocol EditorSnippetSource: AnyObject {
+/// 编辑器给文本视图提供的语言相关信息
+protocol EditorTextSource: AnyObject {
+    /// 当前语言的配对与缩进规则（纯文本为 EditingRules.plainText）
+    var editingRules: EditingRules { get }
+    /// 文档的缩进单位（制表符或若干空格）
+    var indentUnit: String { get }
     /// 光标前同一行的文本以某个片段前缀结尾时返回该片段
     func snippet(matchingTextBefore text: String) -> Snippet?
     /// 片段变量（不含 SELECTION）
     func snippetVariables() -> [String: String]
-    var snippetIndentUnit: String { get }
 }

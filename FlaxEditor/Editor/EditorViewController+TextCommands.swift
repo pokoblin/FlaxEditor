@@ -145,6 +145,13 @@ extension EditorViewController {
 
     /// 缩进单位：文中以制表符缩进的行多于以空格缩进的行时用制表符，否则用 tabWidth 个空格
     var indentUnit: String {
+        if let cache = indentUnitCache, Date().timeIntervalSince(cache.date) < 2 { return cache.unit }
+        let unit = computeIndentUnit()
+        indentUnitCache = (unit, Date())
+        return unit
+    }
+
+    private func computeIndentUnit() -> String {
         var tabs = 0, spaces = 0
         (text as NSString).enumerateLines { line, stop in
             if line.hasPrefix("\t") { tabs += 1 } else if line.hasPrefix("  ") { spaces += 1 }

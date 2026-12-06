@@ -98,6 +98,12 @@ enum MainMenu {
         cursors.addItem(.separator())
         cursors.addItem(item("回到单个光标", #selector(tv.singleCursor(_:))))
         menu.addItem(submenuItem(cursors))
+
+        let brackets = NSMenu(title: "括号")
+        brackets.addItem(item("跳到匹配括号", #selector(EditorViewController.jumpToMatchingBracket(_:)), "m", [.control]))
+        brackets.addItem(item("选中括号内内容", #selector(EditorViewController.selectInsideBrackets(_:)), "b", [.command, .shift]))
+        menu.addItem(submenuItem(brackets))
+        menu.addItem(item("自动补全括号", #selector(tv.toggleAutoPairing(_:))))
         return menu
     }
 
@@ -194,6 +200,15 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
+
+        let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
+        let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
+        let folding = NSMenu(title: "折叠")
+        folding.addItem(item("折叠", #selector(EditorViewController.foldCurrentBlock(_:)), left, [.command, .option]))
+        folding.addItem(item("展开", #selector(EditorViewController.unfoldCurrentBlock(_:)), right, [.command, .option]))
+        folding.addItem(item("全部折叠", #selector(EditorViewController.foldAllBlocks(_:)), left, [.command, .option, .shift]))
+        folding.addItem(item("全部展开", #selector(EditorViewController.unfoldAllBlocks(_:)), right, [.command, .option, .shift]))
+        menu.addItem(submenuItem(folding))
         menu.addItem(.separator())
         menu.addItem(item("放大", #selector(AppDelegate.increaseFontSize(_:)), "="))
         menu.addItem(item("缩小", #selector(AppDelegate.decreaseFontSize(_:)), "-"))

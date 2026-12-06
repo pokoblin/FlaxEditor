@@ -19,6 +19,12 @@ final class LineNumberRulerView: NSRulerView {
 
     private var textView: NSTextView? { clientView as? NSTextView }
 
+    /// 代码折叠：行号右侧画折叠三角，点击折叠 / 展开；被折叠的行不画行号
+    weak var folding: FoldingController? {
+        didSet { updateThickness() }
+    }
+    private static let foldColumnWidth: CGFloat = 12
+
     init(textView: NSTextView, scrollView: NSScrollView) {
         super.init(scrollView: scrollView, orientation: .verticalRuler)
         clientView = textView
@@ -35,7 +41,7 @@ final class LineNumberRulerView: NSRulerView {
     private func updateThickness() {
         let digits = max(3, String(lineIndex.count).count)
         let digitWidth = ("8" as NSString).size(withAttributes: [.font: font]).width
-        let thickness = ceil(digitWidth * CGFloat(digits) + 14)
+        let thickness = ceil(digitWidth * CGFloat(digits) + 14 + (folding == nil ? 0 : Self.foldColumnWidth))
         if abs(ruleThickness - thickness) > 0.5 { ruleThickness = thickness }
     }
 
@@ -54,12 +60,19 @@ final class LineNumberRulerView: NSRulerView {
         let currentLine = textView.selectedRanges.count == 1 && textView.selectedRange().length == 0
             ? lineIndex.line(at: textView.selectedRange().location) : -1
         let fontHeight = font.ascender - font.descender
-        let rightPadding: CGFloat = 6
+        let foldWidth = folding == nil ? 0 : Self.foldColumnWidth
+        let rightPadding: CGFloat = 6 + foldWidth
 
         var line = lineIndex.line(at: charRange.location)
         while line < lineIndex.count {
             let start = lineIndex.start(ofLine: line)
             if start > NSMaxRange(charRange) { break }
+            // 前一个换行被折叠隐藏的行不显示，直接跳到折叠之后
+            if start > 0, let hidden = folding?.hiddenRange(containing: start - 1) {
+                let next = lineIndex.line(at: NSMaxRange(hidden))
+                line = max(line + 1, next + (lineIndex.start(ofLine: next) <= NSMaxRange(hidden) ? 1 : 0))
+                continue
+            }
 
             let fragment: NSRect
             if start < length {
@@ -84,7 +97,49 @@ final class LineNumberRulerView: NSRulerView {
                 y: y + (min(fragment.height, fontHeight * 1.6) - fontHeight) / 2
             )
             label.draw(at: point, withAttributes: attributes)
+            if let folding, folding.region(headerStart: start) != nil {
+                drawFoldMarker(folded: folding.isFolded(headerStart: start),
+                               in: NSRect(x: ruleThickness - foldWidth - 1, y: y, width: foldWidth,
+                                          height: min(fragment.height, fontHeight * 1.6)))
+            }
             line += 1
         }
+    }
+
+    /// 折叠三角：展开时向下，折叠后向右
+    private func drawFoldMarker(folded: Bool, in rect: NSRect) {
+        let size: CGFloat = 6
+        let center = NSPoint(x: rect.midX, y: rect.midY)
+        let path = NSBezierPath()
+        if folded {
+            path.move(to: NSPoint(x: center.x - size * 0.35, y: center.y - size / 2))
+            path.line(to: NSPoint(x: center.x + size * 0.5, y: center.y))
+            path.line(to: NSPoint(x: center.x - size * 0.35, y: center.y + size / 2))
+        } else {
+            path.move(to: NSPoint(x: center.x - size / 2, y: center.y - size * 0.35))
+            path.line(to: NSPoint(x: center.x + size / 2, y: center.y - size * 0.35))
+            path.line(to: NSPoint(x: center.x, y: center.y + size * 0.5))
+        }
+        path.close()
+        (folded ? currentTextColor : textColor).setFill()
+        path.fill()
+    }
+
+    // MARK: 点击折叠栏
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let folding, let textView, let layoutManager = textView.layoutManager, let container = textView.textContainer,
+              point.x >= ruleThickness - Self.foldColumnWidth - 2 else { return super.mouseDown(with: event) }
+        let textPoint = convert(point, to: textView)
+        let y = textPoint.y - textView.textContainerOrigin.y
+        guard layoutManager.numberOfGlyphs > 0 else { return }
+        let glyph = layoutManager.glyphIndex(for: NSPoint(x: 0, y: y), in: container)
+        let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        guard y >= fragment.minY, y < fragment.maxY else { return }
+        let location = layoutManager.characterIndexForGlyph(at: glyph)
+        let lineStart = lineIndex.start(ofLine: lineIndex.line(at: location))
+        guard folding.region(headerStart: lineStart) != nil else { return }
+        folding.toggle(headerStart: lineStart)
     }
 }
