@@ -1,4 +1,5 @@
 import Foundation
+import EditorCore
 
 /// 文件夹内搜索的一处命中
 struct LineMatch {

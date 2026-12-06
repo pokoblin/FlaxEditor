@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 /// 左侧行号栏（TextKit 1）
 final class LineNumberRulerView: NSRulerView {

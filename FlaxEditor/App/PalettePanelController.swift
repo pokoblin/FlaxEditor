@@ -135,6 +135,13 @@ final class PalettePanelController: NSObject, NSTextFieldDelegate, NSTableViewDa
         }
     }
 
+    /// 选中某一行（如大纲中光标所在项）
+    func select(row: Int) {
+        guard rows.indices.contains(row) else { return }
+        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        tableView.scrollRowToVisible(row)
+    }
+
     // MARK: 输入
 
     func controlTextDidChange(_ obj: Notification) {

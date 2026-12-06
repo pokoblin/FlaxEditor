@@ -121,6 +121,7 @@ enum MainMenu {
         menu.addItem(item("删除行尾空白", #selector(vc.trimTrailingWhitespace(_:))))
         menu.addItem(item("删除空行", #selector(vc.removeBlankLines(_:))))
         menu.addItem(item("过滤行…", #selector(vc.filterLines(_:))))
+        menu.addItem(item("通过 Shell 命令过滤…", #selector(vc.filterThroughShell(_:)), "|", [.command, .option]))
         menu.addItem(.separator())
 
         let caseMenu = NSMenu(title: "大小写")
@@ -170,6 +171,7 @@ enum MainMenu {
         let menu = NSMenu(title: "显示")
         menu.addItem(item("命令面板…", #selector(AppDelegate.showCommandPalette(_:)), "p", [.command, .shift]))
         menu.addItem(item("隐藏侧栏", #selector(ProjectWindowController.toggleProjectSidebar(_:)), "s", [.command, .control]))
+        menu.addItem(item("跳转到符号…", #selector(EditorViewController.showOutlinePalette(_:)), "6", [.control]))
         menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))

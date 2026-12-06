@@ -1,10 +1,12 @@
 import AppKit
 
-/// 侧栏：顶部「文件 / 搜索」切换，下方是文件树或文件夹内搜索
+/// 侧栏：顶部「文件 / 大纲 / 搜索」切换
 final class SidebarViewController: NSViewController {
     let fileTree: FileTreeViewController
     let search = ProjectSearchViewController()
-    private let modeControl = NSSegmentedControl(labels: ["文件", "搜索"], trackingMode: .selectOne, target: nil, action: nil)
+    let outline = OutlineViewController()
+    private let modeControl = NSSegmentedControl(labels: ["文件", "大纲", "搜索"], trackingMode: .selectOne, target: nil, action: nil)
+    private enum Mode { static let files = 0, outline = 1, search = 2 }
     private let container = NSView()
 
     init(rootURL: URL) {
@@ -40,7 +42,7 @@ final class SidebarViewController: NSViewController {
         ])
         view = root
 
-        for child in [fileTree, search] as [NSViewController] {
+        for child in [fileTree, outline, search] as [NSViewController] {
             addChild(child)
             child.view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(child.view)
@@ -56,17 +58,22 @@ final class SidebarViewController: NSViewController {
 
     @objc private func modeChanged(_ sender: NSSegmentedControl) {
         setMode(sender.selectedSegment)
-        if sender.selectedSegment == 1 { search.focusField() }
+        if sender.selectedSegment == Mode.search { search.focusField() }
     }
 
     private func setMode(_ index: Int) {
         modeControl.selectedSegment = index
-        fileTree.view.isHidden = index != 0
-        search.view.isHidden = index != 1
+        fileTree.view.isHidden = index != Mode.files
+        outline.view.isHidden = index != Mode.outline
+        search.view.isHidden = index != Mode.search
+    }
+
+    func showOutline() {
+        setMode(Mode.outline)
     }
 
     func showSearch(query: String?) {
-        setMode(1)
+        setMode(Mode.search)
         if let query { search.setQuery(query) }
         search.focusField()
     }

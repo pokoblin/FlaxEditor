@@ -1,6 +1,13 @@
 import AppKit
 import EditorCore
 
+extension Notification.Name {
+    /// 编辑器的大纲更新（object 为 EditorViewController）
+    static let editorOutlineDidChange = Notification.Name("FlaxEditorOutlineDidChange")
+    /// 编辑器的光标移动（object 为 EditorViewController）
+    static let editorSelectionDidChange = Notification.Name("FlaxEditorSelectionDidChange")
+}
+
 /// 单个文档的编辑区：查找栏 + 文本视图（含行号）+ 状态栏
 final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuItemValidation {
     let document: Document
@@ -13,10 +20,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private let settings = EditorSettings.shared
 
     private var highlighter: SyntaxHighlighter!
+    private lazy var outlinePalette = OutlinePaletteController { [weak self] item in self?.jump(to: item) }
+    /// 当前文档的大纲（后台随高亮一起提取）
+    private(set) var outline: [OutlineItem] = []
     private var lineIndex = LineIndex()
     private var findMatches: [NSTextCheckingResult] = []
     private var findRegex: NSRegularExpression?
     private var needsFindRefresh = false
+    private var findRefreshWork: DispatchWorkItem?
 
     init(document: Document) {
         self.document = document
@@ -130,6 +141,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         highlighter = SyntaxHighlighter(textView: textView, storage: document.textStorage)
         highlighter.colors = settings.theme.syntaxColors
+        highlighter.onOutlineChange = { [weak self] items in
+            guard let self, items != self.outline else { return }
+            self.outline = items
+            NotificationCenter.default.post(name: .editorOutlineDidChange, object: self)
+        }
         highlighter.definition = document.syntax
         statusBar.update(syntax: document.syntax)
 
@@ -242,7 +258,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func storageDidProcessEditing(_ notification: Notification) {
         guard document.textStorage.editedMask.contains(.editedCharacters) else { return }
-        rebuildLineIndex()
+        // 行索引按编辑范围增量更新，大文件不必每次整篇重扫
+        let storage = document.textStorage
+        lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.string as NSString)
+        lineNumberView.lineIndex = lineIndex
         highlighter.textDidChange()
         // 改到首行（如新文档里写下 #!）时重新识别语言
         let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max
@@ -257,11 +276,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     @objc private func scrollViewDidScroll(_ notification: Notification) {
         lineNumberView.needsDisplay = true
         highlighter?.visibleRangeDidChange()
+        if !findBar.isHidden, !needsFindRefresh { applyFindHighlights() }
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
         lineNumberView.needsDisplay = true
         updateStatus()
+        NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)
     }
 
     func undoManager(for view: NSTextView) -> UndoManager? {
@@ -290,6 +311,30 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         status += "  ·  共 \(lineIndex.count) 行"
         statusBar.positionLabel.stringValue = status
         statusBar.update(lineEnding: document.lineEnding, encoding: document.fileEncoding)
+    }
+
+    // MARK: 大纲
+
+    /// 光标所在的大纲项（光标所在行上的项也算，哪怕光标在名称前面）
+    var currentOutlineIndex: Int? {
+        guard !outline.isEmpty else { return nil }
+        let text = document.textStorage.string as NSString
+        let location = min(textView.selectedRange().location, text.length)
+        var lineEnd = 0
+        text.getLineStart(nil, end: nil, contentsEnd: &lineEnd, for: NSRange(location: location, length: 0))
+        return outlineIndex(at: max(location, lineEnd - 1), in: outline)
+    }
+
+    /// 跳到大纲项：选中名称并滚动到可见
+    func jump(to item: OutlineItem) {
+        reveal(range: item.range)
+    }
+
+    @objc func showOutlinePalette(_ sender: Any?) {
+        guard let window = view.window else { return }
+        outlinePalette.show(items: outline, current: currentOutlineIndex, attachedTo: window) { [weak self] location in
+            (self?.lineIndex.line(at: location) ?? 0) + 1
+        }
     }
 
     // MARK: 语法
@@ -413,11 +458,39 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     // MARK: 查找实现
 
+    /// 编辑后刷新匹配。大文件打字时推迟到停顿之后，避免每次按键都全文匹配。
     private func scheduleFindRefresh() {
-        guard !needsFindRefresh else { return }
         needsFindRefresh = true
-        DispatchQueue.main.async { [weak self] in
+        findRefreshWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
             self?.refreshFindMatchesIfNeeded()
+        }
+        findRefreshWork = work
+        let delay = document.textStorage.length > Self.largeTextLength ? 0.3 : 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private static let largeTextLength = 300_000
+
+    /// 给可见区附近的匹配加背景色；全部匹配可能有上万处，只在滚动到时才上色
+    private func applyFindHighlights() {
+        guard !findMatches.isEmpty, let layoutManager = textView.layoutManager,
+              let range = textView.visibleCharacterRange(margin: 4_000) else { return }
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
+        let color = settings.theme.findHighlight
+        var low = 0, high = findMatches.count
+        while low < high {
+            let mid = (low + high) / 2
+            if NSMaxRange(findMatches[mid].range) <= range.location { low = mid + 1 } else { high = mid }
+        }
+        let end = NSMaxRange(range)
+        var index = low
+        while index < findMatches.count, findMatches[index].range.location < end {
+            let match = findMatches[index].range
+            if match.length > 0 {
+                layoutManager.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: NSIntersectionRange(match, range))
+            }
+            index += 1
         }
     }
 
@@ -434,6 +507,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 重新计算所有匹配并高亮
     private func refreshFindMatches() {
         needsFindRefresh = false
+        findRefreshWork?.cancel()
         clearFindHighlights()
         findMatches = []
         findRegex = nil
@@ -453,12 +527,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let string = document.textStorage.string
         findMatches = findRegex!.matches(in: string, range: NSRange(location: 0, length: (string as NSString).length))
 
-        if let layoutManager = textView.layoutManager {
-            let color = settings.theme.findHighlight
-            for match in findMatches.prefix(10_000) where match.range.length > 0 {
-                layoutManager.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: match.range)
-            }
-        }
+        applyFindHighlights()
         updateFindStatus()
     }
 
@@ -565,6 +634,8 @@ extension EditorViewController {
             menuItem.state = menuItem.tag == document.fileEncoding.presetTag ? .on : .off
         case #selector(changeSyntax(_:)):
             menuItem.state = (menuItem.representedObject as? String) == document.syntax?.name ? .on : .off
+        case #selector(showOutlinePalette(_:)):
+            return !outline.isEmpty
         case #selector(useSelectionForFind(_:)):
             return textView.selectedRange().length > 0
         default:

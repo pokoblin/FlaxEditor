@@ -152,6 +152,32 @@ extension EditorViewController {
         return tabs > spaces ? "\t" : String(repeating: " ", count: EditorSettings.shared.tabWidth)
     }
 
+    // MARK: Shell 过滤
+
+    @objc func filterThroughShell(_ sender: Any?) {
+        guard let window = view.window, textView.isEditable else { NSSound.beep(); return }
+        let string = text as NSString
+        let selection = textView.selectedRange()
+        let target = selection.length > 0 ? selection : NSRange(location: 0, length: string.length)
+        let original = string.substring(with: target)
+        let directory = ProjectWindowController.owner(of: document)?.rootURL
+            ?? document.fileURL?.deletingLastPathComponent()
+        let sheet = ShellFilterSheetController(input: original, scope: selection.length > 0 ? "选区" : "全文",
+                                               directory: directory) { [weak self] output in
+            guard let self else { return }
+            // sheet 期间文本不会被改动，这里再核对一次以防万一
+            guard (self.text as NSString).length >= NSMaxRange(target),
+                  (self.text as NSString).substring(with: target) == original else { NSSound.beep(); return }
+            let length = (output as NSString).length
+            let newSelection = selection.length > 0
+                ? NSRange(location: target.location, length: length)
+                : NSRange(location: min(selection.location, length), length: 0)
+            self.textView.replace(ranges: [target], with: [output], selectedRanges: [newSelection], actionName: "Shell 过滤")
+            self.textView.scrollRangeToVisible(newSelection)
+        }
+        sheet.beginSheet(for: window)
+    }
+
     // MARK: 大小写
 
     @objc func convertToUppercase(_ sender: Any?) { changeCase(.upper, "转为大写") }

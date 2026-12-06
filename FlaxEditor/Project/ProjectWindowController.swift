@@ -137,6 +137,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
             let editor = editors[key] ?? EditorViewController(document: document)
             editors[key] = editor
             editorContainer.show(editor)
+            sidebar.outline.editor = editor
             window?.makeFirstResponder(editor.textView)
             updateTitle()
         }
@@ -239,6 +240,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         documents = []
         editors = [:]
+        sidebar.outline.editor = nil
         DispatchQueue.main.async { Self.all.removeAll { $0 === self } }
     }
 }

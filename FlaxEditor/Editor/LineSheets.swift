@@ -65,14 +65,14 @@ class CompactSheetController: NSWindowController, NSTextFieldDelegate {
     func performConfirm() -> Bool { true }
     func updatePreview() {}
 
-    @objc private func confirm(_ sender: Any?) {
+    @objc func confirm(_ sender: Any?) {
         guard performConfirm() else { NSSound.beep(); return }
         end()
     }
 
-    @objc private func cancel(_ sender: Any?) { end() }
+    @objc func cancel(_ sender: Any?) { end() }
 
-    private func end() {
+    func end() {
         guard let window else { return }
         sheetParent?.endSheet(window)
     }
