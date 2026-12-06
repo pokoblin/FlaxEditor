@@ -66,5 +66,6 @@
       "name": 1,
       "kind": "function"
     }
-  ]
+  ],
+  "indent": {}
 }

@@ -46,6 +46,8 @@ public final class SyntaxDefinition: @unchecked Sendable {
     public let blockComment: BlockComment?
     public let rules: [SyntaxRule]
     public let outlineRules: [OutlineRule]
+    /// 自动补全的配对和缩进规则
+    public internal(set) var editing: EditingRules = .standard
 
     private let regex: NSRegularExpression?
     /// rules[i] 在合并正则中的捕获组序号
@@ -186,6 +188,12 @@ public struct SyntaxFile: Decodable {
         public var end: String
     }
 
+    /// 缩进规则：increase 匹配光标前的文本时回车多缩进一级；decrease 在输入后匹配当前行时少缩进一级
+    public struct Indent: Decodable {
+        public var increase: String?
+        public var decrease: String?
+    }
+
     public var name: String
     public var extensions: [String]
     public var filenames: [String]
@@ -194,6 +202,10 @@ public struct SyntaxFile: Decodable {
     public var blockComment: Block?
     public var rules: [TokenKind: [Rule]]
     public var outline: [Outline]
+    /// 自动补全的配对，如 ["()", "[]", "{}", "\"\""]；省略时用默认配对
+    public var pairs: [String]?
+    /// 省略时按括号缩进
+    public var indent: Indent?
 
     private struct Key: CodingKey {
         var stringValue: String
@@ -212,6 +224,8 @@ public struct SyntaxFile: Decodable {
         lineComment = try container.decodeIfPresent(String.self, forKey: Key("lineComment"))
         blockComment = try container.decodeIfPresent(Block.self, forKey: Key("blockComment"))
         outline = try container.decodeIfPresent([Outline].self, forKey: Key("outline")) ?? []
+        pairs = try container.decodeIfPresent([String].self, forKey: Key("pairs"))
+        indent = try container.decodeIfPresent(Indent.self, forKey: Key("indent"))
         var rules: [TokenKind: [Rule]] = [:]
         for kind in TokenKind.allCases {
             if let list = try container.decodeIfPresent([Rule].self, forKey: Key(kind.jsonKey)) {
@@ -243,11 +257,26 @@ public struct SyntaxFile: Decodable {
             return OutlineRule(regex: regex, nameGroup: spec.name ?? 1, kind: spec.kind,
                                levelGroup: spec.level, matchesInComments: spec.inComments ?? false)
         }
-        return SyntaxDefinition(
+        let definition = SyntaxDefinition(
             name: name, extensions: extensions, fileNames: filenames, interpreters: interpreters,
             lineComment: lineComment,
             blockComment: blockComment.map { SyntaxDefinition.BlockComment(begin: $0.begin, end: $0.end) },
             rules: compiled, outlineRules: outlineRules)
+        func compile(_ pattern: String?, _ key: String) throws -> NSRegularExpression? {
+            guard let pattern, !pattern.isEmpty else { return nil }
+            guard let regex = try? NSRegularExpression(pattern: pattern) else {
+                throw InvalidRule(description: "\(name)：indent.\(key) 正则无效：\(pattern)")
+            }
+            return regex
+        }
+        var editing = EditingRules.standard
+        if let pairs { editing.pairs = EditingRules.pairs(pairs) }
+        if let indent {
+            editing.increaseIndent = try compile(indent.increase, "increase")
+            editing.decreaseIndent = try compile(indent.decrease, "decrease")
+        }
+        definition.editing = editing
+        return definition
     }
 
     public struct InvalidRule: Error, CustomStringConvertible {

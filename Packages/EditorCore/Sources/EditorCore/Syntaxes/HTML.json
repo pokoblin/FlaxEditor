@@ -45,5 +45,9 @@
     {
       "regex": "</?[A-Za-z][\\w:.-]*|/?>"
     }
-  ]
+  ],
+  "indent": {
+    "increase": "(<(?!/|!|\\?)(?!(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)\\b)[^>]*[^/]>|[{(\\[])\\s*$",
+    "decrease": "^\\s*(</|[}\\])])"
+  }
 }

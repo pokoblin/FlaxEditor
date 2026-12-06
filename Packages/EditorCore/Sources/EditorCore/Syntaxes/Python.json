@@ -172,5 +172,9 @@
       "name": 1,
       "kind": "function"
     }
-  ]
+  ],
+  "indent": {
+    "increase": "(:|[{(\\[])\\s*(#.*)?$",
+    "decrease": "^\\s*(elif|else|except|finally)\\b[^:]*:\\s*(#.*)?$"
+  }
 }
