@@ -21,6 +21,8 @@ final class LineNumberRulerView: NSRulerView {
     init(textView: NSTextView, scrollView: NSScrollView) {
         super.init(scrollView: scrollView, orientation: .verticalRuler)
         clientView = textView
+        // macOS 14 起 NSView 默认不裁剪到 bounds，背景填充会盖住右侧的文本区
+        clipsToBounds = true
         updateThickness()
     }
 
@@ -38,7 +40,7 @@ final class LineNumberRulerView: NSRulerView {
 
     override func drawHashMarksAndLabels(in rect: NSRect) {
         backgroundColor.setFill()
-        rect.fill()
+        rect.intersection(bounds).fill()
 
         guard let textView, let layoutManager = textView.layoutManager,
               let textContainer = textView.textContainer, let storage = textView.textStorage else { return }
