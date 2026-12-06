@@ -41,6 +41,8 @@ enum MainMenu {
         let menu = NSMenu(title: "文件")
         menu.addItem(item("新建", #selector(NSDocumentController.newDocument(_:)), "n"))
         menu.addItem(item("打开…", #selector(NSDocumentController.openDocument(_:)), "o"))
+        menu.addItem(item("打开文件夹…", #selector(DocumentController.openFolder(_:)), "o", [.command, .shift]))
+        menu.addItem(item("快速打开…", #selector(ProjectWindowController.quickOpen(_:)), "p"))
 
         let recent = NSMenuItem(title: "打开最近使用", action: nil, keyEquivalent: "")
         let recentMenu = NSMenu(title: "打开最近使用")
@@ -77,6 +79,8 @@ enum MainMenu {
         find.addItem(item("查找下一个", #selector(EditorViewController.findNextMatch(_:)), "g"))
         find.addItem(item("查找上一个", #selector(EditorViewController.findPreviousMatch(_:)), "g", [.command, .shift]))
         find.addItem(item("用所选内容查找", #selector(EditorViewController.useSelectionForFind(_:)), "e"))
+        find.addItem(.separator())
+        find.addItem(item("在文件夹中查找…", #selector(ProjectWindowController.showProjectSearch(_:)), "f", [.command, .shift]))
         menu.addItem(submenuItem(find))
         return menu
     }
@@ -104,6 +108,8 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "显示")
+        menu.addItem(item("隐藏侧栏", #selector(ProjectWindowController.toggleProjectSidebar(_:)), "s", [.command, .control]))
+        menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
         menu.addItem(.separator())

@@ -1,0 +1,33 @@
+import AppKit
+
+/// 文件夹走项目窗口；项目文件夹内的文件在对应项目窗口中打开
+final class DocumentController: NSDocumentController {
+    override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
+                               completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+            ProjectWindowController.open(folder: url)
+            completionHandler(nil, false, CocoaError(.userCancelled))
+            return
+        }
+        guard displayDocument, let project = ProjectWindowController.project(containing: url) else {
+            return super.openDocument(withContentsOf: url, display: displayDocument, completionHandler: completionHandler)
+        }
+        super.openDocument(withContentsOf: url, display: false) { document, wasOpen, error in
+            if let document = document as? Document { project.show(document) }
+            completionHandler(document, wasOpen, error)
+        }
+    }
+
+    @objc func openFolder(_ sender: Any?) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "打开"
+        panel.message = "选择要作为项目打开的文件夹"
+        panel.begin { response in
+            guard response == .OK else { return }
+            panel.urls.forEach { ProjectWindowController.open(folder: $0) }
+        }
+    }
+}

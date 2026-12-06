@@ -1,0 +1,272 @@
+import AppKit
+
+/// 文件树节点；children 为 nil 表示尚未加载（懒加载）
+final class FileNode {
+    let url: URL
+    let name: String
+    let isDirectory: Bool
+    weak var parent: FileNode?
+    var children: [FileNode]?
+
+    init(url: URL, name: String, isDirectory: Bool, parent: FileNode?) {
+        self.url = url
+        self.name = name
+        self.isDirectory = isDirectory
+        self.parent = parent
+    }
+
+    var path: String { url.path }
+}
+
+/// 侧栏文件树
+final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+    var onOpenFile: ((URL) -> Void)?
+
+    private let root: FileNode
+    /// 已加载子项的目录：路径 → 节点（文件变化时按路径定位）
+    private var loadedDirectories: [String: FileNode] = [:]
+    private let outlineView = NSOutlineView()
+    private var isRevealing = false
+
+    private static let folderImage = symbol("folder")
+    private static let fileImage = symbol("doc")
+
+    init(rootURL: URL) {
+        root = FileNode(url: rootURL, name: rootURL.lastPathComponent, isDirectory: true, parent: nil)
+        super.init(nibName: nil, bundle: nil)
+        loadChildren(of: root)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func loadView() {
+        let column = NSTableColumn(identifier: .init("name"))
+        column.resizingMask = .autoresizingMask
+        outlineView.addTableColumn(column)
+        outlineView.outlineTableColumn = column
+        outlineView.headerView = nil
+        outlineView.style = .sourceList
+        outlineView.rowSizeStyle = .custom
+        outlineView.rowHeight = 20
+        outlineView.indentationPerLevel = 12
+        outlineView.intercellSpacing = NSSize(width: 0, height: 0)
+        outlineView.backgroundColor = .clear
+        outlineView.dataSource = self
+        outlineView.delegate = self
+        outlineView.target = self
+        outlineView.action = #selector(rowClicked(_:))
+        outlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+
+        let menu = NSMenu()
+        menu.delegate = self
+        outlineView.menu = menu
+
+        let scrollView = NSScrollView()
+        scrollView.documentView = outlineView
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        view = scrollView
+    }
+
+    // MARK: 加载
+
+    private func loadChildren(of node: FileNode) {
+        let entries = ProjectFiles.contents(of: node.url)
+        let existing = Dictionary((node.children ?? []).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let children = entries.map { entry -> FileNode in
+            if let old = existing[entry.name], old.isDirectory == entry.isDirectory { return old }
+            return FileNode(url: entry.url, name: entry.name, isDirectory: entry.isDirectory, parent: node)
+        }
+        let kept = Set(children.map { ObjectIdentifier($0) })
+        for old in node.children ?? [] where !kept.contains(ObjectIdentifier(old)) { forget(old) }
+        node.children = children
+        loadedDirectories[node.path] = node
+    }
+
+    private func forget(_ node: FileNode) {
+        loadedDirectories[node.path] = nil
+        node.children?.forEach(forget)
+    }
+
+    private func item(for node: FileNode) -> Any? { node === root ? nil : node }
+
+    // MARK: 文件变化
+
+    func refresh(directories: [String], needsRescan: Bool) {
+        let selected = selectedNode?.path
+        let expanded = expandedPaths()
+
+        let targets: [FileNode] = needsRescan
+            ? Array(loadedDirectories.values)
+            : Set(directories).compactMap { loadedDirectories[$0] }
+        guard !targets.isEmpty else { return }
+        // 先处理浅层目录，避免已被移除的深层节点被重复刷新
+        for node in targets.sorted(by: { $0.path.count < $1.path.count }) where loadedDirectories[node.path] === node {
+            loadChildren(of: node)
+            outlineView.reloadItem(item(for: node), reloadChildren: true)
+        }
+
+        restoreExpanded(expanded)
+        if let selected, let node = findLoadedNode(path: selected) {
+            select(node)
+        }
+    }
+
+    private func expandedPaths() -> Set<String> {
+        var result = Set<String>()
+        for row in 0..<outlineView.numberOfRows {
+            if let node = outlineView.item(atRow: row) as? FileNode, outlineView.isItemExpanded(node) {
+                result.insert(node.path)
+            }
+        }
+        return result
+    }
+
+    private func restoreExpanded(_ paths: Set<String>) {
+        for path in paths.sorted(by: { $0.count < $1.count }) {
+            if let node = findLoadedNode(path: path), !outlineView.isItemExpanded(node) {
+                outlineView.expandItem(node)
+            }
+        }
+    }
+
+    /// 在已加载的节点中按路径查找
+    private func findLoadedNode(path: String) -> FileNode? {
+        let parentPath = (path as NSString).deletingLastPathComponent
+        return loadedDirectories[parentPath]?.children?.first { $0.path == path }
+    }
+
+    // MARK: 定位当前文件
+
+    func reveal(_ url: URL) {
+        let path = ProjectFiles.canonicalURL(url).path
+        guard ProjectFiles.path(path, isInside: root.path), path != root.path else { return }
+        let components = String(path.dropFirst(root.path.count + 1)).split(separator: "/").map(String.init)
+
+        var node = root
+        for (index, name) in components.enumerated() {
+            if node.children == nil { loadChildren(of: node) }
+            guard let next = node.children?.first(where: { $0.name == name }) else { return }
+            if index < components.count - 1 {
+                if next.children == nil { loadChildren(of: next) }
+                outlineView.expandItem(next)
+            }
+            node = next
+        }
+        select(node)
+    }
+
+    private func select(_ node: FileNode) {
+        let row = outlineView.row(forItem: node)
+        guard row >= 0 else { return }
+        isRevealing = true
+        outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        outlineView.scrollRowToVisible(row)
+        isRevealing = false
+    }
+
+    private var selectedNode: FileNode? {
+        outlineView.item(atRow: outlineView.selectedRow) as? FileNode
+    }
+
+    // MARK: 点击
+
+    @objc private func rowClicked(_ sender: Any?) {
+        guard let node = outlineView.item(atRow: outlineView.clickedRow) as? FileNode, node.isDirectory else { return }
+        if outlineView.isItemExpanded(node) {
+            outlineView.collapseItem(node)
+        } else {
+            outlineView.expandItem(node)
+        }
+    }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) {
+        guard !isRevealing, let node = selectedNode, !node.isDirectory else { return }
+        onOpenFile?(node.url)
+    }
+
+    // MARK: 右键菜单
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard outlineView.clickedRow >= 0 else { return }
+        menu.addItem(withTitle: "在 Finder 中显示", action: #selector(revealInFinder(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "拷贝路径", action: #selector(copyPath(_:)), keyEquivalent: "").target = self
+    }
+
+    private var clickedNode: FileNode? {
+        outlineView.item(atRow: outlineView.clickedRow) as? FileNode
+    }
+
+    @objc private func revealInFinder(_ sender: Any?) {
+        guard let node = clickedNode else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([node.url])
+    }
+
+    @objc private func copyPath(_ sender: Any?) {
+        guard let node = clickedNode else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(node.path, forType: .string)
+    }
+
+    // MARK: 数据源
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        let node = (item as? FileNode) ?? root
+        if node.children == nil { loadChildren(of: node) }
+        return node.children?.count ?? 0
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        let node = (item as? FileNode) ?? root
+        if node.children == nil { loadChildren(of: node) }
+        return node.children![index]
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+        (item as? FileNode)?.isDirectory ?? false
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+        guard let node = item as? FileNode else { return nil }
+        let identifier = NSUserInterfaceItemIdentifier("FileCell")
+        let cell = outlineView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView ?? makeCell(identifier)
+        cell.textField?.stringValue = node.name
+        cell.imageView?.image = node.isDirectory ? Self.folderImage : Self.fileImage
+        cell.imageView?.contentTintColor = node.isDirectory ? .controlAccentColor : .secondaryLabelColor
+        return cell
+    }
+
+    private func makeCell(_ identifier: NSUserInterfaceItemIdentifier) -> NSTableCellView {
+        let cell = NSTableCellView()
+        cell.identifier = identifier
+        let image = NSImageView()
+        let text = NSTextField(labelWithString: "")
+        text.font = .systemFont(ofSize: 12)
+        text.lineBreakMode = .byTruncatingMiddle
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for view in [image, text] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            image.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+            image.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            image.widthAnchor.constraint(equalToConstant: 16),
+            text.leadingAnchor.constraint(equalTo: image.trailingAnchor, constant: 4),
+            text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+            text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ])
+        cell.imageView = image
+        cell.textField = text
+        return cell
+    }
+
+    private static func symbol(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
+    }
+}

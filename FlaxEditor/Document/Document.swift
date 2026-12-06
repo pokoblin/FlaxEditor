@@ -17,6 +17,12 @@ final class Document: NSDocument {
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
+        // 已被项目窗口接管，或位于已打开的项目文件夹内：在项目窗口中显示
+        if let project = ProjectWindowController.owner(of: self)
+            ?? fileURL.flatMap({ ProjectWindowController.project(containing: $0) }) {
+            project.show(self)
+            return
+        }
         addWindowController(DocumentWindowController(document: self))
     }
 

@@ -132,6 +132,17 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         view.window?.makeFirstResponder(textView)
     }
 
+    /// 选中并滚动到指定范围（文件夹搜索结果跳转用）
+    func reveal(range: NSRange) {
+        let length = document.textStorage.length
+        let location = min(range.location, length)
+        let target = NSRange(location: location, length: min(range.length, length - location))
+        view.window?.makeFirstResponder(textView)
+        textView.setSelectedRange(target)
+        textView.scrollRangeToVisible(target)
+        if target.length > 0 { textView.showFindIndicator(for: target) }
+    }
+
     // MARK: 设置 / 主题
 
     private func applyAppearance() {
