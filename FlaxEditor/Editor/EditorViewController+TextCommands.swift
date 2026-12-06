@@ -124,6 +124,34 @@ extension EditorViewController {
         sheet.beginSheet(for: window)
     }
 
+    // MARK: 注释 / 缩进
+
+    @objc func toggleComment(_ sender: Any?) {
+        let syntax = document.syntax
+        apply(CodeEditing.toggleComment(text, selectedRanges: selections,
+                                        lineComment: syntax?.lineComment,
+                                        blockComment: syntax?.blockComment.map { ($0.begin, $0.end) }),
+              actionName: "切换注释")
+    }
+
+    @objc func indentLines(_ sender: Any?) {
+        apply(CodeEditing.indent(text, selectedRanges: selections, unit: indentUnit), actionName: "增加缩进")
+    }
+
+    @objc func outdentLines(_ sender: Any?) {
+        apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: EditorSettings.shared.tabWidth), actionName: "减少缩进")
+    }
+
+    /// 缩进单位：文中以制表符缩进的行多于以空格缩进的行时用制表符，否则用 tabWidth 个空格
+    private var indentUnit: String {
+        var tabs = 0, spaces = 0
+        (text as NSString).enumerateLines { line, stop in
+            if line.hasPrefix("\t") { tabs += 1 } else if line.hasPrefix("  ") { spaces += 1 }
+            if tabs + spaces >= 500 { stop.pointee = true }
+        }
+        return tabs > spaces ? "\t" : String(repeating: " ", count: EditorSettings.shared.tabWidth)
+    }
+
     // MARK: 大小写
 
     @objc func convertToUppercase(_ sender: Any?) { changeCase(.upper, "转为大写") }
@@ -146,6 +174,8 @@ extension EditorViewController {
             menuItem.state = sortOptions.ignoresCase ? .on : .off
         case #selector(toggleSortNumeric(_:)):
             menuItem.state = sortOptions.numeric ? .on : .off
+        case #selector(toggleComment(_:)):
+            return textView.isEditable && (document.syntax?.lineComment != nil || document.syntax?.blockComment != nil)
         default:
             return nil
         }

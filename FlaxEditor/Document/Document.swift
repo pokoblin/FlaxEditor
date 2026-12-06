@@ -1,10 +1,13 @@
 import AppKit
+import EditorCore
 
 extension Notification.Name {
     /// 文本被整体替换（打开 / 还原 / 重新解读编码）
     static let documentDidReloadText = Notification.Name("FlaxDocumentDidReloadText")
     /// 编码或换行符改变
     static let documentFormatDidChange = Notification.Name("FlaxDocumentFormatDidChange")
+    /// 语法（高亮语言）改变
+    static let documentSyntaxDidChange = Notification.Name("FlaxDocumentSyntaxDidChange")
 }
 
 final class Document: NSDocument {
@@ -14,7 +17,18 @@ final class Document: NSDocument {
     private(set) var fileEncoding: FileEncoding = .utf8
     private(set) var lineEnding: LineEnding = .lf
 
+    /// 高亮语言；nil 为纯文本
+    private(set) var syntax: SyntaxDefinition?
+    /// 用户手动选过语言后不再自动识别
+    private var syntaxIsManual = false
+
     override class var autosavesInPlace: Bool { true }
+
+    override var fileURL: URL? {
+        didSet {
+            if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
+        }
+    }
 
     override func makeWindowControllers() {
         // 已被项目窗口接管，或位于已打开的项目文件夹内：在项目窗口中显示
@@ -57,8 +71,31 @@ final class Document: NSDocument {
         lineEnding = LineEnding.detect(in: string) ?? .lf
         let normalized = string.normalizingLineEndings()
         textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: normalized)
+        detectSyntax()
         NotificationCenter.default.post(name: .documentDidReloadText, object: self)
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+    }
+
+    // MARK: 语法
+
+    /// 按文件名和首行识别语言（手动选过则跳过）
+    func detectSyntax() {
+        guard !syntaxIsManual else { return }
+        let text = textStorage.string as NSString
+        let firstLine = text.substring(to: min(text.length, 256)).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init)
+        updateSyntax(SyntaxDefinitions.detect(fileName: fileURL?.lastPathComponent, firstLine: firstLine))
+    }
+
+    /// 手动选择语言（nil 为纯文本）
+    func selectSyntax(_ definition: SyntaxDefinition?) {
+        syntaxIsManual = true
+        updateSyntax(definition)
+    }
+
+    private func updateSyntax(_ definition: SyntaxDefinition?) {
+        guard definition !== syntax else { return }
+        syntax = definition
+        NotificationCenter.default.post(name: .documentSyntaxDidChange, object: self)
     }
 
     // MARK: 编码 / 换行符

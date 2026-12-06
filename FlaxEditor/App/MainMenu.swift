@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 /// 纯代码构建主菜单
 enum MainMenu {
@@ -92,6 +93,11 @@ enum MainMenu {
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
         let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
 
+        menu.addItem(item("切换注释", #selector(vc.toggleComment(_:)), "/"))
+        menu.addItem(item("增加缩进", #selector(vc.indentLines(_:)), "]"))
+        menu.addItem(item("减少缩进", #selector(vc.outdentLines(_:)), "["))
+        menu.addItem(.separator())
+
         let sort = NSMenu(title: "排序")
         sort.addItem(item("升序排序", #selector(vc.sortLinesAscending(_:))))
         sort.addItem(item("降序排序", #selector(vc.sortLinesDescending(_:))))
@@ -147,6 +153,16 @@ enum MainMenu {
             encodings.addItem(menuItem)
         }
         menu.addItem(submenuItem(encodings))
+
+        let syntaxes = NSMenu(title: "语法")
+        syntaxes.addItem(item(StatusBarView.plainTextTitle, #selector(EditorViewController.changeSyntax(_:))))
+        syntaxes.addItem(.separator())
+        for definition in SyntaxDefinitions.all {
+            let menuItem = item(definition.name, #selector(EditorViewController.changeSyntax(_:)))
+            menuItem.representedObject = definition.name
+            syntaxes.addItem(menuItem)
+        }
+        menu.addItem(submenuItem(syntaxes))
         return menu
     }
 

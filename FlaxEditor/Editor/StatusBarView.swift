@@ -1,10 +1,12 @@
 import AppKit
+import EditorCore
 
-/// 底部紧凑状态栏：光标位置 | 换行符 | 编码
+/// 底部紧凑状态栏：光标位置 | 语言 | 换行符 | 编码
 final class StatusBarView: NSView {
     static let height: CGFloat = 22
 
     let positionLabel = NSTextField(labelWithString: "")
+    let syntaxPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let lineEndingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let encodingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
 
@@ -19,15 +21,23 @@ final class StatusBarView: NSView {
         positionLabel.lineBreakMode = .byTruncatingTail
         positionLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        for popup in [lineEndingPopup, encodingPopup] {
+        for popup in [syntaxPopup, lineEndingPopup, encodingPopup] {
             popup.isBordered = false
             popup.controlSize = .small
             popup.font = font
             (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
             popup.setContentHuggingPriority(.required, for: .horizontal)
         }
+        syntaxPopup.toolTip = "语法高亮"
         lineEndingPopup.toolTip = "换行符"
         encodingPopup.toolTip = "文件编码"
+
+        syntaxPopup.addItem(withTitle: Self.plainTextTitle)
+        syntaxPopup.menu?.addItem(.separator())
+        for definition in SyntaxDefinitions.all {
+            syntaxPopup.addItem(withTitle: definition.name)
+            syntaxPopup.lastItem?.representedObject = definition.name
+        }
 
         for ending in LineEnding.allCases {
             lineEndingPopup.addItem(withTitle: ending.label)
@@ -38,7 +48,7 @@ final class StatusBarView: NSView {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
 
-        let stack = NSStackView(views: [positionLabel, spacer, lineEndingPopup, separator(), encodingPopup])
+        let stack = NSStackView(views: [positionLabel, spacer, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.orientation = .horizontal
         stack.spacing = 6
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 4)
@@ -85,6 +95,12 @@ final class StatusBarView: NSView {
             item.tag = -1
             encodingPopup.menu?.insertItem(item, at: 0)
         }
+    }
+
+    static let plainTextTitle = "纯文本"
+
+    func update(syntax: SyntaxDefinition?) {
+        syntaxPopup.selectItem(withTitle: syntax?.name ?? Self.plainTextTitle)
     }
 
     func update(lineEnding: LineEnding, encoding: FileEncoding) {

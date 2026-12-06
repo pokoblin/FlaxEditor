@@ -12,6 +12,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private let statusBar = StatusBarView()
     private let settings = EditorSettings.shared
 
+    private var highlighter: SyntaxHighlighter!
     private var lineIndex = LineIndex()
     private var findMatches: [NSTextCheckingResult] = []
     private var findRegex: NSRegularExpression?
@@ -76,6 +77,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         findBar.delegate = self
         findBar.isHidden = true
 
+        statusBar.syntaxPopup.target = self
+        statusBar.syntaxPopup.action = #selector(changeSyntax(_:))
         statusBar.lineEndingPopup.target = self
         statusBar.lineEndingPopup.action = #selector(changeLineEnding(_:))
         statusBar.encodingPopup.target = self
@@ -119,8 +122,16 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         center.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
         center.addObserver(self, selector: #selector(documentDidReloadText(_:)), name: .documentDidReloadText, object: document)
         center.addObserver(self, selector: #selector(documentFormatDidChange(_:)), name: .documentFormatDidChange, object: document)
+        center.addObserver(self, selector: #selector(documentSyntaxDidChange(_:)), name: .documentSyntaxDidChange, object: document)
         center.addObserver(self, selector: #selector(storageDidProcessEditing(_:)), name: NSTextStorage.didProcessEditingNotification, object: document.textStorage)
         center.addObserver(self, selector: #selector(scrollViewDidScroll(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+        scrollView.contentView.postsFrameChangedNotifications = true
+        center.addObserver(self, selector: #selector(scrollViewDidScroll(_:)), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+
+        highlighter = SyntaxHighlighter(textView: textView, storage: document.textStorage)
+        highlighter.colors = settings.theme.syntaxColors
+        highlighter.definition = document.syntax
+        statusBar.update(syntax: document.syntax)
 
         rebuildLineIndex()
         applySettings()
@@ -185,6 +196,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         scrollView.rulersVisible = settings.showsLineNumbers
 
         setWrapsLines(settings.wrapsLines)
+        highlighter?.colors = theme.syntaxColors
         if !findBar.isHidden { scheduleFindRefresh() }
     }
 
@@ -216,6 +228,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func documentDidReloadText(_ notification: Notification) {
         applySettings()
+        highlighter.textDidReload()
+    }
+
+    @objc private func documentSyntaxDidChange(_ notification: Notification) {
+        highlighter.definition = document.syntax
+        statusBar.update(syntax: document.syntax)
     }
 
     @objc private func documentFormatDidChange(_ notification: Notification) {
@@ -225,6 +243,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     @objc private func storageDidProcessEditing(_ notification: Notification) {
         guard document.textStorage.editedMask.contains(.editedCharacters) else { return }
         rebuildLineIndex()
+        highlighter.textDidChange()
+        // 改到首行（如新文档里写下 #!）时重新识别语言
+        let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max
+        if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
+            DispatchQueue.main.async { [weak self] in self?.document.detectSyntax() }
+        }
         if !findBar.isHidden { scheduleFindRefresh() }
         // storage 处理编辑期间布局尚未更新，状态栏放到下一轮刷新
         DispatchQueue.main.async { [weak self] in self?.updateStatus() }
@@ -232,6 +256,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func scrollViewDidScroll(_ notification: Notification) {
         lineNumberView.needsDisplay = true
+        highlighter?.visibleRangeDidChange()
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
@@ -265,6 +290,18 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         status += "  ·  共 \(lineIndex.count) 行"
         statusBar.positionLabel.stringValue = status
         statusBar.update(lineEnding: document.lineEnding, encoding: document.fileEncoding)
+    }
+
+    // MARK: 语法
+
+    @objc func changeSyntax(_ sender: Any?) {
+        let name: String?
+        if let popup = sender as? NSPopUpButton {
+            name = popup.selectedItem?.representedObject as? String
+        } else {
+            name = (sender as? NSMenuItem)?.representedObject as? String
+        }
+        document.selectSyntax(name.flatMap(SyntaxDefinitions.named))
     }
 
     // MARK: 换行符 / 编码
@@ -526,6 +563,8 @@ extension EditorViewController {
             menuItem.state = menuItem.tag == document.lineEnding.tag ? .on : .off
         case #selector(changeEncoding(_:)):
             menuItem.state = menuItem.tag == document.fileEncoding.presetTag ? .on : .off
+        case #selector(changeSyntax(_:)):
+            menuItem.state = (menuItem.representedObject as? String) == document.syntax?.name ? .on : .off
         case #selector(useSelectionForFind(_:)):
             return textView.selectedRange().length > 0
         default:
