@@ -17,6 +17,13 @@ xcodebuild -project FlaxEditor.xcodeproj -target FlaxEditor -configuration Debug
 ```
 需要 Xcode 16+（工程使用文件夹同步分组，新增源文件无需改工程）。
 
+## 安装
+```sh
+scripts/install.sh            # Release 构建 → 安装到 /Applications → 刷新 LaunchServices → 启动
+scripts/install.sh --no-launch
+```
+会先退出正在运行的 FlaxEditor；/Applications 不可写时装到 `~/Applications`。每个阶段完成后用它安装试用。
+
 ## 目录
 - `FlaxEditor/App` 启动与主菜单（纯代码，无 storyboard）
 - `FlaxEditor/Document` NSDocument 与窗口
