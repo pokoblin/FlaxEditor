@@ -1,54 +1,328 @@
 import AppKit
+import EditorCore
 
-/// 纯文本编辑视图（TextKit 1）：当前行高亮、自动缩进、粘贴时统一换行符
+/// 纯文本编辑视图（TextKit 1）：当前行高亮、自动缩进、粘贴时统一换行符、多光标、代码片段。
+///
+/// 多光标：NSTextView 原生的 selectedRanges 只能放多个非空选区，输入也只作用于一处，
+/// 所以多光标时由 cursorSelections 记下全部选区（含空光标），原生选区只放其中的非空选区，
+/// 光标自己画；输入、删除、移动都拦下来交给 EditorCore.MultiCursor 计算，一次编辑一步撤销。
 final class EditorTextView: NSTextView {
     var currentLineColor: NSColor? {
         didSet { setNeedsDisplay(visibleRect) }
     }
 
-    // MARK: 当前行高亮
+    /// 多光标时的全部选区（至少两个，已排序合并）；单选区时为 nil
+    private(set) var multiSelections: [TextSelection]?
+    /// 正在由自己设置选区，不要把多光标清掉
+    private var isApplyingSelection = false
+    /// 输入法组字开始时那个光标在 multiSelections 里的位置
+    private var markedSelectionIndex: Int?
+    /// shouldChangeText 记下、didChangeText 用来调整多光标和片段占位符的编辑
+    private var pendingChanges: [RangeTracking.Change]?
+    /// 正在更新输入法组字文本（其余光标由 setMarkedText 自己挪）
+    private var isComposing = false
+    private var isUnmarking = false
 
-    override func drawBackground(in rect: NSRect) {
-        super.drawBackground(in: rect)
-        guard let color = currentLineColor, let lineRect = currentLineRect(), lineRect.intersects(rect) else { return }
-        color.setFill()
-        NSBezierPath(rect: lineRect.intersection(rect)).fill()
+    private var caretTimer: Timer?
+    private var caretsVisible = true
+
+    /// ⌘D 从光标展开出的词：之后只匹配整词
+    private var expandedWord: NSRange?
+
+    /// 片段占位符跳转
+    private(set) var snippetSession: SnippetSession?
+    /// 片段查找与变量，由编辑器控制器提供
+    weak var snippetSource: EditorSnippetSource?
+
+    var tabWidth: Int { EditorSettings.shared.tabWidth }
+
+    // MARK: - 选区
+
+    /// 当前全部选区：多光标时是各光标，否则是原生选区
+    var cursorSelections: [TextSelection] {
+        if let multiSelections { return multiSelections }
+        return selectedRanges.map { TextSelection(range: $0.rangeValue) }
     }
 
-    private func currentLineRect() -> NSRect? {
-        guard let layoutManager, let textContainer, let storage = textStorage,
-              selectedRanges.count == 1 else { return nil }
-        let selection = selectedRange()
-        guard selection.length == 0 else { return nil }
-
-        let text = storage.string as NSString
-        let location = min(selection.location, text.length)
-        var rect: NSRect
-        if location == text.length, text.length == 0 || text.character(at: text.length - 1) == 0x0A {
-            // 光标在末尾空行
-            rect = layoutManager.extraLineFragmentRect
+    /// 设置选区；多于一个时进入多光标模式
+    func setCursorSelections(_ selections: [TextSelection], scroll: Bool = true) {
+        let normalized = MultiCursor.normalize(selections.map { clamp($0) })
+        guard let first = normalized.first else { return }
+        isApplyingSelection = true
+        defer { isApplyingSelection = false }
+        if normalized.count == 1 {
+            multiSelections = nil
+            setSelectedRange(first.range)
         } else {
-            let lineRange = text.lineRange(for: NSRange(location: location, length: 0))
-            let glyphRange = layoutManager.glyphRange(forCharacterRange: lineRange, actualCharacterRange: nil)
-            rect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: textContainer)
+            multiSelections = normalized
+            let nonEmpty = normalized.filter { !$0.isEmpty }.map(\.range)
+            selectedRanges = (nonEmpty.isEmpty ? [first.range] : nonEmpty).map { NSValue(range: $0) }
         }
-        guard rect.height > 0 else { return nil }
-        rect.origin.x = 0
-        rect.size.width = bounds.width
-        rect.origin.y += textContainerOrigin.y
-        return rect
+        selectionDidChangeByCursors()
+        if scroll, let head = normalized.last?.head {
+            scrollRangeToVisible(NSRange(location: head, length: 0))
+        }
+    }
+
+    private func clamp(_ selection: TextSelection) -> TextSelection {
+        let length = (string as NSString).length
+        return TextSelection(anchor: min(max(0, selection.anchor), length), head: min(max(0, selection.head), length),
+                             goalColumn: selection.goalColumn)
+    }
+
+    /// 回到单个光标（保留第一个）
+    func collapseToSingleCursor() {
+        guard let first = multiSelections?.first else { return }
+        setCursorSelections([first])
+    }
+
+    /// 文本被整体替换时清掉多光标和片段会话
+    func resetEditingState() {
+        snippetSession = nil
+        if multiSelections != nil {
+            multiSelections = nil
+            selectionDidChangeByCursors()
+        }
+    }
+
+    private func selectionDidChangeByCursors() {
+        updateCaretMode()
+        setNeedsDisplay(visibleRect)
+        delegate?.textViewDidChangeSelection?(Notification(name: NSTextView.didChangeSelectionNotification, object: self))
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
-        if currentLineColor != nil { setNeedsDisplay(visibleRect) }
+        if !isApplyingSelection, !hasMarkedText() {
+            let native = selectedRanges.map(\.rangeValue)
+            if native.count > 1 {
+                // 原生的不连续选区（⌘ 拖动）也当作多光标
+                multiSelections = MultiCursor.normalize(native.map { TextSelection(range: $0) })
+                updateCaretMode()
+            } else if multiSelections != nil {
+                multiSelections = nil
+                updateCaretMode()
+            }
+        }
+        if currentLineColor != nil || multiSelections != nil { setNeedsDisplay(visibleRect) }
+        if snippetSession != nil {
+            // 输入时选区先于 didChangeText 更新，等占位符位置调整完再判断
+            DispatchQueue.main.async { [weak self] in self?.endSnippetSessionIfSelectionLeft() }
+        }
     }
 
-    // MARK: 输入
+    /// 光标离开了片段的所有占位符（方向键移走、⌘D 等）时结束跳转
+    private func endSnippetSessionIfSelectionLeft() {
+        guard let session = snippetSession else { return }
+        let ranges = session.tabStops.flatMap(\.ranges)
+        let inside = cursorSelections.allSatisfy { selection in
+            ranges.contains { selection.range.location >= $0.location && NSMaxRange(selection.range) <= NSMaxRange($0) }
+        }
+        if !inside {
+            snippetSession = nil
+            setNeedsDisplay(visibleRect)
+        }
+    }
+
+    // MARK: - 绘制
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        if let color = currentLineColor {
+            color.setFill()
+            for lineRect in currentLineRects() where lineRect.intersects(rect) {
+                NSBezierPath(rect: lineRect.intersection(rect)).fill()
+            }
+        }
+        drawSnippetPlaceholders(in: rect)
+    }
+
+    /// 各空光标所在行的矩形（有非空选区时不高亮）
+    private func currentLineRects() -> [NSRect] {
+        let selections = cursorSelections
+        guard !selections.isEmpty, selections.allSatisfy(\.isEmpty) else { return [] }
+        var seen = Set<CGFloat>()
+        return selections.compactMap { selection in
+            guard var rect = lineFragmentRect(at: selection.head), !seen.contains(rect.minY) else { return nil }
+            seen.insert(rect.minY)
+            rect.origin.x = 0
+            rect.size.width = bounds.width
+            return rect
+        }
+    }
+
+    /// 位置所在的行片段矩形（视图坐标）
+    private func lineFragmentRect(at location: Int) -> NSRect? {
+        guard let layoutManager, let storage = textStorage else { return nil }
+        let text = storage.string as NSString
+        let location = min(location, text.length)
+        var rect: NSRect
+        if location == text.length, text.length == 0 || text.character(at: text.length - 1) == 0x0A {
+            // 末尾空行
+            layoutManager.ensureLayout(forCharacterRange: NSRange(location: max(0, text.length - 1), length: min(1, text.length)))
+            rect = layoutManager.extraLineFragmentRect
+        } else {
+            let glyph = layoutManager.glyphIndexForCharacter(at: location == text.length ? location - 1 : location)
+            rect = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        }
+        guard rect.height > 0 else { return nil }
+        rect.origin.x += textContainerOrigin.x
+        rect.origin.y += textContainerOrigin.y
+        return rect
+    }
+
+    /// 光标竖线的矩形（视图坐标）
+    private func caretRect(at location: Int) -> NSRect? {
+        guard let layoutManager, let textContainer, let storage = textStorage,
+              let lineRect = lineFragmentRect(at: location) else { return nil }
+        let text = storage.string as NSString
+        let location = min(location, text.length)
+        var x: CGFloat
+        if location == text.length, text.length == 0 || text.character(at: text.length - 1) == 0x0A {
+            x = lineRect.minX + textContainer.lineFragmentPadding
+        } else if location == text.length {
+            let glyph = layoutManager.glyphIndexForCharacter(at: location - 1)
+            x = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer).maxX + textContainerOrigin.x
+        } else {
+            let glyph = layoutManager.glyphIndexForCharacter(at: location)
+            let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            x = fragment.minX + layoutManager.location(forGlyphAt: glyph).x + textContainerOrigin.x
+        }
+        return NSRect(x: floor(x), y: lineRect.minY, width: 2, height: lineRect.height)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let multiSelections, caretsVisible, window?.isKeyWindow == true, window?.firstResponder === self else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: bounds).addClip()
+        (insertionPointColor ?? .textColor).setFill()
+        for selection in multiSelections where selection.isEmpty {
+            guard let rect = caretRect(at: selection.head), rect.intersects(dirtyRect) else { continue }
+            rect.fill()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// 多光标时隐藏原生光标，自己画全部光标并闪烁
+    private func updateCaretMode() {
+        let isMulti = multiSelections != nil
+        if #available(macOS 14.0, *) {
+            for case let indicator as NSTextInsertionIndicator in subviews {
+                indicator.displayMode = isMulti ? .hidden : .automatic
+            }
+        }
+        if isMulti {
+            caretsVisible = true
+            if caretTimer == nil {
+                let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+                    guard let self else { return }
+                    self.caretsVisible.toggle()
+                    self.setNeedsDisplay(self.visibleRect)
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                caretTimer = timer
+            }
+        } else {
+            caretTimer?.invalidate()
+            caretTimer = nil
+        }
+        updateInsertionPointStateAndRestartTimer(true)
+    }
+
+    override var shouldDrawInsertionPoint: Bool {
+        multiSelections == nil && super.shouldDrawInsertionPoint
+    }
+
+    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+        guard multiSelections == nil else { return }
+        super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { caretTimer?.invalidate(); caretTimer = nil }
+    }
+
+    /// 片段里还没到的占位符画一个淡框，提示 Tab 会跳到哪里
+    private func drawSnippetPlaceholders(in rect: NSRect) {
+        guard let snippetSession, let layoutManager, let textContainer else { return }
+        let color = (insertionPointColor ?? .textColor).withAlphaComponent(0.35)
+        color.setStroke()
+        for (index, stop) in snippetSession.tabStops.enumerated() where index != snippetSession.current && stop.index != 0 {
+            for range in stop.ranges where NSMaxRange(range) <= (string as NSString).length {
+                let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+                var box = range.length == 0
+                    ? (caretRect(at: range.location) ?? .zero)
+                    : layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer).offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+                guard box.intersects(rect) else { continue }
+                box = box.insetBy(dx: -1, dy: 0.5)
+                if box.width < 3 { box.size.width = 3 }
+                let path = NSBezierPath(roundedRect: box, xRadius: 2, yRadius: 2)
+                path.lineWidth = 1
+                path.stroke()
+            }
+        }
+    }
+
+    // MARK: - 编辑跟踪
+
+    override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {
+        let allowed = super.shouldChangeText(inRanges: affectedRanges, replacementStrings: replacementStrings)
+        if allowed, let replacementStrings, replacementStrings.count == affectedRanges.count {
+            pendingChanges = zip(affectedRanges, replacementStrings).map {
+                RangeTracking.Change(range: $0.rangeValue, newLength: ($1 as NSString).length)
+            }
+        }
+        return allowed
+    }
+
+    override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
+        let allowed = super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+        if allowed, let replacementString {
+            pendingChanges = [RangeTracking.Change(range: affectedCharRange, newLength: (replacementString as NSString).length)]
+        }
+        return allowed
+    }
+
+    override func didChangeText() {
+        if let changes = pendingChanges {
+            pendingChanges = nil
+            if undoManager?.isUndoing == true || undoManager?.isRedoing == true {
+                snippetSession = nil
+            } else {
+                snippetSession?.adjust(for: changes)
+            }
+            // 不是自己的多光标编辑（如输入法组字）时，把其他光标跟着挪
+            if !isApplyingSelection, !isComposing, let selections = multiSelections {
+                multiSelections = selections.map { selection in
+                    let range = RangeTracking.adjust(selection.range, for: changes, growsAtEdges: false)
+                    return TextSelection(range: range)
+                }
+            }
+        }
+        super.didChangeText()
+    }
+
+    /// 应用一次多处编辑（一步撤销），然后设置新的光标
+    private func perform(_ edit: MultiCursor.Edit, actionName: String) {
+        guard isEditable else { NSSound.beep(); return }
+        guard !edit.replacements.isEmpty else { setCursorSelections(edit.selections); return }
+        isApplyingSelection = true
+        let applied = replace(ranges: edit.replacements.map(\.range), with: edit.replacements.map(\.string), actionName: actionName)
+        isApplyingSelection = false
+        if applied { setCursorSelections(edit.selections) }
+    }
+
+    // MARK: - 输入
 
     /// 回车时沿用当前行的缩进
     override func insertNewline(_ sender: Any?) {
         guard let storage = textStorage else { return super.insertNewline(sender) }
+        if let multiSelections {
+            perform(MultiCursor.insertNewline(storage.string as NSString, at: multiSelections), actionName: "输入")
+            return
+        }
         let text = storage.string as NSString
         let selection = selectedRange()
         let lineStart = text.lineRange(for: NSRange(location: selection.location, length: 0)).location
@@ -62,14 +336,59 @@ final class EditorTextView: NSTextView {
         insertText("\n" + indent, replacementRange: selection)
     }
 
-    /// 输入 / 粘贴 / 拖放进来的文本统一为 LF
+    /// 输入 / 粘贴 / 拖放进来的文本统一为 LF；多光标时在每个光标处输入
     override func insertText(_ string: Any, replacementRange: NSRange) {
-        if let plain = string as? String, plain.contains("\r") {
-            super.insertText(plain.normalizingLineEndings(), replacementRange: replacementRange)
-        } else if let attributed = string as? NSAttributedString, attributed.string.contains("\r") {
-            super.insertText(attributed.string.normalizingLineEndings(), replacementRange: replacementRange)
+        var text: String
+        if let plain = string as? String {
+            text = plain
+        } else if let attributed = string as? NSAttributedString {
+            text = attributed.string
         } else {
-            super.insertText(string, replacementRange: replacementRange)
+            return super.insertText(string, replacementRange: replacementRange)
+        }
+        if text.contains("\r") { text = text.normalizingLineEndings() }
+
+        if !isUnmarking, var selections = multiSelections {
+            if hasMarkedText() {
+                // 输入法组字结束：组字的那个光标用组字区间，其余光标照常
+                let marked = markedRange()
+                let index = markedSelectionIndex ?? 0
+                // unmarkText 会以组字文本回调 insertText，那一次交给原生处理（文本不变，只结束组字）
+                isUnmarking = true
+                isApplyingSelection = true
+                unmarkText()
+                isApplyingSelection = false
+                isUnmarking = false
+                markedSelectionIndex = nil
+                if selections.indices.contains(index) { selections[index] = TextSelection(range: marked) }
+            }
+            perform(MultiCursor.insert(text, at: selections), actionName: "输入")
+            return
+        }
+        super.insertText(text, replacementRange: replacementRange)
+    }
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        guard let selections = multiSelections else {
+            return super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+        if !hasMarkedText() {
+            // 多光标下开始组字：先只在第一个光标处组字，确认后再写进所有光标
+            markedSelectionIndex = 0
+            isApplyingSelection = true
+            setSelectedRange(selections[0].range)
+            isApplyingSelection = false
+        }
+        let replaced = hasMarkedText() ? markedRange() : selections[markedSelectionIndex ?? 0].range
+        let newLength = ((string as? NSAttributedString)?.string ?? string as? String ?? "").utf16.count
+        isComposing = true
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        isComposing = false
+        // 组字文本改变了长度，其余光标跟着挪
+        let change = RangeTracking.Change(range: replaced, newLength: newLength)
+        let index = markedSelectionIndex ?? 0
+        multiSelections = selections.enumerated().map { offset, selection in
+            offset == index ? selection : TextSelection(range: RangeTracking.adjust(selection.range, for: [change], growsAtEdges: false))
         }
     }
 
@@ -80,4 +399,361 @@ final class EditorTextView: NSTextView {
         }
         return super.readSelection(from: pboard, type: type)
     }
+
+    override func insertTab(_ sender: Any?) {
+        if snippetSession != nil {
+            if selectionIsInCurrentPlaceholder {
+                advanceSnippet(backward: false)
+                return
+            }
+            snippetSession = nil
+            setNeedsDisplay(visibleRect)
+        }
+        if multiSelections == nil, expandSnippetBeforeCaret() { return }
+        if let multiSelections {
+            perform(MultiCursor.insert("\t", at: multiSelections), actionName: "输入")
+            return
+        }
+        super.insertTab(sender)
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        if snippetSession != nil, selectionIsInCurrentPlaceholder {
+            advanceSnippet(backward: true)
+            return
+        }
+        super.insertBacktab(sender)
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if snippetSession != nil {
+            snippetSession = nil
+            setNeedsDisplay(visibleRect)
+            if multiSelections == nil { return }
+        }
+        if multiSelections != nil {
+            collapseToSingleCursor()
+            return
+        }
+        super.cancelOperation(sender)
+    }
+
+    // MARK: 删除
+
+    override func deleteBackward(_ sender: Any?) {
+        multiDelete(MultiCursor.deleteBackward) ?? super.deleteBackward(sender)
+    }
+
+    override func deleteForward(_ sender: Any?) {
+        multiDelete(MultiCursor.deleteForward) ?? super.deleteForward(sender)
+    }
+
+    override func deleteWordBackward(_ sender: Any?) {
+        multiDelete(MultiCursor.deleteWordBackward) ?? super.deleteWordBackward(sender)
+    }
+
+    override func deleteToBeginningOfLine(_ sender: Any?) {
+        multiDelete(MultiCursor.deleteToLineStart) ?? super.deleteToBeginningOfLine(sender)
+    }
+
+    /// 多光标时执行删除并返回 ()；单光标时返回 nil 交给原生处理
+    private func multiDelete(_ compute: (NSString, [TextSelection]) -> MultiCursor.Edit?) -> Void? {
+        guard let multiSelections else { return nil }
+        if let edit = compute(string as NSString, multiSelections) { perform(edit, actionName: "删除") }
+        return ()
+    }
+
+    // MARK: 拷贝粘贴
+
+    override func copy(_ sender: Any?) {
+        guard let multiSelections else { return super.copy(sender) }
+        let text = string as NSString
+        let pieces = multiSelections.filter { !$0.isEmpty }.map { text.substring(with: $0.range) }
+        guard !pieces.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(pieces.joined(separator: "\n"), forType: .string)
+    }
+
+    override func cut(_ sender: Any?) {
+        guard let multiSelections else { return super.cut(sender) }
+        guard multiSelections.contains(where: { !$0.isEmpty }) else { return }
+        copy(sender)
+        perform(MultiCursor.insert("", at: multiSelections), actionName: "剪切")
+    }
+
+    /// 多光标粘贴：剪贴板行数与光标数相同时一行对一个光标，否则每处粘贴全部
+    override func paste(_ sender: Any?) {
+        guard let multiSelections, let pasted = NSPasteboard.general.string(forType: .string) else { return super.paste(sender) }
+        let text = pasted.normalizingLineEndings()
+        var lines = text.components(separatedBy: "\n")
+        if lines.count > 1, lines.last == "" { lines.removeLast() }
+        let pieces = lines.count == multiSelections.count ? lines : Array(repeating: text, count: multiSelections.count)
+        perform(MultiCursor.insert(pieces, at: multiSelections), actionName: "粘贴")
+    }
+
+    // MARK: - 移动
+
+    /// 多光标时移动所有光标；单光标时返回 false 交给原生处理（原生支持折行、双向文本等）
+    private func multiMove(_ movement: MultiCursor.Movement, extending: Bool) -> Bool {
+        guard let multiSelections else { return false }
+        setCursorSelections(MultiCursor.move(multiSelections, movement, in: string as NSString, extending: extending, tabWidth: tabWidth))
+        return true
+    }
+
+    override func moveLeft(_ sender: Any?) { if !multiMove(.left, extending: false) { super.moveLeft(sender) } }
+    override func moveRight(_ sender: Any?) { if !multiMove(.right, extending: false) { super.moveRight(sender) } }
+    override func moveBackward(_ sender: Any?) { if !multiMove(.left, extending: false) { super.moveBackward(sender) } }
+    override func moveForward(_ sender: Any?) { if !multiMove(.right, extending: false) { super.moveForward(sender) } }
+    override func moveUp(_ sender: Any?) { if !multiMove(.up, extending: false) { super.moveUp(sender) } }
+    override func moveDown(_ sender: Any?) { if !multiMove(.down, extending: false) { super.moveDown(sender) } }
+    override func moveWordLeft(_ sender: Any?) { if !multiMove(.wordLeft, extending: false) { super.moveWordLeft(sender) } }
+    override func moveWordRight(_ sender: Any?) { if !multiMove(.wordRight, extending: false) { super.moveWordRight(sender) } }
+    override func moveWordBackward(_ sender: Any?) { if !multiMove(.wordLeft, extending: false) { super.moveWordBackward(sender) } }
+    override func moveWordForward(_ sender: Any?) { if !multiMove(.wordRight, extending: false) { super.moveWordForward(sender) } }
+    override func moveToLeftEndOfLine(_ sender: Any?) { if !multiMove(.lineStart, extending: false) { super.moveToLeftEndOfLine(sender) } }
+    override func moveToRightEndOfLine(_ sender: Any?) { if !multiMove(.lineEnd, extending: false) { super.moveToRightEndOfLine(sender) } }
+    override func moveToBeginningOfLine(_ sender: Any?) { if !multiMove(.lineStart, extending: false) { super.moveToBeginningOfLine(sender) } }
+    override func moveToEndOfLine(_ sender: Any?) { if !multiMove(.lineEnd, extending: false) { super.moveToEndOfLine(sender) } }
+    override func moveToBeginningOfParagraph(_ sender: Any?) { if !multiMove(.lineStart, extending: false) { super.moveToBeginningOfParagraph(sender) } }
+    override func moveToEndOfParagraph(_ sender: Any?) { if !multiMove(.lineEnd, extending: false) { super.moveToEndOfParagraph(sender) } }
+
+    override func moveLeftAndModifySelection(_ sender: Any?) { if !multiMove(.left, extending: true) { super.moveLeftAndModifySelection(sender) } }
+    override func moveRightAndModifySelection(_ sender: Any?) { if !multiMove(.right, extending: true) { super.moveRightAndModifySelection(sender) } }
+    override func moveBackwardAndModifySelection(_ sender: Any?) { if !multiMove(.left, extending: true) { super.moveBackwardAndModifySelection(sender) } }
+    override func moveForwardAndModifySelection(_ sender: Any?) { if !multiMove(.right, extending: true) { super.moveForwardAndModifySelection(sender) } }
+    override func moveUpAndModifySelection(_ sender: Any?) { if !multiMove(.up, extending: true) { super.moveUpAndModifySelection(sender) } }
+    override func moveDownAndModifySelection(_ sender: Any?) { if !multiMove(.down, extending: true) { super.moveDownAndModifySelection(sender) } }
+    override func moveWordLeftAndModifySelection(_ sender: Any?) { if !multiMove(.wordLeft, extending: true) { super.moveWordLeftAndModifySelection(sender) } }
+    override func moveWordRightAndModifySelection(_ sender: Any?) { if !multiMove(.wordRight, extending: true) { super.moveWordRightAndModifySelection(sender) } }
+    override func moveWordBackwardAndModifySelection(_ sender: Any?) { if !multiMove(.wordLeft, extending: true) { super.moveWordBackwardAndModifySelection(sender) } }
+    override func moveWordForwardAndModifySelection(_ sender: Any?) { if !multiMove(.wordRight, extending: true) { super.moveWordForwardAndModifySelection(sender) } }
+    override func moveToLeftEndOfLineAndModifySelection(_ sender: Any?) { if !multiMove(.lineStart, extending: true) { super.moveToLeftEndOfLineAndModifySelection(sender) } }
+    override func moveToRightEndOfLineAndModifySelection(_ sender: Any?) { if !multiMove(.lineEnd, extending: true) { super.moveToRightEndOfLineAndModifySelection(sender) } }
+    override func moveToBeginningOfLineAndModifySelection(_ sender: Any?) { if !multiMove(.lineStart, extending: true) { super.moveToBeginningOfLineAndModifySelection(sender) } }
+    override func moveToEndOfLineAndModifySelection(_ sender: Any?) { if !multiMove(.lineEnd, extending: true) { super.moveToEndOfLineAndModifySelection(sender) } }
+    override func moveParagraphBackwardAndModifySelection(_ sender: Any?) { if !multiMove(.lineStart, extending: true) { super.moveParagraphBackwardAndModifySelection(sender) } }
+    override func moveParagraphForwardAndModifySelection(_ sender: Any?) { if !multiMove(.lineEnd, extending: true) { super.moveParagraphForwardAndModifySelection(sender) } }
+
+    // MARK: - 添加光标的命令
+
+    /// ⌘D：没有选中文本时选中光标所在的词；已选中时再选中下一处相同文本
+    @objc func selectNextOccurrence(_ sender: Any?) {
+        let text = string as NSString
+        let selections = cursorSelections
+        if selections.allSatisfy(\.isEmpty) {
+            let words = selections.compactMap { MultiCursor.wordRange(at: $0.head, in: text) }
+            guard !words.isEmpty else { NSSound.beep(); return }
+            expandedWord = words.first
+            setCursorSelections(words.map { TextSelection(range: $0) })
+            return
+        }
+        if selections.count == 1, selections[0].range != expandedWord { expandedWord = nil }
+        guard let last = selections.last(where: { !$0.isEmpty }) else { return }
+        let needle = text.substring(with: last.range)
+        // 从最后加入的那个（最靠后的）之后找
+        let after = selections.map { NSMaxRange($0.range) }.max() ?? NSMaxRange(last.range)
+        guard let next = MultiCursor.nextOccurrence(of: needle, in: text, after: after,
+                                                    excluding: selections.map(\.range), wholeWord: expandedWord != nil) else {
+            NSSound.beep()
+            return
+        }
+        setCursorSelections(selections + [TextSelection(range: next)], scroll: false)
+        scrollRangeToVisible(next)
+    }
+
+    /// 选中全部相同文本
+    @objc func selectAllOccurrences(_ sender: Any?) {
+        let text = string as NSString
+        var selections = cursorSelections
+        if selections.allSatisfy(\.isEmpty) {
+            guard let word = selections.first.flatMap({ MultiCursor.wordRange(at: $0.head, in: text) }) else { NSSound.beep(); return }
+            selections = [TextSelection(range: word)]
+            expandedWord = word
+        } else if selections.count == 1, selections[0].range != expandedWord {
+            expandedWord = nil
+        }
+        guard let first = selections.first(where: { !$0.isEmpty }) else { return }
+        let needle = text.substring(with: first.range)
+        var found = selections.map(\.range)
+        var location = 0
+        while let next = MultiCursor.nextOccurrence(of: needle, in: text, after: location, excluding: found, wholeWord: expandedWord != nil),
+              next.location >= location {
+            found.append(next)
+            location = NSMaxRange(next)
+        }
+        setCursorSelections(found.map { TextSelection(range: $0) }, scroll: false)
+    }
+
+    @objc func addCursorAbove(_ sender: Any?) {
+        setCursorSelections(MultiCursor.addCursor(cursorSelections, below: false, in: string as NSString, tabWidth: tabWidth))
+    }
+
+    @objc func addCursorBelow(_ sender: Any?) {
+        setCursorSelections(MultiCursor.addCursor(cursorSelections, below: true, in: string as NSString, tabWidth: tabWidth))
+    }
+
+    /// ⇧⌘L：把选区拆成每行一个
+    @objc func splitSelectionIntoLines(_ sender: Any?) {
+        let selections = cursorSelections
+        guard selections.contains(where: { !$0.isEmpty }) else { NSSound.beep(); return }
+        setCursorSelections(MultiCursor.splitIntoLines(selections, in: string as NSString), scroll: false)
+    }
+
+    @objc func singleCursor(_ sender: Any?) {
+        collapseToSingleCursor()
+    }
+
+    // MARK: - 鼠标：⌥ 拖动列选择、⌥⌘ 点击加减光标
+
+    override func mouseDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags.contains(.option), flags.contains(.command), !flags.contains(.shift) {
+            toggleCursor(at: convert(event.locationInWindow, from: nil))
+            return
+        }
+        if flags.contains(.option), !flags.contains(.command), !flags.contains(.shift), !flags.contains(.control) {
+            trackColumnSelection(from: event)
+            return
+        }
+        snippetSession = nil
+        super.mouseDown(with: event)
+    }
+
+    private func toggleCursor(at point: NSPoint) {
+        window?.makeFirstResponder(self)
+        let location = characterIndexForInsertion(at: point)
+        var selections = cursorSelections
+        if selections.count > 1, let index = selections.firstIndex(where: { $0.isEmpty && $0.head == location }) {
+            selections.remove(at: index)
+        } else {
+            selections.append(TextSelection(caret: location))
+        }
+        setCursorSelections(selections, scroll: false)
+    }
+
+    private func trackColumnSelection(from event: NSEvent) {
+        window?.makeFirstResponder(self)
+        snippetSession = nil
+        let start = columnPosition(for: event)
+        let text = string as NSString
+        func select(to end: (location: Int, column: Int)) {
+            let selections = MultiCursor.columnSelection(in: text, anchorLine: start.location, anchorColumn: start.column,
+                                                         headLine: end.location, headColumn: end.column, tabWidth: tabWidth)
+            setCursorSelections(selections, scroll: false)
+        }
+        select(to: start)
+        while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if next.type == .leftMouseUp { break }
+            autoscroll(with: next)
+            select(to: columnPosition(for: next))
+        }
+    }
+
+    /// 鼠标位置对应的（行内任一位置, 显示列）；超出行尾的部分按空格宽度折算成虚拟列
+    private func columnPosition(for event: NSEvent) -> (location: Int, column: Int) {
+        let point = convert(event.locationInWindow, from: nil)
+        let location = characterIndexForInsertion(at: point)
+        let text = string as NSString
+        var column = MultiCursor.displayColumn(of: location, in: text, tabWidth: tabWidth)
+        if location == MultiCursor.lineContentEnd(text, containing: location), let rect = caretRect(at: location) {
+            let spaceWidth = max(1, (" " as NSString).size(withAttributes: [.font: font ?? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)]).width)
+            column += max(0, Int(((point.x - rect.minX) / spaceWidth).rounded()))
+        }
+        return (location, column)
+    }
+
+    // MARK: - 代码片段
+
+    /// 插入片段：替换 range（默认为当前选区，选中的文本作为 ${SELECTION}），然后进入占位符跳转
+    func insertSnippet(_ snippet: Snippet, replacing range: NSRange? = nil) {
+        guard isEditable, let storage = textStorage else { NSSound.beep(); return }
+        if multiSelections != nil { collapseToSingleCursor() }
+        snippetSession = nil
+        let text = storage.string as NSString
+        let target = range ?? selectedRange()
+        let selected = range == nil ? text.substring(with: target) : ""
+
+        // 续行补上插入处所在行的缩进
+        let lineStart = text.lineRange(for: NSRange(location: target.location, length: 0)).location
+        var indentEnd = lineStart
+        while indentEnd < target.location, [0x20, 0x09].contains(text.character(at: indentEnd)) { indentEnd += 1 }
+        let indent = text.substring(with: NSRange(location: lineStart, length: indentEnd - lineStart))
+
+        var variables = snippetSource?.snippetVariables() ?? [:]
+        variables["SELECTION"] = selected
+        let expanded = SnippetParser.expand(snippet.body, indent: indent,
+                                            indentUnit: snippetSource?.snippetIndentUnit ?? "\t",
+                                            variables: variables)
+        guard replace(ranges: [target], with: [expanded.text], actionName: "插入片段") else { return }
+        let session = SnippetSession(expanded: expanded, offset: target.location)
+        if session.hasPlaceholders {
+            snippetSession = session
+            selectCurrentPlaceholder()
+        } else {
+            setCursorSelections(session.currentRanges.map { TextSelection(range: $0) })
+        }
+    }
+
+    /// 光标前是某个片段的前缀时展开它
+    private func expandSnippetBeforeCaret() -> Bool {
+        let selection = selectedRange()
+        guard selection.length == 0, let snippetSource else { return false }
+        let text = string as NSString
+        let lineStart = text.lineRange(for: NSRange(location: selection.location, length: 0)).location
+        let before = text.substring(with: NSRange(location: lineStart, length: selection.location - lineStart))
+        guard let snippet = snippetSource.snippet(matchingTextBefore: before) else { return false }
+        let prefixLength = (snippet.prefix as NSString).length
+        insertSnippet(snippet, replacing: NSRange(location: selection.location - prefixLength, length: prefixLength))
+        return true
+    }
+
+    private var selectionIsInCurrentPlaceholder: Bool {
+        guard let snippetSession else { return false }
+        return cursorSelections.allSatisfy { snippetSession.contains($0.range) }
+    }
+
+    private func advanceSnippet(backward: Bool) {
+        guard var session = snippetSession else { return }
+        if session.advance(backward: backward) {
+            snippetSession = session
+            selectCurrentPlaceholder()
+        } else if !backward {
+            snippetSession = nil
+            setNeedsDisplay(visibleRect)
+        }
+    }
+
+    /// 选中当前占位符（编号相同的几处一起选中，成为多光标）；到 $0 时结束跳转
+    private func selectCurrentPlaceholder() {
+        guard let session = snippetSession else { return }
+        let ranges = session.currentRanges
+        if session.isAtEnd { snippetSession = nil }
+        setCursorSelections(ranges.map { TextSelection(range: $0) })
+        setNeedsDisplay(visibleRect)
+    }
+
+    // MARK: - 菜单校验
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(selectNextOccurrence(_:)), #selector(selectAllOccurrences(_:)),
+             #selector(addCursorAbove(_:)), #selector(addCursorBelow(_:)):
+            return (textStorage?.length ?? 0) > 0
+        case #selector(splitSelectionIntoLines(_:)):
+            return cursorSelections.contains { !$0.isEmpty }
+        case #selector(singleCursor(_:)):
+            return multiSelections != nil
+        default:
+            return super.validateUserInterfaceItem(item)
+        }
+    }
+}
+
+/// 编辑器给文本视图提供的片段信息
+protocol EditorSnippetSource: AnyObject {
+    /// 光标前同一行的文本以某个片段前缀结尾时返回该片段
+    func snippet(matchingTextBefore text: String) -> Snippet?
+    /// 片段变量（不含 SELECTION）
+    func snippetVariables() -> [String: String]
+    var snippetIndentUnit: String { get }
 }

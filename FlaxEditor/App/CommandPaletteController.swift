@@ -84,6 +84,7 @@ final class CommandPaletteController {
     }
 
     private static func collect(_ menu: NSMenu, path: [String], into result: inout [Command]) {
+        menu.delegate?.menuNeedsUpdate?(menu)  // 动态子菜单（插入片段）先建好
         menu.update()  // 触发菜单项校验，更新可用状态与标题
         for item in menu.items where !item.isSeparatorItem && !item.isHidden {
             if let submenu = item.submenu {

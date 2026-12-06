@@ -84,6 +84,20 @@ enum MainMenu {
         find.addItem(.separator())
         find.addItem(item("在文件夹中查找…", #selector(ProjectWindowController.showProjectSearch(_:)), "f", [.command, .shift]))
         menu.addItem(submenuItem(find))
+
+        let cursors = NSMenu(title: "多光标")
+        let tv = EditorTextView.self
+        let upKey = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        let downKey = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        cursors.addItem(item("选择下一个相同项", #selector(tv.selectNextOccurrence(_:)), "d"))
+        cursors.addItem(item("选择全部相同项", #selector(tv.selectAllOccurrences(_:)), "g", [.command, .control]))
+        cursors.addItem(.separator())
+        cursors.addItem(item("在上方添加光标", #selector(tv.addCursorAbove(_:)), upKey, [.control, .shift]))
+        cursors.addItem(item("在下方添加光标", #selector(tv.addCursorBelow(_:)), downKey, [.control, .shift]))
+        cursors.addItem(item("拆分选区到行", #selector(tv.splitSelectionIntoLines(_:)), "l", [.command, .shift]))
+        cursors.addItem(.separator())
+        cursors.addItem(item("回到单个光标", #selector(tv.singleCursor(_:))))
+        menu.addItem(submenuItem(cursors))
         return menu
     }
 
@@ -122,6 +136,11 @@ enum MainMenu {
         menu.addItem(item("删除空行", #selector(vc.removeBlankLines(_:))))
         menu.addItem(item("过滤行…", #selector(vc.filterLines(_:))))
         menu.addItem(item("通过 Shell 命令过滤…", #selector(vc.filterThroughShell(_:)), "|", [.command, .option]))
+        menu.addItem(.separator())
+
+        let snippets = NSMenu(title: "插入片段")
+        snippets.delegate = SnippetMenuDelegate.shared
+        menu.addItem(submenuItem(snippets))
         menu.addItem(.separator())
 
         let caseMenu = NSMenu(title: "大小写")

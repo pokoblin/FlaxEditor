@@ -9,7 +9,8 @@ extension EditorViewController {
     }
 
     private var text: String { textView.string }
-    private var selections: [NSRange] { textView.selectedRanges.map(\.rangeValue) }
+    /// 多光标时是全部光标，否则是原生选区
+    private var selections: [NSRange] { textView.cursorSelections.map(\.range) }
 
     private var sortOptions: LineSortOptions {
         let defaults = UserDefaults.standard
@@ -143,7 +144,7 @@ extension EditorViewController {
     }
 
     /// 缩进单位：文中以制表符缩进的行多于以空格缩进的行时用制表符，否则用 tabWidth 个空格
-    private var indentUnit: String {
+    var indentUnit: String {
         var tabs = 0, spaces = 0
         (text as NSString).enumerateLines { line, stop in
             if line.hasPrefix("\t") { tabs += 1 } else if line.hasPrefix("  ") { spaces += 1 }

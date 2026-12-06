@@ -70,6 +70,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.isGrammarCheckingEnabled = false
         textView.textContainerInset = NSSize(width: 2, height: 4)
         textView.delegate = self
+        textView.snippetSource = self
         self.textView = textView
 
         let scrollView = NSScrollView()
@@ -243,6 +244,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     // MARK: 文本变化
 
     @objc private func documentDidReloadText(_ notification: Notification) {
+        textView.resetEditingState()
         applySettings()
         highlighter.textDidReload()
     }
@@ -303,7 +305,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let column = text.substring(with: NSRange(location: lineStart, length: location - lineStart)).count + 1
 
         var status = "行 \(line + 1)  列 \(column)"
-        if selection.length > 0 {
+        if let cursors = textView.multiSelections {
+            let selected = cursors.reduce(0) { $0 + $1.range.length }
+            status += "  ·  \(cursors.count) 个光标" + (selected > 0 ? "，已选 \(selected) 字符" : "")
+        } else if selection.length > 0 {
             let lastLine = lineIndex.line(at: max(selection.location, NSMaxRange(selection) - 1))
             let lines = lastLine - line + 1
             status += "  ·  已选 \(selection.length) 字符" + (lines > 1 ? "，\(lines) 行" : "")

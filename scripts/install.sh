@@ -10,11 +10,14 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 if [[ -w /Applications ]]; then DEST_DIR=/Applications; else DEST_DIR="$HOME/Applications"; mkdir -p "$DEST_DIR"; fi
 DEST="$DEST_DIR/$APP_NAME.app"
 
-# 退出正在运行的实例
-if pgrep -x "$APP_NAME" >/dev/null; then
-    osascript -e "quit app \"$APP_NAME\"" >/dev/null 2>&1 || true
-    for _ in {1..20}; do pgrep -x "$APP_NAME" >/dev/null || break; sleep 0.25; done
-    pkill -x "$APP_NAME" 2>/dev/null || true
+# 请已安装的实例正常退出（会自动保存），不强制结束；没退出（如有未保存文档在询问）就停下
+if pgrep -f "$DEST/Contents/MacOS/$APP_NAME" >/dev/null; then
+    osascript -e "tell application \"$DEST\" to quit" >/dev/null 2>&1 || true
+    for _ in {1..40}; do pgrep -f "$DEST/Contents/MacOS/$APP_NAME" >/dev/null || break; sleep 0.25; done
+    if pgrep -f "$DEST/Contents/MacOS/$APP_NAME" >/dev/null; then
+        echo "FlaxEditor 还在运行（可能在询问是否保存），请处理后再运行本脚本" >&2
+        exit 1
+    fi
 fi
 
 xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO build -quiet
