@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 /// 文件夹内搜索：输入框 + 正则/大小写开关 + 按文件分组的结果
 final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
@@ -288,16 +289,5 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         button.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
         button.toolTip = tip
         return button
-    }
-}
-
-extension NSAttributedString {
-    /// 富文本默认按词折行，单行标签里需要显式指定截断方式
-    func truncating(_ mode: NSLineBreakMode) -> NSAttributedString {
-        let copy = NSMutableAttributedString(attributedString: self)
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = mode
-        copy.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: copy.length))
-        return copy
     }
 }

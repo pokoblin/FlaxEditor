@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 protocol FindBarViewDelegate: AnyObject {
     func findBarQueryDidChange(_ findBar: FindBarView)

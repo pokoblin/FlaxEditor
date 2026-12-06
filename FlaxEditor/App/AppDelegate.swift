@@ -12,6 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    private lazy var commandPalette = CommandPaletteController()
+
+    @objc func showCommandPalette(_ sender: Any?) {
+        commandPalette.show()
+    }
+
     // MARK: 全局显示设置（无窗口时也可用）
 
     @objc func toggleWrapsLines(_ sender: Any?) {

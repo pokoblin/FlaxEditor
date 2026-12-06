@@ -9,6 +9,7 @@ enum MainMenu {
         main.addItem(submenuItem(appMenu()))
         main.addItem(submenuItem(fileMenu()))
         main.addItem(submenuItem(editMenu()))
+        main.addItem(submenuItem(textMenu()))
         main.addItem(submenuItem(formatMenu()))
         main.addItem(submenuItem(viewMenu()))
         let window = submenuItem(windowMenu())
@@ -85,6 +86,49 @@ enum MainMenu {
         return menu
     }
 
+    private static func textMenu() -> NSMenu {
+        let menu = NSMenu(title: "文本")
+        let vc = EditorViewController.self
+        let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+
+        let sort = NSMenu(title: "排序")
+        sort.addItem(item("升序排序", #selector(vc.sortLinesAscending(_:))))
+        sort.addItem(item("降序排序", #selector(vc.sortLinesDescending(_:))))
+        sort.addItem(.separator())
+        sort.addItem(item("忽略大小写", #selector(vc.toggleSortIgnoresCase(_:))))
+        sort.addItem(item("数字按数值排序", #selector(vc.toggleSortNumeric(_:))))
+        menu.addItem(submenuItem(sort))
+        menu.addItem(item("按模式排序…", #selector(vc.sortLinesByPattern(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item("删除重复行", #selector(vc.removeDuplicateLines(_:))))
+        menu.addItem(item("删除相邻重复行", #selector(vc.removeAdjacentDuplicateLines(_:))))
+        menu.addItem(item("反转行序", #selector(vc.reverseLines(_:))))
+        menu.addItem(item("打乱行序", #selector(vc.shuffleLines(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item("上移行", #selector(vc.moveLinesUp(_:)), up, [.command, .option]))
+        menu.addItem(item("下移行", #selector(vc.moveLinesDown(_:)), down, [.command, .option]))
+        menu.addItem(item("复制行", #selector(vc.duplicateLines(_:)), "d", [.command, .shift]))
+        menu.addItem(item("删除行", #selector(vc.deleteLines(_:)), "k", [.command, .shift]))
+        menu.addItem(item("合并行", #selector(vc.joinLines(_:)), "j", [.command, .control]))
+        menu.addItem(.separator())
+        menu.addItem(item("删除行尾空白", #selector(vc.trimTrailingWhitespace(_:))))
+        menu.addItem(item("删除空行", #selector(vc.removeBlankLines(_:))))
+        menu.addItem(item("过滤行…", #selector(vc.filterLines(_:))))
+        menu.addItem(.separator())
+
+        let caseMenu = NSMenu(title: "大小写")
+        caseMenu.addItem(item("大写", #selector(vc.convertToUppercase(_:))))
+        caseMenu.addItem(item("小写", #selector(vc.convertToLowercase(_:))))
+        caseMenu.addItem(item("首字母大写", #selector(vc.convertToCapitalized(_:))))
+        caseMenu.addItem(.separator())
+        caseMenu.addItem(item("camelCase", #selector(vc.convertToCamelCase(_:))))
+        caseMenu.addItem(item("snake_case", #selector(vc.convertToSnakeCase(_:))))
+        caseMenu.addItem(item("kebab-case", #selector(vc.convertToKebabCase(_:))))
+        menu.addItem(submenuItem(caseMenu))
+        return menu
+    }
+
     private static func formatMenu() -> NSMenu {
         let menu = NSMenu(title: "格式")
 
@@ -108,6 +152,7 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "显示")
+        menu.addItem(item("命令面板…", #selector(AppDelegate.showCommandPalette(_:)), "p", [.command, .shift]))
         menu.addItem(item("隐藏侧栏", #selector(ProjectWindowController.toggleProjectSidebar(_:)), "s", [.command, .control]))
         menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))

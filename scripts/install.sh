@@ -17,7 +17,7 @@ if pgrep -x "$APP_NAME" >/dev/null; then
     pkill -x "$APP_NAME" 2>/dev/null || true
 fi
 
-xcodebuild -project "$APP_NAME.xcodeproj" -target "$APP_NAME" -configuration Release build -quiet
+xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO build -quiet
 
 rm -rf "$DEST"
 ditto "$BUILT" "$DEST"

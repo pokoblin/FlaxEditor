@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 /// 单个文档的编辑区：查找栏 + 文本视图（含行号）+ 状态栏
 final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuItemValidation {
@@ -528,7 +529,7 @@ extension EditorViewController {
         case #selector(useSelectionForFind(_:)):
             return textView.selectedRange().length > 0
         default:
-            break
+            if let valid = validateTextCommand(menuItem) { return valid }
         }
         return true
     }
