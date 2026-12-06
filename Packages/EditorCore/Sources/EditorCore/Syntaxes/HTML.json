@@ -1,0 +1,49 @@
+{
+  "name": "HTML",
+  "extensions": [
+    "html",
+    "htm",
+    "xhtml",
+    "shtml",
+    "vue",
+    "svelte"
+  ],
+  "blockComment": {
+    "begin": "<!--",
+    "end": "-->"
+  },
+  "comments": [
+    {
+      "begin": "<!--",
+      "end": "-->",
+      "multiline": true
+    }
+  ],
+  "strings": [
+    {
+      "regex": "<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>|\\z)"
+    },
+    {
+      "regex": "(?<==[ \\t]{0,4})(?:\\\"[^\\\"]*\\\"?|'[^']*'?)"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "&(?:#\\d+|#x[0-9a-fA-F]+|\\w+);"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "\\b[A-Za-z_:][\\w:.-]*(?=\\s*=)"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "<!DOCTYPE[^>]*>|<\\?[\\s\\S]*?\\?>",
+      "ignoreCase": true
+    },
+    {
+      "regex": "</?[A-Za-z][\\w:.-]*|/?>"
+    }
+  ]
+}

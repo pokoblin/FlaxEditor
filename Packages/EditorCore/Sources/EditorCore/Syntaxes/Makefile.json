@@ -1,0 +1,63 @@
+{
+  "name": "Makefile",
+  "extensions": [
+    "mk",
+    "mak",
+    "make"
+  ],
+  "filenames": [
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "BSDmakefile"
+  ],
+  "lineComment": "#",
+  "comments": [
+    {
+      "regex": "(?<!\\\\)#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "^[ \\t]*(?:ifeq|ifneq|ifdef|ifndef|else|endif|include|-include|sinclude|define|endef|export|unexport|override|private|vpath)\\b"
+    },
+    {
+      "regex": "^\\.[A-Z_]+(?=:)"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "(?<=\\$\\()(?:subst|patsubst|strip|findstring|filter|filter-out|sort|word|words|wordlist|firstword|lastword|dir|notdir|suffix|basename|addsuffix|addprefix|join|wildcard|realpath|abspath|error|warning|info|shell|origin|flavor|foreach|if|or|and|call|eval|file|value)\\b"
+    }
+  ],
+  "types": [
+    {
+      "regex": "^[^\\s:#=$][^:=\\n#]*?(?=:(?!=))"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$\\((?!(?:subst|patsubst|strip|findstring|filter|filter-out|sort|word|words|wordlist|firstword|lastword|dir|notdir|suffix|basename|addsuffix|addprefix|join|wildcard|realpath|abspath|error|warning|info|shell|origin|flavor|foreach|if|or|and|call|eval|file|value)\\b)[^)\\n]*\\)|\\$\\{[^}\\n]*\\}|\\$[@<^+*?%|$]"
+    },
+    {
+      "regex": "^[ \\t]*[A-Za-z_][\\w.-]*(?=[ \\t]*(?:[:+?!]?=))"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b\\d+\\b"
+    }
+  ]
+}

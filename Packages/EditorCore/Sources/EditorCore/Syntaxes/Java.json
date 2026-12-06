@@ -1,0 +1,126 @@
+{
+  "name": "Java",
+  "extensions": [
+    "java"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "regex": "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "regex": "(?<=include)[ \\t]*<[^>\\n]*>"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "'(?:[^'\\\\\\n]|\\\\(?:[^\\n]|x[0-9a-fA-F]+|[0-7]{1,3})){1,4}'"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "@[A-Za-z_]\\w*"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "abstract",
+        "assert",
+        "break",
+        "case",
+        "catch",
+        "class",
+        "const",
+        "continue",
+        "default",
+        "do",
+        "else",
+        "enum",
+        "extends",
+        "final",
+        "finally",
+        "for",
+        "goto",
+        "if",
+        "implements",
+        "import",
+        "instanceof",
+        "interface",
+        "native",
+        "new",
+        "package",
+        "private",
+        "protected",
+        "public",
+        "return",
+        "static",
+        "strictfp",
+        "super",
+        "switch",
+        "synchronized",
+        "this",
+        "throw",
+        "throws",
+        "transient",
+        "try",
+        "volatile",
+        "while",
+        "var",
+        "record",
+        "sealed",
+        "permits",
+        "non-sealed",
+        "yield"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "null"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "boolean",
+        "byte",
+        "char",
+        "short",
+        "int",
+        "long",
+        "float",
+        "double",
+        "void",
+        "String",
+        "Object"
+      ]
+    },
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F']+|0[bB][01']+|\\d[\\d']*(?:\\.\\d[\\d']*)?(?:[eE][+-]?\\d+)?)[uUlLfF]{0,3}\\b"
+    }
+  ]
+}

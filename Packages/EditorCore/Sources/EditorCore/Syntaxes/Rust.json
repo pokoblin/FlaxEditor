@@ -1,0 +1,128 @@
+{
+  "name": "Rust",
+  "extensions": [
+    "rs"
+  ],
+  "interpreters": [
+    "rust-script"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "regex": "b?r(#*)\"[\\s\\S]*?(?:\"\\1|\\z)"
+    },
+    {
+      "regex": "b?\"(?:[^\"\\\\]|\\\\[\\s\\S])*(?:\"|\\z)"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "b?'(?:[^'\\\\\\n]|\\\\(?:[nrt0'\\\"\\\\]|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]{1,6}\\}))'"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "#!?\\[[^\\]\\n]*\\]?"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "as",
+        "async",
+        "await",
+        "break",
+        "const",
+        "continue",
+        "crate",
+        "dyn",
+        "else",
+        "enum",
+        "extern",
+        "fn",
+        "for",
+        "if",
+        "impl",
+        "in",
+        "let",
+        "loop",
+        "match",
+        "mod",
+        "move",
+        "mut",
+        "pub",
+        "ref",
+        "return",
+        "self",
+        "Self",
+        "static",
+        "struct",
+        "super",
+        "trait",
+        "type",
+        "union",
+        "unsafe",
+        "use",
+        "where",
+        "while",
+        "yield"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_]\\w*!"
+    },
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "bool",
+        "char",
+        "str",
+        "i8",
+        "i16",
+        "i32",
+        "i64",
+        "i128",
+        "isize",
+        "u8",
+        "u16",
+        "u32",
+        "u64",
+        "u128",
+        "usize",
+        "f32",
+        "f64"
+      ]
+    },
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "'[A-Za-z_]\\w*\\b(?!')"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)(?:[iu](?:8|16|32|64|128|size)|f32|f64)?\\b"
+    }
+  ]
+}

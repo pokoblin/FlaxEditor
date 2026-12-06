@@ -1,0 +1,136 @@
+{
+  "name": "Go",
+  "extensions": [
+    "go"
+  ],
+  "filenames": [
+    "go.mod",
+    "go.work"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "begin": "`",
+      "end": "`",
+      "multiline": true
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "'(?:[^'\\\\\\n]|\\\\(?:[^\\n]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|[0-7]{3}))'"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "break",
+        "case",
+        "chan",
+        "const",
+        "continue",
+        "default",
+        "defer",
+        "else",
+        "fallthrough",
+        "for",
+        "func",
+        "go",
+        "goto",
+        "if",
+        "import",
+        "interface",
+        "map",
+        "package",
+        "range",
+        "return",
+        "select",
+        "struct",
+        "switch",
+        "type",
+        "var"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "nil",
+        "iota"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "append",
+        "cap",
+        "clear",
+        "close",
+        "complex",
+        "copy",
+        "delete",
+        "imag",
+        "len",
+        "make",
+        "max",
+        "min",
+        "new",
+        "panic",
+        "print",
+        "println",
+        "real",
+        "recover"
+      ]
+    },
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "bool",
+        "byte",
+        "complex64",
+        "complex128",
+        "error",
+        "float32",
+        "float64",
+        "int",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "rune",
+        "string",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+        "any",
+        "comparable"
+      ]
+    },
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO]?[0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?i?)\\b"
+    }
+  ]
+}

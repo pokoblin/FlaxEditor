@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "EditorCore", targets: ["EditorCore"]),
     ],
     targets: [
-        .target(name: "EditorCore"),
+        .target(name: "EditorCore", resources: [.copy("Syntaxes")]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
     ]
 )

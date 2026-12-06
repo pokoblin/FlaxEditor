@@ -1,0 +1,146 @@
+{
+  "name": "TypeScript",
+  "extensions": [
+    "ts",
+    "tsx",
+    "mts",
+    "cts"
+  ],
+  "interpreters": [
+    "deno",
+    "ts-node",
+    "tsx",
+    "bun"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "regex": "`(?:[^`\\\\]|\\\\[\\s\\S])*(?:`|\\z)"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "@[A-Za-z_]\\w*"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "async",
+        "await",
+        "break",
+        "case",
+        "catch",
+        "class",
+        "const",
+        "continue",
+        "debugger",
+        "default",
+        "delete",
+        "do",
+        "else",
+        "export",
+        "extends",
+        "finally",
+        "for",
+        "from",
+        "function",
+        "get",
+        "if",
+        "import",
+        "in",
+        "instanceof",
+        "let",
+        "new",
+        "of",
+        "return",
+        "set",
+        "static",
+        "super",
+        "switch",
+        "this",
+        "throw",
+        "try",
+        "typeof",
+        "var",
+        "void",
+        "while",
+        "with",
+        "yield",
+        "abstract",
+        "as",
+        "declare",
+        "enum",
+        "implements",
+        "interface",
+        "keyof",
+        "namespace",
+        "private",
+        "protected",
+        "public",
+        "readonly",
+        "type",
+        "infer",
+        "is",
+        "asserts",
+        "satisfies",
+        "override",
+        "module"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "null",
+        "undefined",
+        "NaN",
+        "Infinity"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "any",
+        "boolean",
+        "never",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "unknown",
+        "bigint"
+      ]
+    },
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?n?)\\b"
+    }
+  ]
+}

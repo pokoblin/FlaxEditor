@@ -1,0 +1,55 @@
+{
+  "name": "Dockerfile",
+  "extensions": [
+    "dockerfile",
+    "containerfile"
+  ],
+  "filenames": [
+    "Dockerfile",
+    "Containerfile",
+    "dockerfile"
+  ],
+  "lineComment": "#",
+  "comments": [
+    {
+      "regex": "^[ \\t]*#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "(?<=\\s)--[\\w-]+"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "^[ \\t]*(?:FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\\b",
+      "ignoreCase": true
+    },
+    {
+      "regex": "(?<=\\s)AS(?=\\s)",
+      "ignoreCase": true
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$\\{[^}\\n]*\\}|\\$[A-Za-z_]\\w*"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b\\d+(?:\\.\\d+)*\\b"
+    }
+  ]
+}

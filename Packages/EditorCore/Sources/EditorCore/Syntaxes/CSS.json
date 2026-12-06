@@ -1,0 +1,74 @@
+{
+  "name": "CSS",
+  "extensions": [
+    "css",
+    "scss",
+    "sass",
+    "less"
+  ],
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "comments": [
+    {
+      "begin": "/*",
+      "end": "*/",
+      "multiline": true
+    },
+    {
+      "regex": "(?<![:\\w/])//[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "(?<![\\w-])-{0,2}[A-Za-z][\\w-]*(?=\\s*:(?![\\w-]*\\s*[,{(]))"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "@[\\w-]+|!important\\b"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[A-Za-z_-][\\w-]*(?=\\()"
+    }
+  ],
+  "types": [
+    {
+      "regex": "\\.[A-Za-z_-][\\w-]*"
+    },
+    {
+      "regex": "#(?![0-9a-fA-F]{3,8}\\b)[A-Za-z_-][\\w-]*"
+    },
+    {
+      "regex": "::?[A-Za-z-]+"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "--[\\w-]+|\\$[\\w-]+|@[\\w-]+(?=\\s*:)"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "#[0-9a-fA-F]{3,8}\\b"
+    },
+    {
+      "regex": "(?<![\\w-])-?(?:\\d+\\.?\\d*|\\.\\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|pc|cm|mm|in|s|ms|deg|rad|turn|fr|ch|ex|dpi|dppx)?\\b%?"
+    }
+  ]
+}

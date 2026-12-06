@@ -1,0 +1,214 @@
+{
+  "name": "SQL",
+  "extensions": [
+    "sql",
+    "ddl",
+    "dml",
+    "psql",
+    "mysql"
+  ],
+  "lineComment": "--",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "regex": "'(?:[^']|'')*(?:'|\\z)"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "add",
+        "all",
+        "alter",
+        "and",
+        "any",
+        "as",
+        "asc",
+        "begin",
+        "between",
+        "by",
+        "cascade",
+        "case",
+        "check",
+        "column",
+        "commit",
+        "constraint",
+        "create",
+        "cross",
+        "database",
+        "default",
+        "delete",
+        "desc",
+        "distinct",
+        "drop",
+        "else",
+        "end",
+        "except",
+        "exists",
+        "explain",
+        "foreign",
+        "from",
+        "full",
+        "grant",
+        "group",
+        "having",
+        "if",
+        "in",
+        "index",
+        "inner",
+        "insert",
+        "intersect",
+        "into",
+        "is",
+        "join",
+        "key",
+        "left",
+        "like",
+        "limit",
+        "not",
+        "of",
+        "offset",
+        "on",
+        "or",
+        "order",
+        "outer",
+        "primary",
+        "procedure",
+        "references",
+        "rename",
+        "replace",
+        "returning",
+        "revoke",
+        "right",
+        "rollback",
+        "schema",
+        "select",
+        "set",
+        "table",
+        "then",
+        "to",
+        "transaction",
+        "trigger",
+        "truncate",
+        "union",
+        "unique",
+        "update",
+        "using",
+        "values",
+        "view",
+        "when",
+        "where",
+        "with",
+        "recursive",
+        "conflict",
+        "do",
+        "nothing",
+        "function",
+        "returns",
+        "language"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "null",
+        "true",
+        "false"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "count",
+        "sum",
+        "avg",
+        "min",
+        "max",
+        "coalesce",
+        "nullif",
+        "cast",
+        "concat",
+        "substring",
+        "substr",
+        "length",
+        "lower",
+        "upper",
+        "trim",
+        "round",
+        "abs",
+        "now",
+        "current_date",
+        "current_timestamp",
+        "date_trunc",
+        "extract",
+        "row_number",
+        "rank",
+        "dense_rank",
+        "over",
+        "partition",
+        "string_agg",
+        "array_agg",
+        "json_agg",
+        "ifnull",
+        "isnull"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "int",
+        "integer",
+        "bigint",
+        "smallint",
+        "tinyint",
+        "decimal",
+        "numeric",
+        "float",
+        "real",
+        "double",
+        "precision",
+        "char",
+        "varchar",
+        "text",
+        "blob",
+        "boolean",
+        "bool",
+        "date",
+        "time",
+        "timestamp",
+        "timestamptz",
+        "datetime",
+        "interval",
+        "serial",
+        "bigserial",
+        "uuid",
+        "json",
+        "jsonb",
+        "bytea"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\\"[^\\\"\\n]*\\\"|`[^`\\n]*`|\\[[^\\]\\n]*\\]"
+    },
+    {
+      "regex": "(?<![\\w@:]):[A-Za-z_]\\w*|@@?[A-Za-z_]\\w*|\\$\\d+|\\?"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b"
+    }
+  ]
+}

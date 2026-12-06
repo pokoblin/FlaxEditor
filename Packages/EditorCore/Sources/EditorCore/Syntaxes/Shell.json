@@ -1,0 +1,137 @@
+{
+  "name": "Shell",
+  "extensions": [
+    "sh",
+    "bash",
+    "zsh",
+    "ksh",
+    "command"
+  ],
+  "filenames": [
+    ".bashrc",
+    ".zshrc",
+    ".profile",
+    ".bash_profile",
+    ".zprofile",
+    ".zshenv",
+    ".bash_aliases",
+    ".envrc"
+  ],
+  "interpreters": [
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "ksh"
+  ],
+  "lineComment": "#",
+  "comments": [
+    {
+      "regex": "(?:^|(?<=[\\s;|&(]))#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "regex": "\\$'(?:[^'\\\\]|\\\\[\\s\\S])*(?:'|\\z)"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "multiline": true
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "if",
+        "then",
+        "else",
+        "elif",
+        "fi",
+        "for",
+        "while",
+        "until",
+        "do",
+        "done",
+        "case",
+        "esac",
+        "in",
+        "function",
+        "select",
+        "time",
+        "coproc"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "alias",
+        "bg",
+        "bind",
+        "break",
+        "builtin",
+        "cd",
+        "command",
+        "continue",
+        "declare",
+        "echo",
+        "eval",
+        "exec",
+        "exit",
+        "export",
+        "false",
+        "fg",
+        "getopts",
+        "hash",
+        "jobs",
+        "kill",
+        "let",
+        "local",
+        "logout",
+        "popd",
+        "printf",
+        "pushd",
+        "pwd",
+        "read",
+        "readonly",
+        "return",
+        "set",
+        "shift",
+        "source",
+        "test",
+        "trap",
+        "true",
+        "type",
+        "typeset",
+        "ulimit",
+        "umask",
+        "unalias",
+        "unset",
+        "wait"
+      ]
+    },
+    {
+      "regex": "(?:(?<=^)|(?<=^[ \\t]{1,64})|(?<=[;|&(][ \\t]{0,8})|(?<=\\b(?:then|do|else)[ \\t]{1,8}))[A-Za-z_][\\w.-]*(?=[ \\t]|$)"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$\\{[^}\\n]*\\}?|\\$\\(\\(?|\\$[A-Za-z_]\\w*|\\$[0-9@#?*!$-]"
+    },
+    {
+      "regex": "\\b[A-Za-z_]\\w*(?==)"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b\\d+\\b"
+    }
+  ]
+}

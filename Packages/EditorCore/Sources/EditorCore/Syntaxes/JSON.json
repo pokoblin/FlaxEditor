@@ -1,0 +1,54 @@
+{
+  "name": "JSON",
+  "extensions": [
+    "json",
+    "jsonc",
+    "json5",
+    "geojson",
+    "webmanifest",
+    "jsonl"
+  ],
+  "filenames": [
+    ".prettierrc",
+    ".eslintrc",
+    ".babelrc",
+    "composer.lock"
+  ],
+  "comments": [
+    {
+      "regex": "//[^\\n]*"
+    },
+    {
+      "begin": "/*",
+      "end": "*/",
+      "multiline": true
+    }
+  ],
+  "strings": [
+    {
+      "regex": "\"(?:[^\"\\\\\\n]|\\\\.)*\"(?!\\s*:)"
+    },
+    {
+      "regex": "\"(?:[^\"\\\\\\n]|\\\\.)*$"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "\"(?:[^\"\\\\\\n]|\\\\.)*\"(?=\\s*:)"
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "null"
+      ]
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "-?\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b"
+    }
+  ]
+}
