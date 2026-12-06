@@ -45,6 +45,7 @@ public final class SyntaxDefinition: @unchecked Sendable {
     public let lineComment: String?
     public let blockComment: BlockComment?
     public let rules: [SyntaxRule]
+    public let outlineRules: [OutlineRule]
 
     private let regex: NSRegularExpression?
     /// rules[i] 在合并正则中的捕获组序号
@@ -53,7 +54,9 @@ public final class SyntaxDefinition: @unchecked Sendable {
     public let error: String?
 
     public init(name: String, extensions: [String] = [], fileNames: [String] = [], interpreters: [String] = [],
-                lineComment: String? = nil, blockComment: BlockComment? = nil, rules: [SyntaxRule]) {
+                lineComment: String? = nil, blockComment: BlockComment? = nil, rules: [SyntaxRule],
+                outlineRules: [OutlineRule] = []) {
+        self.outlineRules = outlineRules
         self.name = name
         self.extensions = Set(extensions.map { $0.lowercased() })
         self.fileNames = Set(fileNames)
@@ -156,6 +159,9 @@ public final class SyntaxDefinition: @unchecked Sendable {
 /// 规则键：comments strings characters attributes keywords values commands types variables numbers。
 /// 每条规则三选一：words（词表）、regex（正则）、begin/end（配对，可带 escape、multiline）。
 /// 都可加 "ignoreCase": true。没写 comments 时由 lineComment / blockComment 生成。
+///
+/// 大纲："outline": [ { "regex": "^\\s*func\\s+(\\w+)", "name": 1, "kind": "function" } ]，
+/// 逐行匹配（^ $ 按行），name 是名称所在捕获组，可选 level（以该组长度为层级）、inComments（只在注释里匹配，如 MARK）。
 public struct SyntaxFile: Decodable {
     public struct Rule: Decodable {
         public var words: [String]?
@@ -165,6 +171,14 @@ public struct SyntaxFile: Decodable {
         public var escape: String?
         public var multiline: Bool?
         public var ignoreCase: Bool?
+    }
+
+    public struct Outline: Decodable {
+        public var regex: String
+        public var name: Int?
+        public var kind: String
+        public var level: Int?
+        public var inComments: Bool?
     }
 
     public struct Block: Decodable {
@@ -179,6 +193,7 @@ public struct SyntaxFile: Decodable {
     public var lineComment: String?
     public var blockComment: Block?
     public var rules: [TokenKind: [Rule]]
+    public var outline: [Outline]
 
     private struct Key: CodingKey {
         var stringValue: String
@@ -196,6 +211,7 @@ public struct SyntaxFile: Decodable {
         interpreters = try container.decodeIfPresent([String].self, forKey: Key("interpreters")) ?? []
         lineComment = try container.decodeIfPresent(String.self, forKey: Key("lineComment"))
         blockComment = try container.decodeIfPresent(Block.self, forKey: Key("blockComment"))
+        outline = try container.decodeIfPresent([Outline].self, forKey: Key("outline")) ?? []
         var rules: [TokenKind: [Rule]] = [:]
         for kind in TokenKind.allCases {
             if let list = try container.decodeIfPresent([Rule].self, forKey: Key(kind.jsonKey)) {
@@ -220,11 +236,18 @@ public struct SyntaxFile: Decodable {
                 compiled.append(SyntaxRule(kind: kind, pattern: try Self.pattern(for: rule, in: name)))
             }
         }
+        let outlineRules = try outline.map { spec -> OutlineRule in
+            guard let regex = try? NSRegularExpression(pattern: spec.regex, options: [.anchorsMatchLines]) else {
+                throw InvalidRule(description: "\(name)：outline 正则无效：\(spec.regex)")
+            }
+            return OutlineRule(regex: regex, nameGroup: spec.name ?? 1, kind: spec.kind,
+                               levelGroup: spec.level, matchesInComments: spec.inComments ?? false)
+        }
         return SyntaxDefinition(
             name: name, extensions: extensions, fileNames: filenames, interpreters: interpreters,
             lineComment: lineComment,
             blockComment: blockComment.map { SyntaxDefinition.BlockComment(begin: $0.begin, end: $0.end) },
-            rules: compiled)
+            rules: compiled, outlineRules: outlineRules)
     }
 
     public struct InvalidRule: Error, CustomStringConvertible {

@@ -157,5 +157,32 @@
     {
       "regex": "\\b(?:0[xX][0-9a-fA-F']+|0[bB][01']+|\\d[\\d']*(?:\\.\\d[\\d']*)?(?:[eE][+-]?\\d+)?)[uUlLfF]{0,3}\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:typedef\\s+)?(?:class|struct|union|enum(?:\\s+class)?|namespace)\\s+([A-Za-z_]\\w*)\\s*(?:final\\s*)?(?::[^;{\\n]*)?\\{?[ \\t]*$",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^(?![ \\t]|#|//|/\\*|(?:if|else|for|while|switch|return|do|case|typedef|using)\\b)(?:[\\w*&:<>,~]+[ \\t*&]+)+\\**&?([A-Za-z_~][\\w:~]*|operator\\s*[^\\s(]+)\\s*\\([^;\\n]*\\)\\s*(?:const\\s*)?(?:noexcept\\s*)?(?:override\\s*)?(?:->\\s*[^{;\\n]+)?\\{?[ \\t]*$",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^@(?:interface|implementation|protocol)\\s+(\\w+(?:\\s*\\([^)\\n]*\\))?)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[-+]\\s*\\([^)\\n]*\\)\\s*([^;{\\n]+?)\\s*\\{?[ \\t]*$",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^#pragma\\s+mark\\s+-?\\s*(\\S[^\\n]*)",
+      "name": 1,
+      "kind": "mark"
+    }
   ]
 }

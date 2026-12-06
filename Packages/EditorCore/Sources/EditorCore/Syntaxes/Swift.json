@@ -139,5 +139,28 @@
     {
       "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:(?:@\\w+(?:\\([^)\\n]*\\))?|public|private|fileprivate|internal|open|package|final|static|class|override|mutating|nonmutating|nonisolated|convenience|required|indirect|dynamic|lazy|optional|distributed)\\s+)*(?:class|struct|enum|protocol|actor|extension)\\s+([A-Za-z_][\\w.]*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:(?:@\\w+(?:\\([^)\\n]*\\))?|public|private|fileprivate|internal|open|package|final|static|class|override|mutating|nonmutating|nonisolated|convenience|required|indirect|dynamic|lazy|optional|distributed)\\s+)*func\\s+([^\\s(<]+)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*(?:(?:@\\w+(?:\\([^)\\n]*\\))?|public|private|fileprivate|internal|open|package|final|static|class|override|mutating|nonmutating|nonisolated|convenience|required|indirect|dynamic|lazy|optional|distributed)\\s+)*(init[?!]?|deinit)\\b",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*// MARK:\\s*-?\\s*(\\S[^\\n]*)",
+      "name": 1,
+      "kind": "mark",
+      "inComments": true
+    }
   ]
 }

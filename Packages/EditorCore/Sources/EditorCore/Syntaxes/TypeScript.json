@@ -142,5 +142,32 @@
     {
       "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?n?)\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:export\\s+)?(?:default\\s+)?(?:abstract\\s+)?class\\s+([A-Za-z_$][\\w$]*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s*\\*?\\s*([A-Za-z_$][\\w$]*)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*(?::[^=\\n]+)?=\\s*(?:async\\s+)?(?:function\\b|(?:\\([^)\\n]*\\)|[A-Za-z_$][\\w$]*)\\s*(?::[^=\\n]+)?=>)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]+(?:(?:public|private|protected|static|async|readonly|override|get|set|abstract)\\s+)*(?!(?:if|for|while|switch|catch|function|return|with|else|do|new|typeof|await)\\b)([A-Za-z_$][\\w$]*)\\s*(?:<[^>\\n]*>)?\\([^)\\n]*\\)\\s*(?::\\s*[^{\\n]+)?\\{",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*(?:export\\s+)?(?:declare\\s+)?(?:interface|type|enum|namespace)\\s+([A-Za-z_$][\\w$]*)",
+      "name": 1,
+      "kind": "type"
+    }
   ]
 }

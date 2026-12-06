@@ -70,5 +70,17 @@
     {
       "regex": "(?<![\\w-])-?(?:\\d+\\.?\\d*|\\.\\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|pc|cm|mm|in|s|ms|deg|rad|turn|fr|ch|ex|dpi|dppx)?\\b%?"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^([^\\s{}@/][^{}\\n;]*?)\\s*\\{",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(@media[^{\\n]*?)\\s*\\{",
+      "name": 1,
+      "kind": "mark"
+    }
   ]
 }

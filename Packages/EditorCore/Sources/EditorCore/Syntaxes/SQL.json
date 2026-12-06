@@ -210,5 +210,12 @@
     {
       "regex": "\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "(?i)^[ \\t]*create\\s+(?:or\\s+replace\\s+)?(?:temporary\\s+|temp\\s+|unique\\s+)?(?:table|view|index|function|procedure|trigger|type|schema)\\s+(?:if\\s+not\\s+exists\\s+)?([\\w.\\\"`]+)",
+      "name": 1,
+      "kind": "type"
+    }
   ]
 }

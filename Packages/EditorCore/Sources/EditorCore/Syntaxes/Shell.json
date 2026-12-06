@@ -133,5 +133,17 @@
     {
       "regex": "\\b\\d+\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*function\\s+([A-Za-z_][\\w.:-]*)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*([A-Za-z_][\\w.:-]*)\\s*\\(\\s*\\)",
+      "name": 1,
+      "kind": "function"
+    }
   ]
 }

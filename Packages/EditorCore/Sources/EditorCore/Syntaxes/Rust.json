@@ -124,5 +124,27 @@
     {
       "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)(?:[iu](?:8|16|32|64|128|size)|f32|f64)?\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:pub(?:\\([^)\\n]*\\))?\\s+)?(?:struct|enum|trait|union|type|mod)\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(impl(?:<[^>\\n]*>)?\\s+[^{\\n]+?)\\s*(?:where\\b[^{\\n]*)?\\{",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:pub(?:\\([^)\\n]*\\))?\\s+)?(?:default\\s+)?(?:const\\s+)?(?:async\\s+)?(?:unsafe\\s+)?(?:extern\\s+\\\"[^\\\"\\n]*\\\"\\s+)?fn\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*macro_rules!\\s*([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "function"
+    }
   ]
 }

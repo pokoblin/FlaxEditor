@@ -114,6 +114,9 @@ final class SyntaxHighlightingTests: XCTestCase {
             let tokens = definition.tokenize(source)
             let elapsed = Date().timeIntervalSince(start)
             print("PERF \(name) \(source.utf8.count) bytes, \(tokens.count) tokens, \(Int(elapsed * 1000)) ms")
+            let outlineStart = Date()
+            let items = definition.outline(source, tokens: tokens)
+            print("PERF \(name) outline \(items.count) items, \(Int(Date().timeIntervalSince(outlineStart) * 1000)) ms")
             XCTAssertLessThan(elapsed, 3)
         }
     }

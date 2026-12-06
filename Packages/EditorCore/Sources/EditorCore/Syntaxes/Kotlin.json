@@ -138,5 +138,17 @@
     {
       "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)[fFLuU]{0,2}\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:(?:public|private|protected|internal|open|abstract|sealed|data|enum|inner|annotation|value|companion)\\s+)*(?:class|interface|object)\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:(?:public|private|protected|internal|open|override|abstract|suspend|inline|operator|infix|tailrec)\\s+)*fun\\s+(?:<[^>\\n]*>\\s*)?(?:[\\w.]+\\.)?([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "function"
+    }
   ]
 }

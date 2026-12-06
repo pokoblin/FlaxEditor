@@ -51,5 +51,12 @@
     {
       "regex": "\\b\\d+(?:\\.\\d+)*\\b"
     }
+  ],
+  "outline": [
+    {
+      "regex": "(?i)^[ \\t]*FROM\\s+(\\S+(?:\\s+AS\\s+\\S+)?)",
+      "name": 1,
+      "kind": "type"
+    }
   ]
 }
