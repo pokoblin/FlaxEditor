@@ -1,0 +1,75 @@
+import Foundation
+
+/// 文件夹内搜索的一处命中
+struct LineMatch {
+    /// 行号（0 起）
+    let line: Int
+    /// 用于展示的行内容片段（已去掉行首空白，过长时截取命中附近）
+    let snippet: String
+    /// 命中部分在 snippet 中的范围
+    let snippetRange: NSRange
+    /// 命中在整个文本（换行统一为 LF）中的范围，与编辑器中的位置一致
+    let range: NSRange
+}
+
+/// 文件夹内搜索的纯逻辑层
+enum ProjectSearch {
+    static let maxFileSize = 5 * 1024 * 1024
+    static let maxSnippetLength = 240
+    static let maxContextBefore = 16
+
+    /// 读取文本文件；过大或像二进制的文件返回 nil。换行统一为 LF，与 Document 一致。
+    static func readText(at url: URL) -> String? {
+        guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+              size <= maxFileSize,
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        if looksBinary(data) { return nil }
+        return FileEncoding.detect(data).0.normalizingLineEndings()
+    }
+
+    /// 前 8KB 中出现 NUL 字节视为二进制（UTF-16 带 BOM 的除外）
+    static func looksBinary(_ data: Data) -> Bool {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) { return false }
+        return data.prefix(8192).contains(0)
+    }
+
+    static func matches(in text: String, regex: NSRegularExpression, limit: Int) -> [LineMatch] {
+        guard limit > 0 else { return [] }
+        let string = text as NSString
+        var lineIndex: LineIndex?
+        var result: [LineMatch] = []
+        regex.enumerateMatches(in: text, range: NSRange(location: 0, length: string.length)) { match, _, stop in
+            guard let range = match?.range, range.length > 0 else { return }
+            if lineIndex == nil { lineIndex = LineIndex(string: string) }
+            let line = lineIndex!.line(at: range.location)
+            let (snippet, snippetRange) = makeSnippet(string, line: lineIndex!, lineNumber: line, match: range)
+            result.append(LineMatch(line: line, snippet: snippet, snippetRange: snippetRange, range: range))
+            if result.count >= limit { stop.pointee = true }
+        }
+        return result
+    }
+
+    private static func makeSnippet(_ string: NSString, line index: LineIndex, lineNumber: Int,
+                                    match: NSRange) -> (String, NSRange) {
+        let lineStart = index.start(ofLine: lineNumber)
+        let lineEnd = max(lineStart, lineNumber + 1 < index.count ? index.start(ofLine: lineNumber + 1) - 1 : string.length)
+
+        // 去掉行首空白（不越过命中位置）
+        var trimmedStart = lineStart
+        while trimmedStart < min(match.location, lineEnd) {
+            let char = string.character(at: trimmedStart)
+            guard char == 0x20 || char == 0x09 else { break }
+            trimmedStart += 1
+        }
+        // 侧栏较窄：命中前最多保留少量上下文，保证命中处可见
+        var start = max(trimmedStart, match.location - maxContextBefore)
+        let end = min(lineEnd, max(NSMaxRange(match), start + maxSnippetLength))
+        if start < trimmedStart { start = trimmedStart }
+        let prefix = start > trimmedStart ? "…" : ""
+        let snippet = prefix + string.substring(with: NSRange(location: start, length: end - start))
+        let matchEnd = min(NSMaxRange(match), end)
+        let snippetRange = NSRange(location: match.location - start + (prefix as NSString).length,
+                                   length: max(0, matchEnd - match.location))
+        return (snippet, snippetRange)
+    }
+}
