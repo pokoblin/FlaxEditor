@@ -10,6 +10,8 @@ final class StatusBarView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        // macOS 14 起 NSView 默认不裁剪到 bounds，背景填充会越界盖住相邻的编辑区
+        clipsToBounds = true
 
         let font = NSFont.systemFont(ofSize: 11)
         positionLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
@@ -64,7 +66,7 @@ final class StatusBarView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor.windowBackgroundColor.setFill()
-        dirtyRect.fill()
+        dirtyRect.intersection(bounds).fill()
         NSColor.separatorColor.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill() // 顶部分隔线（flipped 坐标）
     }
