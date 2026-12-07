@@ -4,9 +4,11 @@ import Foundation
 /// 注释、字符串、字符排在最前，所以字符串里的「//」、注释里的引号都不会被误判。
 public enum TokenKind: String, CaseIterable, Sendable {
     case comment, string, character, attribute, keyword, value, command, type, variable, number
+    /// 以下几种主要由 tree-sitter 高亮产生（正则定义也可以用）
+    case function, property, constant, `operator`, punctuation
 
     /// 语法定义文件里对应的键（复数）
-    public var jsonKey: String { rawValue + "s" }
+    public var jsonKey: String { self == .property ? "properties" : rawValue + "s" }
 }
 
 public struct SyntaxToken: Equatable, Sendable {
@@ -48,6 +50,8 @@ public final class SyntaxDefinition: @unchecked Sendable {
     public let outlineRules: [OutlineRule]
     /// 自动补全的配对和缩进规则
     public internal(set) var editing: EditingRules = .standard
+    /// 对应的 tree-sitter 语法（没有时只用正则高亮）
+    public internal(set) var treeSitter: TreeSitterSpec?
     /// 词表规则里的词（关键字、类型、命令等），给单词补全用
     public internal(set) var vocabulary: [String: TokenKind] = [:]
 
@@ -208,6 +212,8 @@ public struct SyntaxFile: Decodable {
     public var pairs: [String]?
     /// 省略时按括号缩进
     public var indent: Indent?
+    /// tree-sitter 语法：字符串（语法名）或 {"grammar": 语法名, "extensions": {"tsx": "tsx", "scss": ""}}
+    public var treeSitter: TreeSitterSpec?
 
     private struct Key: CodingKey {
         var stringValue: String
@@ -228,6 +234,11 @@ public struct SyntaxFile: Decodable {
         outline = try container.decodeIfPresent([Outline].self, forKey: Key("outline")) ?? []
         pairs = try container.decodeIfPresent([String].self, forKey: Key("pairs"))
         indent = try container.decodeIfPresent(Indent.self, forKey: Key("indent"))
+        if let name = try? container.decodeIfPresent(String.self, forKey: Key("treeSitter")) {
+            treeSitter = TreeSitterSpec(grammar: name)
+        } else {
+            treeSitter = try container.decodeIfPresent(TreeSitterSpec.self, forKey: Key("treeSitter"))
+        }
         var rules: [TokenKind: [Rule]] = [:]
         for kind in TokenKind.allCases {
             if let list = try container.decodeIfPresent([Rule].self, forKey: Key(kind.jsonKey)) {
@@ -278,6 +289,7 @@ public struct SyntaxFile: Decodable {
             editing.decreaseIndent = try compile(indent.decrease, "decrease")
         }
         definition.editing = editing
+        definition.treeSitter = treeSitter
         var vocabulary: [String: TokenKind] = [:]
         for kind in TokenKind.allCases where kind != .comment && kind != .string && kind != .character {
             for rule in rules[kind] ?? [] {
@@ -517,5 +529,32 @@ public enum SyntaxDefinitions {
         // python3.12 之类带版本号的
         let base = String(interpreter.prefix { !$0.isNumber && $0 != "." })
         return all.first { $0.interpreters.contains(base) }
+    }
+}
+
+/// 语法定义里的 tree-sitter 设置
+public struct TreeSitterSpec: Decodable, Equatable, Sendable {
+    /// 语法名（TreeSitterGrammars.names 之一）
+    public var grammar: String
+    /// 按扩展名改用其他语法，空字符串表示该扩展名不用 tree-sitter
+    public var extensions: [String: String]
+
+    public init(grammar: String, extensions: [String: String] = [:]) {
+        self.grammar = grammar
+        self.extensions = extensions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        grammar = try container.decode(String.self, forKey: .grammar)
+        extensions = try container.decodeIfPresent([String: String].self, forKey: .extensions) ?? [:]
+    }
+
+    private enum CodingKeys: String, CodingKey { case grammar, extensions }
+
+    /// 某个扩展名的文件用哪种语法（nil 表示不用 tree-sitter）
+    public func grammar(forExtension ext: String?) -> String? {
+        if let ext, let name = extensions[ext.lowercased()] { return name.isEmpty ? nil : name }
+        return grammar
     }
 }

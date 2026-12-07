@@ -1,5 +1,13 @@
 {
   "name": "CSS",
+  "treeSitter": {
+    "grammar": "css",
+    "extensions": {
+      "scss": "",
+      "sass": "",
+      "less": ""
+    }
+  },
   "extensions": [
     "css",
     "scss",

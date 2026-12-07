@@ -1,5 +1,12 @@
 {
   "name": "Go",
+  "treeSitter": {
+    "grammar": "go",
+    "extensions": {
+      "mod": "",
+      "work": ""
+    }
+  },
   "extensions": [
     "go"
   ],

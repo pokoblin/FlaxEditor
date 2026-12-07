@@ -1,5 +1,12 @@
 {
   "name": "HTML",
+  "treeSitter": {
+    "grammar": "html",
+    "extensions": {
+      "vue": "",
+      "svelte": ""
+    }
+  },
   "extensions": [
     "html",
     "htm",

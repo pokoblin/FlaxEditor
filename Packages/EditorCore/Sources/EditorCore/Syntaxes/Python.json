@@ -1,5 +1,6 @@
 {
   "name": "Python",
+  "treeSitter": "python",
   "extensions": [
     "py",
     "pyw",

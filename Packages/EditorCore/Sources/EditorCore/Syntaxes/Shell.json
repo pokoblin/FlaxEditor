@@ -1,5 +1,6 @@
 {
   "name": "Shell",
+  "treeSitter": "bash",
   "extensions": [
     "sh",
     "bash",

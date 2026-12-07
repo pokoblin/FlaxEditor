@@ -21,6 +21,11 @@
     "number": "#FE640B",
     "string": "#40A02B",
     "character": "#EA76CB",
-    "comment": "#7C7F93"
+    "comment": "#7C7F93",
+    "function": "#1E66F5",
+    "property": "#7287FD",
+    "constant": "#FE640B",
+    "operator": "#04A5E5",
+    "punctuation": "#7C7F93"
   }
 }

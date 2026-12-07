@@ -1,5 +1,11 @@
 {
   "name": "Markdown",
+  "treeSitter": {
+    "grammar": "markdown",
+    "extensions": {
+      "mdx": ""
+    }
+  },
   "extensions": [
     "md",
     "markdown",

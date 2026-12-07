@@ -21,6 +21,11 @@
     "number": "#AE81FF",
     "string": "#E6DB74",
     "character": "#AE81FF",
-    "comment": "#88846F"
+    "comment": "#88846F",
+    "function": "#A6E22E",
+    "property": "#F8F8F2",
+    "constant": "#AE81FF",
+    "operator": "#F92672",
+    "punctuation": "#F8F8F2"
   }
 }

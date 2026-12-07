@@ -1,5 +1,6 @@
 {
   "name": "YAML",
+  "treeSitter": "yaml",
   "extensions": [
     "yml",
     "yaml"

@@ -1,5 +1,11 @@
 {
   "name": "TypeScript",
+  "treeSitter": {
+    "grammar": "typescript",
+    "extensions": {
+      "tsx": "tsx"
+    }
+  },
   "extensions": [
     "ts",
     "tsx",
