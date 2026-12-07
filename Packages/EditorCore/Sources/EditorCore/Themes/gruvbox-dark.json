@@ -1,0 +1,25 @@
+{
+  "name": "Gruvbox Dark",
+  "appearance": "dark",
+  "colors": {
+    "background": "#282828",
+    "text": "#EBDBB2",
+    "selection": "#504945",
+    "currentLine": "#32302F",
+    "lineNumber": "#7C6F64",
+    "currentLineNumber": "#FABD2F",
+    "findHighlight": "#FABD2F4D",
+    "invisibles": "#45403D",
+    "bracketHighlight": "#83A598",
+    "keyword": "#FB4934",
+    "command": "#8EC07C",
+    "type": "#FABD2F",
+    "attribute": "#FE8019",
+    "variable": "#83A598",
+    "value": "#D3869B",
+    "number": "#D3869B",
+    "string": "#B8BB26",
+    "character": "#FE8019",
+    "comment": "#928374"
+  }
+}

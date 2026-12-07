@@ -1,0 +1,25 @@
+{
+  "name": "Monokai",
+  "appearance": "dark",
+  "colors": {
+    "background": "#272822",
+    "text": "#F8F8F2",
+    "selection": "#49483E",
+    "currentLine": "#3E3D32",
+    "lineNumber": "#90908A",
+    "currentLineNumber": "#F8F8F2",
+    "findHighlight": "#E6DB744D",
+    "invisibles": "#4A4A3F",
+    "bracketHighlight": "#F8F8F0",
+    "keyword": "#F92672",
+    "command": "#A6E22E",
+    "type": "#66D9EF",
+    "attribute": "#A6E22E",
+    "variable": "#FD971F",
+    "value": "#AE81FF",
+    "number": "#AE81FF",
+    "string": "#E6DB74",
+    "character": "#AE81FF",
+    "comment": "#88846F"
+  }
+}

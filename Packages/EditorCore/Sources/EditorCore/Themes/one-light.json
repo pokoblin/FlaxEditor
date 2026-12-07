@@ -1,0 +1,25 @@
+{
+  "name": "One Light",
+  "appearance": "light",
+  "colors": {
+    "background": "#FAFAFA",
+    "text": "#383A42",
+    "selection": "#E5E5E6",
+    "currentLine": "#F0F0F1",
+    "lineNumber": "#9D9D9F",
+    "currentLineNumber": "#383A42",
+    "findHighlight": "#C184014D",
+    "invisibles": "#D3D3D3",
+    "bracketHighlight": "#526FFF",
+    "keyword": "#A626A4",
+    "command": "#4078F2",
+    "type": "#C18401",
+    "attribute": "#986801",
+    "variable": "#E45649",
+    "value": "#986801",
+    "number": "#986801",
+    "string": "#50A14F",
+    "character": "#0184BC",
+    "comment": "#A0A1A7"
+  }
+}

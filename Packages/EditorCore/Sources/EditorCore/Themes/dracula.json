@@ -1,0 +1,25 @@
+{
+  "name": "Dracula",
+  "appearance": "dark",
+  "colors": {
+    "background": "#282A36",
+    "text": "#F8F8F2",
+    "selection": "#44475A",
+    "currentLine": "#30323F",
+    "lineNumber": "#6272A4",
+    "currentLineNumber": "#F8F8F2",
+    "findHighlight": "#FFB86C4D",
+    "invisibles": "#424450",
+    "bracketHighlight": "#F8F8F2",
+    "keyword": "#FF79C6",
+    "command": "#50FA7B",
+    "type": "#8BE9FD",
+    "attribute": "#50FA7B",
+    "variable": "#FFB86C",
+    "value": "#BD93F9",
+    "number": "#BD93F9",
+    "string": "#F1FA8C",
+    "character": "#FF79C6",
+    "comment": "#6272A4"
+  }
+}

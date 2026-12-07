@@ -1,0 +1,25 @@
+{
+  "name": "GitHub Dark",
+  "appearance": "dark",
+  "colors": {
+    "background": "#0D1117",
+    "text": "#E6EDF3",
+    "selection": "#264F78",
+    "currentLine": "#161B22",
+    "lineNumber": "#6E7681",
+    "currentLineNumber": "#E6EDF3",
+    "findHighlight": "#BB800966",
+    "invisibles": "#484F58",
+    "bracketHighlight": "#8B949E",
+    "keyword": "#FF7B72",
+    "command": "#D2A8FF",
+    "type": "#FFA657",
+    "attribute": "#79C0FF",
+    "variable": "#FFA657",
+    "value": "#79C0FF",
+    "number": "#79C0FF",
+    "string": "#A5D6FF",
+    "character": "#7EE787",
+    "comment": "#8B949E"
+  }
+}

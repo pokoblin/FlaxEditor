@@ -1,0 +1,25 @@
+{
+  "name": "Catppuccin Latte",
+  "appearance": "light",
+  "colors": {
+    "background": "#EFF1F5",
+    "text": "#4C4F69",
+    "selection": "#CCD0DA",
+    "currentLine": "#E6E9EF",
+    "lineNumber": "#9CA0B0",
+    "currentLineNumber": "#7287FD",
+    "findHighlight": "#DF8E1D40",
+    "invisibles": "#BCC0CC",
+    "bracketHighlight": "#7C7F93",
+    "keyword": "#8839EF",
+    "command": "#1E66F5",
+    "type": "#DF8E1D",
+    "attribute": "#FE640B",
+    "variable": "#D20F39",
+    "value": "#FE640B",
+    "number": "#FE640B",
+    "string": "#40A02B",
+    "character": "#EA76CB",
+    "comment": "#7C7F93"
+  }
+}

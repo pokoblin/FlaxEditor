@@ -1,0 +1,25 @@
+{
+  "name": "Nord",
+  "appearance": "dark",
+  "colors": {
+    "background": "#2E3440",
+    "text": "#D8DEE9",
+    "selection": "#434C5E",
+    "currentLine": "#3B4252",
+    "lineNumber": "#4C566A",
+    "currentLineNumber": "#D8DEE9",
+    "findHighlight": "#88C0D066",
+    "invisibles": "#4C566A",
+    "bracketHighlight": "#88C0D0",
+    "keyword": "#81A1C1",
+    "command": "#88C0D0",
+    "type": "#8FBCBB",
+    "attribute": "#D08770",
+    "variable": "#D8DEE9",
+    "value": "#81A1C1",
+    "number": "#B48EAD",
+    "string": "#A3BE8C",
+    "character": "#EBCB8B",
+    "comment": "#616E88"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "Solarized Dark",
+  "appearance": "dark",
+  "colors": {
+    "background": "#002B36",
+    "text": "#839496",
+    "selection": "#274642",
+    "currentLine": "#073642",
+    "lineNumber": "#586E75",
+    "currentLineNumber": "#93A1A1",
+    "findHighlight": "#B589004D",
+    "invisibles": "#284B54",
+    "bracketHighlight": "#93A1A1",
+    "keyword": "#859900",
+    "command": "#268BD2",
+    "type": "#B58900",
+    "attribute": "#CB4B16",
+    "variable": "#6C71C4",
+    "value": "#CB4B16",
+    "number": "#D33682",
+    "string": "#2AA198",
+    "character": "#DC322F",
+    "comment": "#586E75"
+  }
+}

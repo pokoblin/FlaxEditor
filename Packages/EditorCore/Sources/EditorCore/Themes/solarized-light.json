@@ -1,0 +1,25 @@
+{
+  "name": "Solarized Light",
+  "appearance": "light",
+  "colors": {
+    "background": "#FDF6E3",
+    "text": "#586E75",
+    "selection": "#E3DCC6",
+    "currentLine": "#EEE8D5",
+    "lineNumber": "#93A1A1",
+    "currentLineNumber": "#586E75",
+    "findHighlight": "#B5890040",
+    "invisibles": "#D9D2BE",
+    "bracketHighlight": "#586E75",
+    "keyword": "#859900",
+    "command": "#268BD2",
+    "type": "#B58900",
+    "attribute": "#CB4B16",
+    "variable": "#6C71C4",
+    "value": "#CB4B16",
+    "number": "#D33682",
+    "string": "#2AA198",
+    "character": "#DC322F",
+    "comment": "#93A1A1"
+  }
+}

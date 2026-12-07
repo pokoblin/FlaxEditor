@@ -1,0 +1,25 @@
+{
+  "name": "Classic Light",
+  "appearance": "light",
+  "colors": {
+    "background": "#FFFFFF",
+    "text": "#1D1D21",
+    "selection": "#B3D7FF",
+    "currentLine": "#EDF4FF",
+    "lineNumber": "#A3A3A8",
+    "currentLineNumber": "#1D1D21",
+    "findHighlight": "#FFE45C99",
+    "invisibles": "#D4D4D8",
+    "bracketHighlight": "#1D1D21",
+    "keyword": "#A52A97",
+    "command": "#2E6C72",
+    "type": "#165E7E",
+    "attribute": "#7C5A0A",
+    "variable": "#4A35A0",
+    "value": "#A52A97",
+    "number": "#2C1BC8",
+    "string": "#C2241B",
+    "character": "#2C1BC8",
+    "comment": "#5F6B76"
+  }
+}

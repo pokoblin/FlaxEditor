@@ -1,0 +1,25 @@
+{
+  "name": "Catppuccin Mocha",
+  "appearance": "dark",
+  "colors": {
+    "background": "#1E1E2E",
+    "text": "#CDD6F4",
+    "selection": "#45475A",
+    "currentLine": "#2A2B3C",
+    "lineNumber": "#6C7086",
+    "currentLineNumber": "#B4BEFE",
+    "findHighlight": "#F9E2AF4D",
+    "invisibles": "#45475A",
+    "bracketHighlight": "#9399B2",
+    "keyword": "#CBA6F7",
+    "command": "#89B4FA",
+    "type": "#F9E2AF",
+    "attribute": "#FAB387",
+    "variable": "#F38BA8",
+    "value": "#FAB387",
+    "number": "#FAB387",
+    "string": "#A6E3A1",
+    "character": "#F5C2E7",
+    "comment": "#9399B2"
+  }
+}

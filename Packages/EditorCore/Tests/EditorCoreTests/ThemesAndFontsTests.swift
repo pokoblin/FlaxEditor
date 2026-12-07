@@ -1,0 +1,70 @@
+import XCTest
+@testable import EditorCore
+
+final class ThemesAndFontsTests: XCTestCase {
+    func testBuiltInThemesAreComplete() throws {
+        let directory = try XCTUnwrap(BuiltInThemes.directory)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".json") }
+        XCTAssertEqual(Set(files), Set(BuiltInThemes.order.map { $0 + ".json" }), "目录里的文件与顺序表一致")
+        let themes = BuiltInThemes.load()
+        XCTAssertEqual(themes.map(\.id), BuiltInThemes.order)
+        XCTAssertEqual(Set(themes.map(\.file.name)).count, themes.count, "名称不重复")
+        for (id, file) in themes {
+            XCTAssertEqual(Set(file.colors.keys), Set(ThemeFile.allKeys), "\(id) 颜色键齐全")
+            for (key, value) in file.colors {
+                XCTAssertNotNil(HexColor(value), "\(id).\(key) = \(value)")
+            }
+            let appearance = try XCTUnwrap(file.appearance, id)
+            XCTAssertTrue(["light", "dark"].contains(appearance), id)
+            let background = try XCTUnwrap(HexColor(file.colors["background"]!))
+            XCTAssertEqual(appearance == "dark", background.luminance < 0.5, "\(id) 深浅与背景一致")
+        }
+    }
+
+    func testBuiltInThemesTextContrast() throws {
+        // WCAG 对比度：正文 ≥ 4.5；语法色保持各项目公开的调色板，Solarized、Catppuccin Latte 等本身偏低，只设底线 2.2（注释 2.0）
+        func linear(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        func luminance(_ color: HexColor) -> Double {
+            0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+        }
+        func contrast(_ a: HexColor, _ b: HexColor) -> Double {
+            let la = luminance(a), lb = luminance(b)
+            return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+        }
+        for (id, file) in BuiltInThemes.load() {
+            let background = HexColor(file.colors["background"]!)!
+            XCTAssertGreaterThanOrEqual(contrast(HexColor(file.colors["text"]!)!, background), 4.5, "\(id) text")
+            for key in ThemeFile.syntaxKeys {
+                let minimum = key == "comment" ? 2.0 : 2.2
+                XCTAssertGreaterThanOrEqual(contrast(HexColor(file.colors[key]!)!, background), minimum, "\(id) \(key)")
+            }
+        }
+    }
+
+    func testFontWeight() {
+        XCTAssertEqual(FontWeight.values, [100, 200, 300, 400, 500, 600, 700, 800, 900])
+        XCTAssertEqual(FontWeight.name(of: 400), "Regular")
+        XCTAssertEqual(FontWeight.name(of: 700), "Bold")
+        XCTAssertEqual(FontWeight.clamp(0), 100)
+        XCTAssertEqual(FontWeight.clamp(649), 600)
+        XCTAssertEqual(FontWeight.clamp(2000), 900)
+        for value in FontWeight.values {
+            XCTAssertEqual(FontWeight.cssWeight(fromCoreText: FontWeight.coreTextWeight(value)), value)
+        }
+        XCTAssertEqual(FontWeight.cssWeight(fromCoreText: 0.05), 400)
+        XCTAssertEqual(FontWeight.nearest(100, in: [300, 400, 700]), 300)
+        XCTAssertEqual(FontWeight.nearest(600, in: [400, 700]), 700)
+        XCTAssertEqual(FontWeight.nearest(500, in: [400, 600]), 600, "等距且目标偏粗时取粗的")
+        XCTAssertEqual(FontWeight.nearest(300, in: [200, 400]), 200, "等距且目标偏细时取细的")
+        XCTAssertNil(FontWeight.nearest(400, in: []))
+    }
+
+    func testFontFamilyFilter() {
+        let families = ["Andale Mono", "Courier New", "JetBrains Mono", "Menlo", "Monaco", "SF Mono"]
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: ""), families)
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "mon"), ["Monaco", "Andale Mono", "JetBrains Mono", "SF Mono"])
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "MENLO"), ["Menlo"])
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "sfmono"), ["SF Mono"])
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "xyz"), [])
+    }
+}

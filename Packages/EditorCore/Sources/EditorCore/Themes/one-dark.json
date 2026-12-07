@@ -1,0 +1,25 @@
+{
+  "name": "One Dark",
+  "appearance": "dark",
+  "colors": {
+    "background": "#282C34",
+    "text": "#ABB2BF",
+    "selection": "#3E4451",
+    "currentLine": "#2C313C",
+    "lineNumber": "#636D83",
+    "currentLineNumber": "#ABB2BF",
+    "findHighlight": "#E5C07B4D",
+    "invisibles": "#3B4048",
+    "bracketHighlight": "#528BFF",
+    "keyword": "#C678DD",
+    "command": "#61AFEF",
+    "type": "#E5C07B",
+    "attribute": "#D19A66",
+    "variable": "#E06C75",
+    "value": "#D19A66",
+    "number": "#D19A66",
+    "string": "#98C379",
+    "character": "#56B6C2",
+    "comment": "#7F848E"
+  }
+}

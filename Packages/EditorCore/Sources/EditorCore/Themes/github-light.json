@@ -1,0 +1,25 @@
+{
+  "name": "GitHub Light",
+  "appearance": "light",
+  "colors": {
+    "background": "#FFFFFF",
+    "text": "#1F2328",
+    "selection": "#B6D7FF",
+    "currentLine": "#F6F8FA",
+    "lineNumber": "#8C959F",
+    "currentLineNumber": "#1F2328",
+    "findHighlight": "#FFD33D80",
+    "invisibles": "#D0D7DE",
+    "bracketHighlight": "#57606A",
+    "keyword": "#CF222E",
+    "command": "#8250DF",
+    "type": "#953800",
+    "attribute": "#116329",
+    "variable": "#953800",
+    "value": "#0550AE",
+    "number": "#0550AE",
+    "string": "#0A3069",
+    "character": "#116329",
+    "comment": "#6E7781"
+  }
+}

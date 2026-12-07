@@ -1,0 +1,25 @@
+{
+  "name": "Tokyo Night",
+  "appearance": "dark",
+  "colors": {
+    "background": "#1A1B26",
+    "text": "#C0CAF5",
+    "selection": "#283457",
+    "currentLine": "#1F2335",
+    "lineNumber": "#3B4261",
+    "currentLineNumber": "#737AA2",
+    "findHighlight": "#3D59A1AA",
+    "invisibles": "#363B54",
+    "bracketHighlight": "#7AA2F7",
+    "keyword": "#BB9AF7",
+    "command": "#7AA2F7",
+    "type": "#2AC3DE",
+    "attribute": "#E0AF68",
+    "variable": "#7DCFFF",
+    "value": "#FF9E64",
+    "number": "#FF9E64",
+    "string": "#9ECE6A",
+    "character": "#89DDFF",
+    "comment": "#565F89"
+  }
+}
