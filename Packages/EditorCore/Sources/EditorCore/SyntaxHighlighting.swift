@@ -348,45 +348,152 @@ extension SyntaxFile.Rule {
     }
 }
 
-// MARK: - 内置定义
+// MARK: - 语法定义注册表
 
-/// 内置语法定义与语言识别
+/// 一个语法定义文件的加载结果（设置里的语言列表用）
+public struct SyntaxEntry: @unchecked Sendable {
+    public enum Source: Equatable, Sendable {
+        case builtIn
+        case user(URL)
+    }
+
+    /// 语言名；读取失败时为文件名
+    public let name: String
+    public let source: Source
+    public let definition: SyntaxDefinition?
+    /// 读取或编译失败的原因
+    public let error: String?
+    /// 用户定义覆盖了同名的内置定义
+    public internal(set) var overridesBuiltIn = false
+
+    public var isUser: Bool { source != .builtIn }
+}
+
+/// 语法定义：内置（包内 Syntaxes/）+ 用户文件夹（同名覆盖内置、不同名新增）+ 扩展名映射，可随时重新加载
 public enum SyntaxDefinitions {
-    private static let loaded: (definitions: [SyntaxDefinition], errors: [String]) = {
-        guard let directory = Bundle.module.url(forResource: "Syntaxes", withExtension: nil),
-              let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        else { return ([], ["找不到 Syntaxes 目录"]) }
-        var errors: [String] = []
-        let definitions = files.filter { $0.pathExtension == "json" }.compactMap { url -> SyntaxDefinition? in
+    private struct State {
+        var entries: [SyntaxEntry]
+        var definitions: [SyntaxDefinition]
+        var overrides: [String: String]
+    }
+
+    private static let lock = NSLock()
+    /// 内置定义所在的文件夹
+    public static var builtInDirectory: URL? { Bundle.module.url(forResource: "Syntaxes", withExtension: nil) }
+
+    private static let builtIn: [SyntaxEntry] = {
+        guard let directory = builtInDirectory else {
+            return [SyntaxEntry(name: "Syntaxes", source: .builtIn, definition: nil, error: "找不到 Syntaxes 目录")]
+        }
+        return load(directory: directory, source: { _ in .builtIn })
+    }()
+    private static var state = makeState(user: [], overrides: [:])
+
+    private static func makeState(user: [SyntaxEntry], overrides: [String: String]) -> State {
+        let userNames = Set(user.compactMap { $0.definition?.name })
+        var entries = builtIn.filter { !userNames.contains($0.name) }
+        let builtInNames = Set(builtIn.compactMap { $0.definition?.name })
+        entries += user.map { entry in
+            var entry = entry
+            entry.overridesBuiltIn = entry.definition.map { builtInNames.contains($0.name) } ?? false
+            return entry
+        }
+        entries.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return State(entries: entries, definitions: entries.compactMap(\.definition), overrides: overrides)
+    }
+
+    /// 读取文件夹里的 *.json 定义（文件名排序，同名时后读到的覆盖前面的）
+    public static func load(directory: URL, source: (URL) -> SyntaxEntry.Source) -> [SyntaxEntry] {
+        let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        var entries: [SyntaxEntry] = []
+        for url in files {
+            let entry: SyntaxEntry
             do {
                 let file = try JSONDecoder().decode(SyntaxFile.self, from: Data(contentsOf: url))
                 let definition = try file.makeDefinition()
-                if let error = definition.error { errors.append("\(url.lastPathComponent)：\(error)") }
-                return definition
+                // 正则编译失败的定义不可用，只在列表里报错
+                let error = definition.error.map { "\(url.lastPathComponent)：\($0)" }
+                entry = SyntaxEntry(name: definition.name, source: source(url), definition: error == nil ? definition : nil, error: error)
             } catch {
-                errors.append("\(url.lastPathComponent)：\(error)")
-                return nil
+                entry = SyntaxEntry(name: url.lastPathComponent, source: source(url), definition: nil,
+                                    error: "\(url.lastPathComponent)：\(describe(error))")
             }
+            entries.removeAll { $0.definition != nil && $0.name == entry.name && entry.definition != nil }
+            entries.append(entry)
         }
-        return (definitions.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }, errors)
-    }()
+        return entries
+    }
 
-    /// 全部内置定义（按名称排序）
-    public static var all: [SyntaxDefinition] { loaded.definitions }
+    private static func describe(_ error: Error) -> String {
+        switch error {
+        case DecodingError.dataCorrupted(let context):
+            return "JSON 格式有误" + ((context.underlyingError as NSError?).flatMap { $0.userInfo[NSDebugDescriptionErrorKey] as? String }.map { "（\($0)）" } ?? "")
+        case DecodingError.keyNotFound(let key, _):
+            return "缺少 \(key.stringValue)"
+        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
+            return "\(context.codingPath.map(\.stringValue).joined(separator: ".")) 类型不对"
+        default:
+            return "\(error)"
+        }
+    }
 
-    /// 读取失败的定义文件及原因（测试用）
-    public static var loadErrors: [String] { loaded.errors }
+    /// 重新加载用户定义和扩展名映射（键为扩展名或完整文件名，值为语言名）
+    public static func reload(userDirectory: URL?, extensionOverrides: [String: String]) {
+        let user = userDirectory.map { load(directory: $0, source: { .user($0) }) } ?? []
+        var overrides: [String: String] = [:]
+        for (key, language) in extensionOverrides {
+            let normalized = normalizeOverrideKey(key)
+            if !normalized.isEmpty { overrides[normalized] = language }
+        }
+        let new = makeState(user: user, overrides: overrides)
+        lock.lock()
+        state = new
+        lock.unlock()
+    }
+
+    /// 「.md」「*.md」「MD」→「md」；含大写字母或不像扩展名的保留原样作为完整文件名
+    public static func normalizeOverrideKey(_ key: String) -> String {
+        var key = key.trimmingCharacters(in: .whitespaces)
+        if key.hasPrefix("*") { key.removeFirst() }
+        if key.hasPrefix(".") { key.removeFirst() }
+        return key.contains(".") ? key : key.lowercased()
+    }
+
+    private static var current: State {
+        lock.lock()
+        defer { lock.unlock() }
+        return state
+    }
+
+    /// 全部可用定义（按名称排序）
+    public static var all: [SyntaxDefinition] { current.definitions }
+
+    /// 全部定义文件（含读取失败的用户文件）
+    public static var entries: [SyntaxEntry] { current.entries }
+
+    public static var extensionOverrides: [String: String] { current.overrides }
+
+    /// 读取失败的定义文件及原因
+    public static var loadErrors: [String] { current.entries.compactMap(\.error) }
 
     public static func named(_ name: String) -> SyntaxDefinition? {
         all.first { $0.name == name }
     }
 
-    /// 识别顺序：完整文件名 → 扩展名 → 首行 #!
+    /// 识别顺序：扩展名映射（完整文件名 → 扩展名）→ 完整文件名 → 扩展名 → 首行 #!
     public static func detect(fileName: String?, firstLine: String?) -> SyntaxDefinition? {
+        let state = current
+        let all = state.definitions
         if let fileName {
             let name = (fileName as NSString).lastPathComponent
-            if let match = all.first(where: { $0.fileNames.contains(name) }) { return match }
             let ext = (name as NSString).pathExtension.lowercased()
+            if let language = state.overrides[name] ?? state.overrides[name.lowercased()] ?? (ext.isEmpty ? nil : state.overrides[ext]),
+               let match = all.first(where: { $0.name == language }) {
+                return match
+            }
+            if let match = all.first(where: { $0.fileNames.contains(name) }) { return match }
             if !ext.isEmpty, let match = all.first(where: { $0.extensions.contains(ext) }) { return match }
         }
         guard let line = firstLine, line.hasPrefix("#!") else { return nil }
