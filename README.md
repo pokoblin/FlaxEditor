@@ -4,93 +4,101 @@
 
 <h1 align="center">FlaxEditor</h1>
 
+<p align="center">A lightweight, native text editor for macOS, built with AppKit.</p>
+
 <p align="center">
-  A lightweight, native text editor for macOS, built with AppKit and TextKit&nbsp;1.<br>
-  English · 日本語 · 简体中文 · 繁體中文 · 한국어 · Français · Deutsch · Español · Italiano · Português (Brasil) · Русский
+  <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
+![Project window with the file tree, tabs and Markdown preview](docs/screenshots/markdown-preview.png)
 
-![Project window with file tree, tabs and syntax highlighting](docs/screenshots/project-window.png)
+FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages (15 of them with tree-sitter), previews Markdown and exports it as PDF, and keeps every command a keystroke away. No Electron, no plugins, no background services.
 
-FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages (15 of them with tree-sitter), and keeps everything a keystroke away through a command palette — without Electron, plugins or background services.
+## Highlights
+
+- **Native and light.** Pure AppKit and TextKit, and responsive even on very large files.
+- **tree-sitter highlighting** for 15 languages, with incremental parsing on every edit.
+- **Multiple cursors** and column selection, snippets, word completion, code folding.
+- **Markdown preview** side by side with the editor, scroll sync, and PDF export.
+- **Projects**: file tree, tabs, ⌘P Quick Open, search across the folder, outline.
+- **Batch text tools**: Multiple Replace, Find All, line operations and text transforms.
+- **Quit any time.** ⌘Q never asks to save; the next launch restores every window, tab and unsaved change.
+- **16 themes**, custom JSON themes, and an interface in 11 languages.
 
 ## Features
 
-**Editing**
-- Multiple cursors and column selection: ⌘D next occurrence, ⌃⌘G all occurrences, ⌃⇧↑/↓ add a cursor above/below, ⌥-drag for a rectangular selection
-- Bracket matching and auto-closing pairs, language-aware smart indentation, code folding
+### Editing
+
+![Nine cursors on every occurrence of a word](docs/screenshots/multi-cursor.png)
+
+- Multiple cursors: ⌘D selects the next occurrence, ⌃⌘G all occurrences, ⌃⇧↑ / ⌃⇧↓ add a cursor above or below, ⌥-drag makes a column selection, ⇧⌘L splits a selection into lines
+- Bracket matching, auto-closing pairs, language-aware smart indentation and code folding
 - Highlights other instances of the selected word
 - Word completion from the document, language keywords, other open tabs and snippets
-- Snippets with Tab-stops and mirrored placeholders
-- Line operations: sort (also by pattern or length), remove duplicates, count duplicates, reverse, shuffle, move, join, filter, change case, number lines, add a prefix/suffix
-- Text › Transform: fullwidth ↔ halfwidth, Unicode normalization (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL and Base64 encode/decode, format or minify JSON, indentation to spaces/tabs, merge blank lines
-- Wrap the selection in quotes, brackets or any custom pair
+- Snippets with tab stops and mirrored placeholders; add your own as JSON
+- Move, duplicate, delete and join lines, toggle comments, move by subword
 - Filter the selection through any shell command (⌥⌘|)
 
-**Syntax highlighting**
-- tree-sitter for Swift, Python, JavaScript, TypeScript/TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, embedded languages in Markdown code blocks and HTML `<script>`/`<style>`
-- Regular-expression definitions for the rest, for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
-- Themes color functions, properties, constants, operators and punctuation separately
+### Syntax highlighting
 
-**Markdown preview**
-- ⇧⌘V cycles Markdown files through editor only, editor and preview side by side, and preview only (also in the status bar and View › Markdown Preview)
-- Rendered with swift-markdown (GitHub tables, task lists, strikethrough, alerts, bare links); code blocks use the same tree-sitter highlighting and theme colors as the editor, and the page follows the theme's light or dark colors
-- Updates 200 ms after typing stops, replacing only the changed blocks; the editor and the preview scroll together by source line
-- No page scripts; remote images stay off until Settings › Editor › Markdown Preview turns them on; local images by relative path show up; web links open in the browser, links to other `.md` files open in the editor
-- A toolbar above the preview picks the body and code fonts and zooms the text (⌘+ / ⌘− / ⌘0 also work while the preview has focus)
-- File › Export as PDF… (also on the preview toolbar and in its context menu): paginated to the Page Setup paper size in light colors, using the preview's fonts with the text size scaled by its zoom (100% = 11 pt), bookmarks for headings, page numbers and clickable links; saved next to the document by default
+- tree-sitter for Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, and embedded languages are colored in Markdown code blocks and in HTML `<script>` / `<style>`
+- Regular-expression definitions for the other languages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile…), for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
+- Add or override languages with your own JSON syntax definitions and map extensions to them
 
-**Projects**
-- Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
-- Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
-- Quit with ⌘Q at any time without save prompts: the next launch restores every window, tab, cursor and scroll position, sidebar state, and the contents of untitled documents and unsaved changes (Settings › General › On launch: Restore previous windows, the default)
-- Outline of the current file in the sidebar, Go to Symbol (⌃6)
+### Markdown preview and PDF export
 
-**Find & Replace**
+- ⇧⌘V cycles a Markdown file through editor only, editor and preview side by side, and preview only
+- GitHub-flavored Markdown: tables, task lists, strikethrough, alerts and bare links; code blocks use the editor's tree-sitter highlighting and theme colors
+- Updates as you type, replacing only the blocks that changed; the editor and the preview scroll together
+- Safe by default: no page scripts, and remote images stay off until you turn them on; local images and links to other `.md` files work
+- A toolbar picks the body and code fonts and zooms the text
+- **File › Export as PDF…** paginates to your paper size with heading bookmarks, page numbers and clickable links
+
+### Projects and tabs
+
+- Open a folder to get a file tree that follows changes on disk, an outline of the current file and search across the folder (⇧⌘F), including unsaved edits
+- ⌘P Quick Open finds files by fuzzy match; outside a project window it searches the open tabs
+- Tabs with preview mode, most-recently-used switching (⌃Tab) and reopening closed tabs (⇧⌘T)
+- Each project remembers its tabs and cursor positions
+
+### Command palette
+
+![Command palette searching line commands, with their shortcuts](docs/screenshots/command-palette.png)
+
+- ⇧⌘P lists every menu command with its shortcut; type a few letters to run any of them
+- Go to Symbol (⌃6) and Go to Line (⌘L, also `line:column`)
+
+### Find and replace
+
+![Multiple Replace panel with a rule list and per-rule match counts](docs/screenshots/multiple-replace.png)
+
 - Regular expressions with `$1` capture groups, case and whole-word options, live match count, search within the selection
-- Find All lists every match with its line and context; Select All turns the matches into multiple cursors
-- Multiple Replace (⌥⇧⌘F): ordered rule lists with regex, case and whole-word options per rule, a per-rule match preview and errors marked in red; replace in the selection or the whole document as one undo step; named rule sets can be imported, exported and are included in the settings export
-- Go to Line (⌘L) accepts `line` or `line:column`
+- Find All (⌥⌘G) lists every match with its line and context; Select All Matches turns them into multiple cursors
+- Multiple Replace (⌥⇧⌘F) runs an ordered list of rules in one undo step, shows matches per rule and marks invalid patterns; save rule sets by name, import and export them
 
-**Look & feel**
-- 16 built-in themes (One Dark, Dracula, Nord, Tokyo Night, GitHub, Solarized, Catppuccin…), custom JSON themes, light/dark pairs that follow the system
-- Optional word count in the status bar (characters, words, lines or bytes; selection when there is one)
+### Text tools
+
+- Lines: sort (also by pattern or length), remove or count duplicates, reverse, shuffle, filter, change case, number lines, add a prefix or suffix
+- Text › Transform: fullwidth ↔ halfwidth, Unicode normalization (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL and Base64 encode / decode, format or minify JSON, indentation to spaces or tabs, merge blank lines
+- Wrap the selection in quotes, brackets or any custom pair
+- Optional word count in the status bar: characters, words, lines or bytes, for the selection when there is one
+
+### Files and sessions
+
+- Detects encodings and line endings (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) and converts them from the status bar
+- Large files stay responsive: incremental line index, background tokenizing, highlighting only what is visible
+- ⌘Q quits without save prompts; the next launch restores every window, tab, cursor and scroll position, the sidebar, untitled documents and unsaved changes
+
+### Look and settings
+
+- 16 built-in themes (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), custom JSON themes, and separate light and dark themes that follow the system
 - Line numbers, current-line highlight, invisible characters, indent guides, adjustable font weight and line height
-- Encoding and line-ending detection (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) with one-click conversion in the status bar
-- Large files stay responsive: incremental line index, background tokenizing, visible-range highlighting
-
-**Settings**
-- General, Editor, Appearance, Syntax and Shortcuts panes; every change applies immediately
-- Remap any menu command; export, import or reset all settings
-- Interface language: Match System, English, Japanese, Simplified Chinese, Traditional Chinese, Korean, French, German, Spanish, Italian, Portuguese (Brazil) or Russian
-
-## Screenshots
-
-| Find & Replace with regular expressions | Command palette |
-| --- | --- |
-| ![Find and replace](docs/screenshots/find-replace.png) | ![Command palette](docs/screenshots/command-palette.png) |
-| **Multiple cursors** | **Light theme** |
-| ![Multiple cursors](docs/screenshots/multi-cursor.png) | ![Light theme](docs/screenshots/light-theme.png) |
-| **Multiple Replace** | **Find All** |
-| ![Multiple Replace](docs/screenshots/multiple-replace.png) | ![Find All](docs/screenshots/find-all.png) |
-
-Text › Transform: halfwidth conversion and JSON formatting
-
-![Halfwidth and Format JSON](docs/screenshots/transforms.png)
-
-<p align="center"><img src="docs/screenshots/settings.png" width="560" alt="Appearance settings"></p>
-
-Regular expressions (left) and tree-sitter (right):
-
-![Swift: regex vs tree-sitter](docs/screenshots/tree-sitter-swift.png)
-![Markdown: regex vs tree-sitter](docs/screenshots/tree-sitter-markdown.png)
-
-More: [TypeScript](docs/screenshots/tree-sitter-typescript.png) · [Rust](docs/screenshots/tree-sitter-rust.png)
+- Every change in Settings applies immediately; remap any menu command; export, import or reset all settings
+- Interface in English, Japanese, Simplified Chinese, Traditional Chinese, Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian, or Match System (**Settings › General › Language**)
 
 ## Install
 
-Requires macOS 13 or later and Xcode 16 or later to build.
+Requires macOS 13 or later, and Xcode 16 or later to build.
 
 ```sh
 git clone https://github.com/pokoblin/FlaxEditor.git
@@ -98,9 +106,63 @@ cd FlaxEditor
 scripts/install.sh
 ```
 
-`scripts/install.sh` builds a Release version, installs it to `/Applications` (or `~/Applications` if that isn't writable), registers it with Launch Services and opens it. A running FlaxEditor is asked to quit first; the script stops if it doesn't. Pass `--no-launch` to skip opening the app.
+`scripts/install.sh` builds a Release version, installs it to `/Applications` (or `~/Applications` if that isn't writable), registers it with Launch Services and opens it. A running FlaxEditor is asked to quit first. Pass `--no-launch` to skip opening the app.
 
-## Build and test
+## Keyboard shortcuts
+
+| | |
+| --- | --- |
+| ⇧⌘P | Command Palette |
+| ⌘P | Quick Open |
+| ⌥⌘O | Open Folder |
+| ⌘T / ⇧⌘N | New Tab / New Window |
+| ⌥⌘S | Save All |
+| ⇧⌘F | Find in Folder |
+| ⌘F / ⌥⌘F | Find / Find and Replace |
+| ⌘G / ⇧⌘G | Find Next / Previous |
+| ⌘E / ⇧⌘E | Use Selection for Find / Replace |
+| ⌥⌘G / ⌥⇧⌘G | Find All / Select All Matches |
+| ⌥⇧⌘F | Multiple Replace |
+| ⌘L | Go to Line |
+| ⌃6 | Go to Symbol |
+| ⌘D | Select Next Occurrence |
+| ⌃⌘G | Select All Occurrences |
+| ⌃⇧↑ / ⌃⇧↓ | Add Cursor Above / Below |
+| ⇧⌘L | Split Selection into Lines |
+| ⌘/ | Toggle Comment |
+| ⌘] / ⌘[ | Indent / Outdent |
+| ⌥⌘↑ / ⌥⌘↓ | Move Lines Up / Down |
+| ⇧⌘D / ⇧⌘K | Duplicate / Delete Lines |
+| ⌃⌘J | Join Lines |
+| ⌃M | Jump to Matching Bracket |
+| ⌥⌘← / ⌥⌘→ | Fold / Unfold |
+| ⌥⌘\| | Filter Through Shell Command |
+| ⌥Esc | Complete Word |
+| ⌘} / ⌘{ | Next / Previous Tab |
+| ⌘1 … ⌘9 | Go to Tab (⌘9: last) |
+| ⌃Tab | Switch to Recently Used Tab |
+| ⇧⌘T | Reopen Closed Tab |
+| ⌃⌘S | Show / Hide Sidebar |
+| ⇧⌘V | Markdown Preview: editor → split → preview |
+| ⌘+ / ⌘- / ⌘0 | Zoom In / Out / Actual Size |
+
+Every shortcut can be changed in **Settings › Shortcuts**.
+
+## What's new
+
+- **1.4.0** Seven more interface languages: Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian
+- **1.3.0** Preview toolbar for fonts and zoom; PDF export follows it
+- **1.2.0** Export Markdown as PDF with heading bookmarks, page numbers and custom fonts
+- **1.1.0** Markdown preview with split view, synchronized scrolling and theme-matched code highlighting
+- **1.0.2** ⌘P Quick Open searches the open tabs outside project windows
+- **1.0.1** Standard macOS shortcuts: New Tab, New Window, Save All, Print, subword movement and more
+- **1.0.0** First stable release
+
+### Roadmap
+
+- [ ] Split editors
+
+## Build from source
 
 ```sh
 # Build
@@ -113,114 +175,18 @@ cd Packages/EditorCore && swift test
 scripts/check-localizations.py
 ```
 
-The project uses folder-synchronized groups, so new source files need no project changes. UI strings live in the String Catalog `FlaxEditor/Localizable.xcstrings` (development language: English).
-
-### Layout
+The project uses folder-synchronized groups, so new source files need no project changes. Interface strings live in the String Catalog `FlaxEditor/Localizable.xcstrings` (development language: English).
 
 | Path | Contents |
 | --- | --- |
 | `FlaxEditor/App` | App delegate, main menu, command palette (code only, no storyboards) |
 | `FlaxEditor/Document` | NSDocument and single-file windows |
-| `FlaxEditor/Editor` | Text view (multiple cursors, snippets, brackets), gutter and folding, status bar, highlighting |
-| `FlaxEditor/Find` | Find & replace bar, Find All results, Multiple Replace panel |
-| `FlaxEditor/Project` | Project window: file tree, tabs, quick open, folder search |
+| `FlaxEditor/Editor` | Text view, gutter and folding, status bar, highlighting, Markdown preview and PDF export |
+| `FlaxEditor/Find` | Find bar, Find All results, Multiple Replace panel |
+| `FlaxEditor/Project` | Project window: file tree, tabs, Quick Open, folder search |
 | `FlaxEditor/Settings` | Settings window and panes |
-| `Packages/EditorCore/Sources/EditorCore/TreeSitter` | Highlight and injection queries for the tree-sitter grammars |
-| `Packages/EditorCore` | UI-independent Swift package (Foundation, SwiftTreeSitter and swift-markdown) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, multiple replace, text transforms, settings archive, Markdown to HTML |
-| `design/` | App icon master image and its Python generator (see `design/README.md`) |
-
-## Keyboard shortcuts
-
-| | |
-| --- | --- |
-| ⇧⌘P | Command Palette |
-| ⌘P | Quick Open: files in the folder; outside a project window, the open tabs |
-| ⌥⌘O | Open Folder |
-| ⌘T / ⇧⌘N | New Tab / New Window |
-| ⌥⌘S | Save All |
-| ⌥⌘P | Print |
-| ⇧⌘F | Find in Folder |
-| ⌘F / ⌥⌘F | Find / Find and Replace |
-| ⌘G / ⇧⌘G | Find Next / Previous |
-| ⌘E / ⇧⌘E | Use Selection for Find / Replace |
-| ⌘J | Jump to Selection |
-| ⌥⌘G / ⌥⇧⌘G | Find All / Select All Matches |
-| ⌥⇧⌘F | Multiple Replace |
-| ⌘L | Go to Line |
-| ⌃6 | Go to Symbol |
-| ⌘D | Select Next Occurrence |
-| ⌃⌘G | Select All Occurrences |
-| ⌃⇧↑ / ⌃⇧↓ | Add Cursor Above / Below |
-| ⇧⌘L | Split Selection into Lines |
-| ⌘/ | Toggle Comment |
-| ⌘] / ⌘[ | Indent / Outdent |
-| ⌥⌘↑ / ⌥⌘↓, ⌥⌘[ / ⌥⌘] | Move Lines Up / Down |
-| ⇧⌘D / ⇧⌘K | Duplicate / Delete Lines |
-| ⌃⌘J | Join Lines |
-| ⌃M | Jump to Matching Bracket |
-| ⌃⌥← / ⌃⌥→ | Previous / Next Subword (add ⇧ to select) |
-| ⌥⌘← / ⌥⌘→ | Fold / Unfold |
-| ⌥⌘\| | Filter Through Shell Command |
-| ⌘} / ⌘{ | Next / Previous Tab |
-| ⌘1 … ⌘9 | Go to Tab (⌘9: last) |
-| ⌃Tab | Switch to Recently Used Tab |
-| ⇧⌘T | Reopen Closed Tab |
-| ⇧⌘\\ | Show All Tabs (standalone windows) |
-| ⌘+ / ⌘- / ⌘0 | Zoom In / Out / Actual Size |
-| ⌥Esc | Complete Word |
-| ⌃⌘S | Show / Hide Sidebar |
-| ⇧⌘V | Toggle Markdown Preview (editor → split → preview) |
-
-Every shortcut can be changed in **Settings › Shortcuts**.
-
-Open Folder is ⌥⌘O since 1.0.1; Quick Open also answers to Xcode's ⇧⌘O.
-
-## 1.4.0
-
-Seven more interface languages: Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian. Choose one in **Settings › General › Language**, or keep Match System.
-
-## 1.3.0
-
-Preview toolbar: choose the body and code fonts and zoom the preview text. PDF export follows these settings, so the save panel no longer has font options.
-
-## 1.2.0
-
-Export Markdown as PDF from the File menu or the preview: paginated, light colors, custom fonts and size, heading bookmarks and page numbers.
-
-## 1.1.0
-
-Markdown preview: a WebKit pane beside the editor with three modes (⇧⌘V), tree-sitter highlighted code blocks in the editor's theme, incremental updates and two-way scroll sync. Scripts never run in the preview, and remote images load only when enabled.
-
-## 1.0.0
-
-FlaxEditor 1.0.0 is the first stable release. It brings together everything built since 0.1: single files and project folders with a file tree, tabs and quick open; regex and tree-sitter highlighting for 21 languages; multiple cursors, snippets, folding and word completion; find in folder, Find All and Multiple Replace; line operations and text transforms from the command palette; themes, custom syntaxes and shortcuts; a UI in four languages; and full session restore on quit.
-
-## Roadmap
-
-- [x] 0.1 — Documents, line numbers, encodings and line endings, find & replace, themes
-- [x] 0.2 — Folders: file tree, quick open, find in folder
-- [x] 0.3 — Line operations and command palette
-- [x] 0.4 — Syntax highlighting for 21 languages, comments and indentation
-- [x] 0.5 — Large-file performance, shell filters, outline
-- [x] 0.6 — Multiple cursors, column selection, snippets
-- [x] 0.7 — Bracket matching, auto-closing pairs, smart indentation, code folding
-- [x] 0.8 — Tabs with preview mode and session restore
-- [x] 0.9 — Settings window, custom themes and syntaxes, invisibles, line height
-- [x] 0.10 — Word completion
-- [x] 0.11 — Indent guides, custom shortcuts, settings import/export, highlight selection instances
-- [x] 0.12 — Localization (English, Japanese, Simplified and Traditional Chinese), app icon, MIT license
-- [x] 0.13 — tree-sitter highlighting for 15 languages
-- [x] 0.14 — Multiple Replace, Find All, text transforms, Go to Line, word count
-- [x] 0.14.1 — Quit without prompts and restore everything on the next launch
-- [x] 0.14.2 — New app icon (A2 Graphite)
-- [x] 1.0.0 — First stable release
-- [x] 1.0.1 — Standard macOS shortcuts: New Tab, New Window, Save All, Print, Jump to Selection, subword movement and more
-- [x] 1.0.2 — ⌘P Quick Open searches the open tabs outside project windows; Print moves to ⌥⌘P
-- [x] 1.1.0 — Markdown preview with split view, synchronized scrolling and theme-matched code highlighting
-- [x] 1.2.0 — Export Markdown as PDF with heading bookmarks, page numbers and custom fonts
-- [x] 1.3.0 — Preview toolbar for fonts and zoom; PDF export follows it
-- [x] 1.4.0 — Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian interface
-- [ ] Split editors
+| `Packages/EditorCore` | UI-independent Swift package with unit tests: syntax definitions and tree-sitter queries, themes, line operations, multiple cursors, snippets, completion, Multiple Replace, text transforms, Markdown to HTML |
+| `design/` | App icon master image and its generator |
 
 ## License
 

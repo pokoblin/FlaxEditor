@@ -1,0 +1,193 @@
+<p align="center">
+  <img src="design/AppIcon-1024.png" width="128" alt="Icône de FlaxEditor">
+</p>
+
+<h1 align="center">FlaxEditor</h1>
+
+<p align="center">Un éditeur de texte léger et natif pour macOS, construit avec AppKit.</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <b>Français</b> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
+</p>
+
+![Fenêtre de projet avec l’arborescence, les onglets et l’aperçu Markdown](docs/screenshots/markdown-preview.png)
+
+FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouvre un fichier seul ou un dossier entier, colore 21 langages (dont 15 avec tree-sitter), affiche un aperçu du Markdown et l’exporte en PDF, et met chaque commande à portée d’un raccourci. Pas d’Electron, pas de plugins, pas de services en arrière-plan.
+
+## Points forts
+
+- **Natif et léger.** Uniquement AppKit et TextKit, et réactif même sur de très gros fichiers.
+- **Coloration tree-sitter** pour 15 langages, avec une analyse incrémentale à chaque modification.
+- **Curseurs multiples** et sélection en colonne, extraits de code, complétion de mots, repli du code.
+- **Aperçu Markdown** à côté de l’éditeur, défilement synchronisé et export PDF.
+- **Projets** : arborescence, onglets, ouverture rapide ⌘P, recherche dans le dossier, structure.
+- **Outils de traitement par lot** : remplacement multiple, Tout rechercher, opérations sur les lignes et transformations de texte.
+- **Quittez à tout moment.** ⌘Q ne demande jamais d’enregistrer ; au lancement suivant, chaque fenêtre, onglet et modification non enregistrée est restauré.
+- **16 thèmes**, thèmes JSON personnalisés et une interface en 11 langues.
+
+## Fonctionnalités
+
+### Édition
+
+![Neuf curseurs sur chaque occurrence d’un mot](docs/screenshots/multi-cursor.png)
+
+- Curseurs multiples : ⌘D sélectionne l’occurrence suivante, ⌃⌘G toutes les occurrences, ⌃⇧↑ / ⌃⇧↓ ajoutent un curseur au-dessus ou en dessous, ⌥-glisser crée une sélection en colonne, ⇧⌘L divise la sélection en lignes
+- Correspondance des parenthèses, fermeture automatique des paires, indentation intelligente selon le langage, repli du code
+- Mise en évidence des autres occurrences du mot sélectionné
+- Complétion de mots à partir du document, des mots-clés du langage, des autres onglets ouverts et des extraits
+- Extraits avec points d’arrêt de tabulation et champs liés ; ajoutez les vôtres en JSON
+- Déplacer, dupliquer, supprimer et joindre des lignes, commenter / décommenter, se déplacer par sous-mot
+- Filtrer la sélection avec n’importe quelle commande shell (⌥⌘|)
+
+### Coloration syntaxique
+
+- tree-sitter pour Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS et YAML : analyse incrémentale à chaque modification, seule la zone visible est interrogée, et les langages imbriqués sont colorés dans les blocs de code Markdown et dans les `<script>` / `<style>` HTML
+- Des définitions par expressions régulières pour les autres langages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile…), pour les très gros fichiers et lorsque tree-sitter est désactivé dans **Réglages › Syntaxe**
+- Ajoutez ou remplacez des langages avec vos propres définitions JSON et associez-leur des extensions
+
+### Aperçu Markdown et export PDF
+
+- ⇧⌘V fait passer un fichier Markdown par trois modes : éditeur seul, éditeur et aperçu côte à côte, aperçu seul
+- Markdown à la GitHub : tableaux, listes de tâches, texte barré, alertes et liens nus ; les blocs de code utilisent la coloration tree-sitter et les couleurs du thème de l’éditeur
+- Mise à jour pendant la frappe, en ne remplaçant que les blocs modifiés ; l’éditeur et l’aperçu défilent ensemble
+- Sûr par défaut : aucun script dans la page, et les images distantes restent désactivées tant que vous ne les activez pas ; les images locales et les liens vers d’autres fichiers `.md` fonctionnent
+- Une barre d’outils choisit les polices du texte et du code et zoome le texte
+- **Fichier › Exporter au format PDF…** pagine selon votre format de papier, avec signets pour les titres, numéros de page et liens cliquables
+
+### Projets et onglets
+
+- Ouvrez un dossier pour obtenir une arborescence qui suit les changements sur le disque, la structure du fichier courant et la recherche dans le dossier (⇧⌘F), modifications non enregistrées comprises
+- L’ouverture rapide ⌘P trouve les fichiers par correspondance approximative ; hors d’une fenêtre de projet, elle cherche parmi les onglets ouverts
+- Onglets avec mode aperçu, passage à l’onglet récemment utilisé (⌃Tab) et réouverture des onglets fermés (⇧⌘T)
+- Chaque projet retient ses onglets et la position des curseurs
+
+### Palette de commandes
+
+![Palette de commandes recherchant les commandes de lignes, avec leurs raccourcis](docs/screenshots/command-palette.png)
+
+- ⇧⌘P liste toutes les commandes des menus avec leur raccourci ; tapez quelques lettres pour exécuter n’importe laquelle
+- Aller au symbole (⌃6) et Aller à la ligne (⌘L, accepte aussi `ligne:colonne`)
+
+### Rechercher et remplacer
+
+![Panneau Remplacement multiple avec une liste de règles et le nombre de correspondances par règle](docs/screenshots/multiple-replace.png)
+
+- Expressions régulières avec groupes de capture `$1`, options de casse et de mot entier, nombre de correspondances en direct, recherche dans la sélection
+- Tout rechercher (⌥⌘G) liste chaque correspondance avec sa ligne et son contexte ; Sélectionner toutes les correspondances les transforme en curseurs multiples
+- Remplacement multiple (⌥⇧⌘F) applique une liste ordonnée de règles en une seule annulation, affiche les correspondances de chaque règle et signale les motifs invalides ; enregistrez des jeux de règles nommés, importez-les et exportez-les
+
+### Outils de texte
+
+- Lignes : trier (aussi par motif ou par longueur), supprimer ou compter les doublons, inverser, mélanger, filtrer, changer la casse, numéroter, ajouter un préfixe ou un suffixe
+- Texte › Transformer : pleine chasse ↔ demi-chasse, normalisation Unicode (NFC, NFD, NFKC, NFKD, NFKC Casefold), encodage / décodage URL et Base64, formater ou minifier du JSON, indentation en espaces ou en tabulations, fusion des lignes vides
+- Entourer la sélection de guillemets, de parenthèses ou de toute paire personnalisée
+- Décompte facultatif dans la barre d’état : caractères, mots, lignes ou octets, pour la sélection s’il y en a une
+
+### Fichiers et sessions
+
+- Détecte les encodages et les fins de ligne (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) et les convertit depuis la barre d’état
+- Les gros fichiers restent fluides : index des lignes incrémental, analyse lexicale en arrière-plan, coloration de la seule partie visible
+- ⌘Q quitte sans demander d’enregistrer ; au lancement suivant, chaque fenêtre, onglet, position du curseur et du défilement, la barre latérale, les documents sans titre et les modifications non enregistrées sont restaurés
+
+### Apparence et réglages
+
+- 16 thèmes intégrés (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), thèmes JSON personnalisés, et des thèmes clair et sombre distincts qui suivent le système
+- Numéros de ligne, mise en évidence de la ligne courante, caractères invisibles, guides d’indentation, graisse de la police et hauteur de ligne réglables
+- Chaque changement dans les Réglages s’applique immédiatement ; réassignez n’importe quelle commande de menu ; exportez, importez ou réinitialisez tous les réglages
+- Interface en anglais, japonais, chinois simplifié, chinois traditionnel, coréen, français, allemand, espagnol, italien, portugais (Brésil) et russe, ou Selon le système (**Réglages › Général › Langue**)
+
+## Installation
+
+Nécessite macOS 13 ou ultérieur, et Xcode 16 ou ultérieur pour compiler.
+
+```sh
+git clone https://github.com/pokoblin/FlaxEditor.git
+cd FlaxEditor
+scripts/install.sh
+```
+
+`scripts/install.sh` compile une version Release, l’installe dans `/Applications` (ou `~/Applications` si le premier n’est pas accessible en écriture), l’enregistre auprès de Launch Services et l’ouvre. Si FlaxEditor est en cours d’exécution, il lui est d’abord demandé de quitter. Ajoutez `--no-launch` pour ne pas ouvrir l’app.
+
+## Raccourcis clavier
+
+| | |
+| --- | --- |
+| ⇧⌘P | Palette de commandes |
+| ⌘P | Ouverture rapide |
+| ⌥⌘O | Ouvrir un dossier |
+| ⌘T / ⇧⌘N | Nouvel onglet / Nouvelle fenêtre |
+| ⌥⌘S | Tout enregistrer |
+| ⇧⌘F | Rechercher dans le dossier |
+| ⌘F / ⌥⌘F | Rechercher / Rechercher et remplacer |
+| ⌘G / ⇧⌘G | Rechercher le suivant / le précédent |
+| ⌘E / ⇧⌘E | Utiliser la sélection pour la recherche / le remplacement |
+| ⌥⌘G / ⌥⇧⌘G | Tout rechercher / Sélectionner toutes les correspondances |
+| ⌥⇧⌘F | Remplacement multiple |
+| ⌘L | Aller à la ligne |
+| ⌃6 | Aller au symbole |
+| ⌘D | Sélectionner l’occurrence suivante |
+| ⌃⌘G | Sélectionner toutes les occurrences |
+| ⌃⇧↑ / ⌃⇧↓ | Ajouter un curseur au-dessus / en dessous |
+| ⇧⌘L | Diviser la sélection en lignes |
+| ⌘/ | Commenter / décommenter |
+| ⌘] / ⌘[ | Indenter / Désindenter |
+| ⌥⌘↑ / ⌥⌘↓ | Monter / descendre les lignes |
+| ⇧⌘D / ⇧⌘K | Dupliquer / supprimer les lignes |
+| ⌃⌘J | Joindre les lignes |
+| ⌃M | Aller à la parenthèse correspondante |
+| ⌥⌘← / ⌥⌘→ | Replier / Déplier |
+| ⌥⌘\| | Filtrer avec une commande shell |
+| ⌥Esc | Compléter le mot |
+| ⌘} / ⌘{ | Onglet suivant / précédent |
+| ⌘1 … ⌘9 | Aller à l’onglet n (⌘9 : le dernier) |
+| ⌃Tab | Passer à l’onglet récemment utilisé |
+| ⇧⌘T | Rouvrir l’onglet fermé |
+| ⌃⌘S | Afficher / masquer la barre latérale |
+| ⇧⌘V | Aperçu Markdown : éditeur → côte à côte → aperçu |
+| ⌘+ / ⌘- / ⌘0 | Zoom avant / arrière / Taille réelle |
+
+Chaque raccourci peut être modifié dans **Réglages › Raccourcis**.
+
+## Nouveautés
+
+- **1.4.0** Sept nouvelles langues d’interface : coréen, français, allemand, espagnol, italien, portugais (Brésil) et russe
+- **1.3.0** Barre d’outils de l’aperçu pour les polices et le zoom ; l’export PDF la suit
+- **1.2.0** Export du Markdown en PDF avec signets des titres, numéros de page et polices personnalisées
+- **1.1.0** Aperçu Markdown en vue partagée, défilement synchronisé et coloration du code assortie au thème
+- **1.0.2** Hors des fenêtres de projet, l’ouverture rapide ⌘P cherche parmi les onglets ouverts
+- **1.0.1** Raccourcis macOS standard : Nouvel onglet, Nouvelle fenêtre, Tout enregistrer, Imprimer, déplacement par sous-mot et plus
+- **1.0.0** Première version stable
+
+### Feuille de route
+
+- [ ] Éditeurs partagés
+
+## Compiler depuis les sources
+
+```sh
+# Compiler
+xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug SYMROOT="$PWD/build" build
+
+# Tests unitaires du cœur de l’éditeur (sans compilation Xcode)
+cd Packages/EditorCore && swift test
+
+# Vérifier que chaque texte de l’interface est traduit dans chaque langue prise en charge
+scripts/check-localizations.py
+```
+
+Le projet utilise des groupes synchronisés avec les dossiers : un nouveau fichier source ne demande aucune modification du projet. Les textes de l’interface se trouvent dans le String Catalog `FlaxEditor/Localizable.xcstrings` (langue de développement : anglais).
+
+| Chemin | Contenu |
+| --- | --- |
+| `FlaxEditor/App` | Délégué de l’app, menu principal, palette de commandes (code uniquement, sans storyboard) |
+| `FlaxEditor/Document` | NSDocument et fenêtres à fichier unique |
+| `FlaxEditor/Editor` | Vue de texte, marge et repli, barre d’état, coloration, aperçu Markdown et export PDF |
+| `FlaxEditor/Find` | Barre de recherche, résultats de Tout rechercher, panneau Remplacement multiple |
+| `FlaxEditor/Project` | Fenêtre de projet : arborescence, onglets, ouverture rapide, recherche dans le dossier |
+| `FlaxEditor/Settings` | Fenêtre et panneaux des Réglages |
+| `Packages/EditorCore` | Paquet Swift indépendant de l’interface, avec tests unitaires : définitions de syntaxe et requêtes tree-sitter, thèmes, opérations sur les lignes, curseurs multiples, extraits, complétion, remplacement multiple, transformations de texte, Markdown vers HTML |
+| `design/` | Image source de l’icône et son générateur |
+
+## Licence
+
+FlaxEditor est publié sous la [licence MIT](LICENSE). Les thèmes intégrés sont adaptés d’autres projets ; tree-sitter, SwiftTreeSitter, les grammaires des langages, swift-markdown et cmark-gfm sont utilisés sous leurs licences MIT, BSD et Apache 2.0 ; voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

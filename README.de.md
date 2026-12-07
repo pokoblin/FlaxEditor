@@ -1,0 +1,193 @@
+<p align="center">
+  <img src="design/AppIcon-1024.png" width="128" alt="FlaxEditor-Symbol">
+</p>
+
+<h1 align="center">FlaxEditor</h1>
+
+<p align="center">Ein schlanker, nativer Texteditor für macOS, gebaut mit AppKit.</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
+</p>
+
+![Projektfenster mit Dateibaum, Tabs und Markdown-Vorschau](docs/screenshots/markdown-preview.png)
+
+FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffnet einzelne Dateien oder ganze Ordner, hebt 21 Sprachen hervor (15 davon mit tree-sitter), zeigt eine Markdown-Vorschau an und exportiert sie als PDF – und jeder Befehl ist nur einen Tastendruck entfernt. Kein Electron, keine Plug-ins, keine Hintergrunddienste.
+
+## Auf einen Blick
+
+- **Nativ und schlank.** Reines AppKit und TextKit, auch bei sehr großen Dateien flüssig.
+- **tree-sitter-Hervorhebung** für 15 Sprachen, mit inkrementellem Parsen bei jeder Änderung.
+- **Mehrere Cursor** und Spaltenauswahl, Snippets, Wortvervollständigung, Code-Faltung.
+- **Markdown-Vorschau** neben dem Editor, synchrones Scrollen und PDF-Export.
+- **Projekte**: Dateibaum, Tabs, Schnell öffnen mit ⌘P, Suche im Ordner, Gliederung.
+- **Werkzeuge für viel Text**: Mehrfach ersetzen, Alle suchen, Zeilenoperationen und Textumwandlungen.
+- **Jederzeit beenden.** ⌘Q fragt nie nach dem Sichern; beim nächsten Start sind alle Fenster, Tabs und ungesicherten Änderungen wieder da.
+- **16 Themes**, eigene JSON-Themes und eine Oberfläche in 11 Sprachen.
+
+## Funktionen
+
+### Bearbeiten
+
+![Neun Cursor auf jedem Vorkommen eines Worts](docs/screenshots/multi-cursor.png)
+
+- Mehrere Cursor: ⌘D wählt das nächste Vorkommen, ⌃⌘G alle Vorkommen, ⌃⇧↑ / ⌃⇧↓ fügen einen Cursor darüber oder darunter hinzu, ⌥-Ziehen erstellt eine Spaltenauswahl, ⇧⌘L teilt die Auswahl in Zeilen auf
+- Klammerpaare hervorheben, Paare automatisch schließen, sprachabhängiges intelligentes Einrücken und Code-Faltung
+- Hebt weitere Vorkommen des ausgewählten Worts hervor
+- Wortvervollständigung aus dem Dokument, den Schlüsselwörtern der Sprache, anderen offenen Tabs und Snippets
+- Snippets mit Tabstopps und gespiegelten Platzhaltern; eigene Snippets als JSON
+- Zeilen verschieben, duplizieren, löschen und verbinden, Kommentare umschalten, nach Teilwörtern bewegen
+- Die Auswahl durch einen beliebigen Shell-Befehl filtern (⌥⌘|)
+
+### Syntaxhervorhebung
+
+- tree-sitter für Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS und YAML: inkrementelles Parsen bei jeder Änderung, nur der sichtbare Bereich wird abgefragt, und eingebettete Sprachen werden in Markdown-Codeblöcken sowie in HTML-`<script>` / `<style>` eingefärbt
+- Definitionen mit regulären Ausdrücken für die übrigen Sprachen (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile …), für sehr große Dateien und wenn tree-sitter in **Einstellungen › Syntax** ausgeschaltet ist
+- Eigene JSON-Syntaxdefinitionen fügen Sprachen hinzu oder ersetzen sie; Dateiendungen lassen sich zuordnen
+
+### Markdown-Vorschau und PDF-Export
+
+- ⇧⌘V schaltet eine Markdown-Datei zwischen nur Editor, Editor und Vorschau nebeneinander und nur Vorschau um
+- Markdown im GitHub-Stil: Tabellen, Aufgabenlisten, Durchstreichen, Hinweisblöcke und nackte Links; Codeblöcke nutzen die tree-sitter-Hervorhebung und die Theme-Farben des Editors
+- Aktualisiert sich beim Tippen und ersetzt nur geänderte Blöcke; Editor und Vorschau scrollen gemeinsam
+- Standardmäßig sicher: keine Skripte in der Seite, entfernte Bilder bleiben aus, bis du sie einschaltest; lokale Bilder und Links zu anderen `.md`-Dateien funktionieren
+- Eine Symbolleiste wählt die Schriften für Text und Code und zoomt den Text
+- **Ablage › Als PDF exportieren …** paginiert auf dein Papierformat, mit Lesezeichen für Überschriften, Seitenzahlen und anklickbaren Links
+
+### Projekte und Tabs
+
+- Öffne einen Ordner und erhalte einen Dateibaum, der Änderungen auf der Festplatte folgt, eine Gliederung der aktuellen Datei und die Suche im Ordner (⇧⌘F), inklusive ungesicherter Änderungen
+- Schnell öffnen mit ⌘P findet Dateien per unscharfer Suche; außerhalb eines Projektfensters durchsucht es die offenen Tabs
+- Tabs mit Vorschaumodus, Wechsel nach zuletzt verwendet (⌃Tab) und Wiederöffnen geschlossener Tabs (⇧⌘T)
+- Jedes Projekt merkt sich seine Tabs und Cursorpositionen
+
+### Befehlspalette
+
+![Befehlspalette mit Zeilenbefehlen und ihren Kurzbefehlen](docs/screenshots/command-palette.png)
+
+- ⇧⌘P listet alle Menübefehle mit ihren Kurzbefehlen; ein paar Buchstaben genügen, um jeden davon auszuführen
+- Gehe zu Symbol (⌃6) und Gehe zu Zeile (⌘L, auch `Zeile:Spalte`)
+
+### Suchen und Ersetzen
+
+![Fenster „Mehrfach ersetzen“ mit Regelliste und Trefferzahl pro Regel](docs/screenshots/multiple-replace.png)
+
+- Reguläre Ausdrücke mit Gruppen `$1`, Optionen für Groß-/Kleinschreibung und ganze Wörter, Trefferzahl live, Suche in der Auswahl
+- Alle suchen (⌥⌘G) listet jeden Treffer mit Zeile und Kontext; Alle Treffer auswählen macht daraus mehrere Cursor
+- Mehrfach ersetzen (⌥⇧⌘F) wendet eine geordnete Liste von Regeln in einem Widerrufschritt an, zeigt die Treffer pro Regel und markiert ungültige Muster; Regelsätze lassen sich benennen, importieren und exportieren
+
+### Textwerkzeuge
+
+- Zeilen: sortieren (auch nach Muster oder Länge), Duplikate entfernen oder zählen, umkehren, mischen, filtern, Groß-/Kleinschreibung ändern, nummerieren, Präfix oder Suffix hinzufügen
+- Text › Umwandeln: Vollbreite ↔ Halbbreite, Unicode-Normalisierung (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL- und Base64-Kodierung / -Dekodierung, JSON formatieren oder minimieren, Einrückung in Leerzeichen oder Tabs, Leerzeilen zusammenfassen
+- Die Auswahl in Anführungszeichen, Klammern oder ein beliebiges eigenes Paar einschließen
+- Optionale Wortzählung in der Statusleiste: Zeichen, Wörter, Zeilen oder Bytes, bei einer Auswahl für die Auswahl
+
+### Dateien und Sitzungen
+
+- Erkennt Kodierungen und Zeilenenden (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR …) und wandelt sie über die Statusleiste um
+- Große Dateien bleiben flüssig: inkrementeller Zeilenindex, Tokenisierung im Hintergrund, Hervorhebung nur des sichtbaren Bereichs
+- ⌘Q beendet ohne Sicherungsdialog; der nächste Start stellt alle Fenster, Tabs, Cursor- und Scrollpositionen, die Seitenleiste, unbenannte Dokumente und ungesicherte Änderungen wieder her
+
+### Darstellung und Einstellungen
+
+- 16 integrierte Themes (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub …), eigene JSON-Themes und getrennte helle und dunkle Themes, die dem System folgen
+- Zeilennummern, Hervorhebung der aktuellen Zeile, unsichtbare Zeichen, Einrückungshilfslinien, einstellbare Schriftstärke und Zeilenhöhe
+- Jede Änderung in den Einstellungen wirkt sofort; jeder Menübefehl lässt sich neu belegen; alle Einstellungen exportieren, importieren oder zurücksetzen
+- Oberfläche auf Englisch, Japanisch, Chinesisch (vereinfacht), Chinesisch (traditionell), Koreanisch, Französisch, Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien) und Russisch oder Wie System (**Einstellungen › Allgemein › Sprache**)
+
+## Installation
+
+Erfordert macOS 13 oder neuer und zum Bauen Xcode 16 oder neuer.
+
+```sh
+git clone https://github.com/pokoblin/FlaxEditor.git
+cd FlaxEditor
+scripts/install.sh
+```
+
+`scripts/install.sh` baut eine Release-Version, installiert sie in `/Applications` (oder `~/Applications`, falls nicht beschreibbar), registriert sie bei Launch Services und öffnet sie. Ein laufendes FlaxEditor wird zuerst zum Beenden aufgefordert. Mit `--no-launch` wird die App nicht geöffnet.
+
+## Tastaturkurzbefehle
+
+| | |
+| --- | --- |
+| ⇧⌘P | Befehlspalette |
+| ⌘P | Schnell öffnen |
+| ⌥⌘O | Ordner öffnen |
+| ⌘T / ⇧⌘N | Neuer Tab / Neues Fenster |
+| ⌥⌘S | Alle sichern |
+| ⇧⌘F | Im Ordner suchen |
+| ⌘F / ⌥⌘F | Suchen / Suchen und ersetzen |
+| ⌘G / ⇧⌘G | Weitersuchen / Rückwärts suchen |
+| ⌘E / ⇧⌘E | Auswahl für Suche / Ersetzen verwenden |
+| ⌥⌘G / ⌥⇧⌘G | Alle suchen / Alle Treffer auswählen |
+| ⌥⇧⌘F | Mehrfach ersetzen |
+| ⌘L | Gehe zu Zeile |
+| ⌃6 | Gehe zu Symbol |
+| ⌘D | Nächstes Vorkommen auswählen |
+| ⌃⌘G | Alle Vorkommen auswählen |
+| ⌃⇧↑ / ⌃⇧↓ | Cursor darüber / darunter hinzufügen |
+| ⇧⌘L | Auswahl in Zeilen aufteilen |
+| ⌘/ | Kommentar ein/aus |
+| ⌘] / ⌘[ | Einrücken / Ausrücken |
+| ⌥⌘↑ / ⌥⌘↓ | Zeilen nach oben / unten verschieben |
+| ⇧⌘D / ⇧⌘K | Zeilen duplizieren / löschen |
+| ⌃⌘J | Zeilen verbinden |
+| ⌃M | Zur passenden Klammer springen |
+| ⌥⌘← / ⌥⌘→ | Einklappen / Ausklappen |
+| ⌥⌘\| | Durch Shell-Befehl filtern |
+| ⌥Esc | Wort vervollständigen |
+| ⌘} / ⌘{ | Nächster / Vorheriger Tab |
+| ⌘1 … ⌘9 | Zu Tab n (⌘9: letzter) |
+| ⌃Tab | Zum zuletzt verwendeten Tab wechseln |
+| ⇧⌘T | Geschlossenen Tab wieder öffnen |
+| ⌃⌘S | Seitenleiste ein- / ausblenden |
+| ⇧⌘V | Markdown-Vorschau: Editor → nebeneinander → Vorschau |
+| ⌘+ / ⌘- / ⌘0 | Vergrößern / Verkleinern / Originalgröße |
+
+Jeder Kurzbefehl lässt sich in **Einstellungen › Kurzbefehle** ändern.
+
+## Neuerungen
+
+- **1.4.0** Sieben weitere Sprachen für die Oberfläche: Koreanisch, Französisch, Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien) und Russisch
+- **1.3.0** Symbolleiste der Vorschau für Schriften und Zoom; der PDF-Export folgt ihr
+- **1.2.0** Markdown als PDF exportieren, mit Lesezeichen für Überschriften, Seitenzahlen und eigenen Schriften
+- **1.1.0** Markdown-Vorschau mit geteilter Ansicht, synchronem Scrollen und zum Theme passender Code-Hervorhebung
+- **1.0.2** Außerhalb von Projektfenstern durchsucht Schnell öffnen (⌘P) die offenen Tabs
+- **1.0.1** Standard-Kurzbefehle von macOS: Neuer Tab, Neues Fenster, Alle sichern, Drucken, Bewegen nach Teilwörtern und mehr
+- **1.0.0** Erste stabile Version
+
+### Roadmap
+
+- [ ] Geteilte Editoren
+
+## Aus dem Quellcode bauen
+
+```sh
+# Bauen
+xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug SYMROOT="$PWD/build" build
+
+# Unit-Tests für den Editor-Kern (ohne Xcode-Build)
+cd Packages/EditorCore && swift test
+
+# Prüfen, ob jeder Text der Oberfläche in jeder unterstützten Sprache übersetzt ist
+scripts/check-localizations.py
+```
+
+Das Projekt nutzt mit Ordnern synchronisierte Gruppen, neue Quelldateien erfordern also keine Änderungen am Projekt. Die Texte der Oberfläche stehen im String Catalog `FlaxEditor/Localizable.xcstrings` (Entwicklungssprache: Englisch).
+
+| Pfad | Inhalt |
+| --- | --- |
+| `FlaxEditor/App` | App-Delegate, Hauptmenü, Befehlspalette (nur Code, keine Storyboards) |
+| `FlaxEditor/Document` | NSDocument und Fenster für einzelne Dateien |
+| `FlaxEditor/Editor` | Textansicht, Randspalte und Faltung, Statusleiste, Hervorhebung, Markdown-Vorschau und PDF-Export |
+| `FlaxEditor/Find` | Suchleiste, Ergebnisse von Alle suchen, Fenster „Mehrfach ersetzen“ |
+| `FlaxEditor/Project` | Projektfenster: Dateibaum, Tabs, Schnell öffnen, Suche im Ordner |
+| `FlaxEditor/Settings` | Einstellungsfenster und -bereiche |
+| `Packages/EditorCore` | Von der Oberfläche unabhängiges Swift-Paket mit Unit-Tests: Syntaxdefinitionen und tree-sitter-Abfragen, Themes, Zeilenoperationen, mehrere Cursor, Snippets, Vervollständigung, Mehrfach ersetzen, Textumwandlungen, Markdown zu HTML |
+| `design/` | Ausgangsbild des App-Symbols und sein Generator |
+
+## Lizenz
+
+FlaxEditor steht unter der [MIT-Lizenz](LICENSE). Die integrierten Themes sind aus anderen Projekten übernommen; tree-sitter, SwiftTreeSitter, die Sprachgrammatiken, swift-markdown und cmark-gfm werden unter ihren MIT-, BSD- und Apache-2.0-Lizenzen verwendet; siehe [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
