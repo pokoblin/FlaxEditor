@@ -19,7 +19,8 @@
 - [x] v0.11 缩进参考线、自定义快捷键、设置导入导出 / 恢复默认
 - [x] v0.11.1 高亮选中文本的其他实例
 - [x] v0.12 界面本地化（英 / 日 / 简 / 繁，String Catalog）、App 图标、MIT 许可
-- [ ] 之后候选：分栏编辑、tree-sitter
+- [x] v0.13 tree-sitter 高亮（15 种语言，增量解析、只查询可见区，Markdown / HTML 内嵌语言）
+- [ ] 之后候选：分栏编辑
 
 ## 快捷键（项目）
 - ⇧⌘O 打开文件夹　⌘P 快速打开　⇧⌘F 在文件夹中查找（已打开且未保存的文件搜编辑器里的内容）　⌃⌘S 显示/隐藏侧栏
@@ -144,6 +145,22 @@
 - 大纲规则写在定义文件的 `outline` 里（逐行正则 + 名称捕获组 + 种类），与高亮在同一轮后台解析中提取，
   落在注释、字符串里的匹配会被排除（`// MARK:` 这类规则用 `inComments` 只在注释里匹配）。
 
+### tree-sitter
+- Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Shell（bash）、Markdown（块 + 行内）、HTML、CSS、YAML
+  默认用 tree-sitter 上色；其他语言、`.mdx` `.vue` `.scss` 等扩展名、超过 500 万字符的文件和语法加载失败时用正则。
+- 语法定义里的 `treeSitter` 字段指定语法（可按扩展名改用别的语法，空字符串表示该扩展名不用）；
+  「设置 › 语法」可关掉 tree-sitter，语言列表的「高亮」一栏显示各语言用的引擎。
+- 每次编辑转成 InputEdit（UTF-16 偏移 ↔ 字节、行列）在后台增量解析，只查询可见区前后约 2 万字符的高亮；
+  Markdown 代码块、HTML 里的 `<script>` `<style>` 等按 injections 用对应语言上色。
+- capture 名映射到主题种类；主题新增 function、property、constant、operator、punctuation 五种颜色（旧主题缺省时取相近的颜色）。
+- 大纲、折叠、括号匹配、缩进仍按正则分词的结果。
+- 查询文件在 `Packages/EditorCore/Sources/EditorCore/TreeSitter/`，来源与改动见 THIRD_PARTY_NOTICES.md。
+
+| 正则 / tree-sitter | |
+| --- | --- |
+| ![Swift](docs/screenshots/tree-sitter-swift.png) | ![TypeScript](docs/screenshots/tree-sitter-typescript.png) |
+| ![Rust](docs/screenshots/tree-sitter-rust.png) | ![Markdown](docs/screenshots/tree-sitter-markdown.png) |
+
 ## 构建
 ```sh
 xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO build
@@ -177,7 +194,7 @@ scripts/install.sh --no-launch
 - `FlaxEditor/Project` 项目窗口：侧栏文件树、快速打开、文件夹内搜索
 - `FlaxEditor/Core` 与 UI 无关的逻辑（编码、换行符、目录扫描、文件夹搜索、FSEvents 监听）
 - `FlaxEditor/Theme` 主题与设置
-- `Packages/EditorCore` 本地 Swift 包（仅 Foundation）：行操作、模糊匹配、查找正则、语法定义与分词、大纲、注释 / 缩进、行索引、Shell 命令，带单元测试
+- `Packages/EditorCore` 本地 Swift 包（Foundation + SwiftTreeSitter）：tree-sitter 语法与增量高亮、行操作、模糊匹配、查找正则、语法定义与分词、大纲、注释 / 缩进、行索引、Shell 命令，带单元测试
 
 ## 许可
 MIT，见 [LICENSE](LICENSE)。内置配色与语法的来源见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -13,7 +13,7 @@
 
 ![Project window with file tree, tabs and syntax highlighting](docs/screenshots/project-window.png)
 
-FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages, and keeps everything a keystroke away through a command palette — without Electron, plugins or background services.
+FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages (15 of them with tree-sitter), and keeps everything a keystroke away through a command palette — without Electron, plugins or background services.
 
 ## Features
 
@@ -25,6 +25,11 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Snippets with Tab-stops and mirrored placeholders
 - Line operations: sort (also by pattern), remove duplicates, reverse, shuffle, move, join, filter, change case
 - Filter the selection through any shell command (⌥⌘|)
+
+**Syntax highlighting**
+- tree-sitter for Swift, Python, JavaScript, TypeScript/TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, embedded languages in Markdown code blocks and HTML `<script>`/`<style>`
+- Regular-expression definitions for the rest, for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
+- Themes color functions, properties, constants, operators and punctuation separately
 
 **Projects**
 - Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
@@ -54,6 +59,13 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 | ![Multiple cursors](docs/screenshots/multi-cursor.png) | ![Light theme](docs/screenshots/light-theme.png) |
 
 <p align="center"><img src="docs/screenshots/settings.png" width="560" alt="Appearance settings"></p>
+
+Regular expressions (left) and tree-sitter (right):
+
+![Swift: regex vs tree-sitter](docs/screenshots/tree-sitter-swift.png)
+![Markdown: regex vs tree-sitter](docs/screenshots/tree-sitter-markdown.png)
+
+More: [TypeScript](docs/screenshots/tree-sitter-typescript.png) · [Rust](docs/screenshots/tree-sitter-rust.png)
 
 ## Install
 
@@ -92,7 +104,8 @@ The project uses folder-synchronized groups, so new source files need no project
 | `FlaxEditor/Find` | Find & replace bar |
 | `FlaxEditor/Project` | Project window: file tree, tabs, quick open, folder search |
 | `FlaxEditor/Settings` | Settings window and panes |
-| `Packages/EditorCore` | UI-independent Swift package (Foundation only) with unit tests: line operations, fuzzy matching, syntax definitions and tokenizer, outline, line index, snippets, completion, settings archive |
+| `Packages/EditorCore/Sources/EditorCore/TreeSitter` | Highlight and injection queries for the tree-sitter grammars |
+| `Packages/EditorCore` | UI-independent Swift package (Foundation and SwiftTreeSitter) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, settings archive |
 | `design/` | Source for the app icon (`swift design/make-icon.swift`) |
 
 ## Keyboard shortcuts
@@ -138,9 +151,9 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - [x] 0.10 — Word completion
 - [x] 0.11 — Indent guides, custom shortcuts, settings import/export, highlight selection instances
 - [x] 0.12 — Localization (English, Japanese, Simplified and Traditional Chinese), app icon, MIT license
+- [x] 0.13 — tree-sitter highlighting for 15 languages
 - [ ] Split editors
-- [ ] tree-sitter parsing
 
 ## License
 
-FlaxEditor is released under the [MIT License](LICENSE). Bundled themes and syntax definitions are adapted from other projects; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+FlaxEditor is released under the [MIT License](LICENSE). Bundled themes are adapted from other projects, and tree-sitter, SwiftTreeSitter and the language grammars are used under their MIT and BSD licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
