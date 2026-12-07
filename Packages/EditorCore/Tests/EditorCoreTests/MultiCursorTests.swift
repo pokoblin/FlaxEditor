@@ -304,4 +304,27 @@ final class MultiCursorTests: XCTestCase {
             Change(range: NSRange(location: 12, length: 0), newLength: 1),
         ], growsAtEdges: true), NSRange(location: 11, length: 6))
     }
+
+    func testSubwordBoundaries() {
+        let text = "parseHTMLDocument_v2 = x.y" as NSString
+        var forward: [Int] = [], location = 0
+        while location < text.length {
+            location = MultiCursor.subwordBoundary(text, from: location, forward: true)
+            forward.append(location)
+        }
+        XCTAssertEqual(forward, [5, 9, 17, 19, 20, 22, 24, 25, 26])
+        var backward: [Int] = []
+        location = text.length
+        while location > 0 {
+            location = MultiCursor.subwordBoundary(text, from: location, forward: false)
+            backward.append(location)
+        }
+        XCTAssertEqual(backward, [25, 24, 23, 21, 19, 18, 9, 5, 0])
+    }
+
+    func testSubwordMoveExtendsSelection() {
+        let text = "fooBar" as NSString
+        let moved = MultiCursor.move([TextSelection(caret: 0)], .subwordRight, in: text, extending: true)
+        XCTAssertEqual(moved.map(\.range), [NSRange(location: 0, length: 3)])
+    }
 }

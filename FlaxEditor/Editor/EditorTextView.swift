@@ -757,6 +757,35 @@ final class EditorTextView: NSTextView {
         return true
     }
 
+    // MARK: 子词移动（⌃⌥← / ⌃⌥→，加 ⇧ 扩展选区）
+
+    /// 单光标扩展时记下的 anchor / head（NSTextView 只给出范围，不给方向）
+    private var subwordSelection: TextSelection?
+
+    @objc func moveSubwordLeft(_ sender: Any?) { moveBySubword(forward: false, extending: false) }
+    @objc func moveSubwordRight(_ sender: Any?) { moveBySubword(forward: true, extending: false) }
+    @objc func moveSubwordLeftAndModifySelection(_ sender: Any?) { moveBySubword(forward: false, extending: true) }
+    @objc func moveSubwordRightAndModifySelection(_ sender: Any?) { moveBySubword(forward: true, extending: true) }
+
+    private func moveBySubword(forward: Bool, extending: Bool) {
+        let movement: MultiCursor.Movement = forward ? .subwordRight : .subwordLeft
+        if multiMove(movement, extending: extending) { return }
+        let range = selectedRange()
+        let current: TextSelection
+        if let saved = subwordSelection, saved.range == range {
+            current = saved
+        } else if range.length == 0 {
+            current = TextSelection(caret: range.location)
+        } else {
+            current = forward ? TextSelection(anchor: range.location, head: NSMaxRange(range))
+                              : TextSelection(anchor: NSMaxRange(range), head: range.location)
+        }
+        guard let moved = MultiCursor.move([current], movement, in: string as NSString, extending: extending).first else { return }
+        setSelectedRange(moved.range)
+        subwordSelection = extending ? moved : nil
+        scrollRangeToVisible(NSRange(location: moved.head, length: 0))
+    }
+
     override func moveLeft(_ sender: Any?) { if !multiMove(.left, extending: false) { super.moveLeft(sender) } }
     override func moveRight(_ sender: Any?) { if !multiMove(.right, extending: false) { super.moveRight(sender) } }
     override func moveBackward(_ sender: Any?) { if !multiMove(.left, extending: false) { super.moveBackward(sender) } }

@@ -103,6 +103,39 @@ final class Document: NSDocument {
         super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
     }
 
+    // MARK: 打印
+
+    /// 用编辑器字体打印纯文本（黑字白底，按纸宽折行）
+    override func printOperation(withSettings printSettings: [NSPrintInfo.AttributeKey: Any]) throws -> NSPrintOperation {
+        let info = (printInfo.copy() as? NSPrintInfo) ?? NSPrintInfo.shared
+        info.dictionary().addEntries(from: printSettings)
+        info.horizontalPagination = .fit
+        info.verticalPagination = .automatic
+        info.isHorizontallyCentered = false
+        info.isVerticallyCentered = false
+        let width = max(info.paperSize.width - info.leftMargin - info.rightMargin, 100)
+
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
+        view.isEditable = false
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.tabStops = []
+        paragraph.defaultTabInterval = CGFloat(EditorSettings.shared.tabWidth) * (" " as NSString).size(withAttributes: [.font: EditorSettings.shared.font]).width
+        view.textStorage?.setAttributedString(NSAttributedString(string: textStorage.string, attributes: [
+            .font: EditorSettings.shared.font, .foregroundColor: NSColor.black, .paragraphStyle: paragraph,
+        ]))
+        if let layoutManager = view.layoutManager, let container = view.textContainer {
+            layoutManager.ensureLayout(for: container)
+            view.setFrameSize(NSSize(width: width, height: ceil(layoutManager.usedRect(for: container).height)))
+        }
+        let operation = NSPrintOperation(view: view, printInfo: info)
+        operation.jobTitle = displayName
+        return operation
+    }
+
     // MARK: 窗口恢复（退出后下次打开时）
 
     private enum RestorationKey {

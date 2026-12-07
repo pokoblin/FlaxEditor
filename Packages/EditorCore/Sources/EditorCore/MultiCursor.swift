@@ -47,6 +47,8 @@ public enum MultiCursor {
     public enum Movement: Equatable {
         case left, right, up, down
         case wordLeft, wordRight
+        /// 按子词（camelCase、snake_case 的一段）移动
+        case subwordLeft, subwordRight
         /// 行首：先到第一个非空白字符，已经在那里时到第 0 列
         case lineStart
         case lineEnd
@@ -191,8 +193,8 @@ public enum MultiCursor {
                 switch movement {
                 case .left: return TextSelection(caret: selection.range.location)
                 case .right: return TextSelection(caret: NSMaxRange(selection.range))
-                case .up, .wordLeft, .lineStart: origin = selection.range.location
-                case .down, .wordRight, .lineEnd: origin = NSMaxRange(selection.range)
+                case .up, .wordLeft, .subwordLeft, .lineStart: origin = selection.range.location
+                case .down, .wordRight, .subwordRight, .lineEnd: origin = NSMaxRange(selection.range)
                 }
             }
             var goal: Int?
@@ -210,6 +212,10 @@ public enum MultiCursor {
                 target = wordBoundary(string, from: origin, forward: false)
             case .wordRight:
                 target = wordBoundary(string, from: origin, forward: true)
+            case .subwordLeft:
+                target = subwordBoundary(string, from: origin, forward: false)
+            case .subwordRight:
+                target = subwordBoundary(string, from: origin, forward: true)
             case .lineStart:
                 let line = string.lineRange(for: NSRange(location: origin, length: 0))
                 var firstText = line.location
@@ -223,6 +229,73 @@ public enum MultiCursor {
                 : TextSelection(anchor: target, head: target, goalColumn: goal)
         }
         return normalize(moved)
+    }
+
+    /// 子词边界（Xcode 的 ⌃← / ⌃→）：空白跳过；标点连成一段；下划线、小写→大写、
+    /// 连续大写后接小写（HTMLParser 的 P 前）、字母与数字之间都算边界
+    public static func subwordBoundary(_ string: NSString, from location: Int, forward: Bool) -> Int {
+        enum Kind { case space, lower, upper, digit, underscore, other }
+        func kind(_ index: Int) -> Kind {
+            guard let scalar = Unicode.Scalar(string.character(at: index)) else { return .other }
+            if scalar == "_" { return .underscore }
+            let properties = scalar.properties
+            if properties.isWhitespace { return .space }
+            if properties.isUppercase { return .upper }
+            if properties.isLowercase || properties.isAlphabetic { return .lower }
+            if properties.numericType != nil { return .digit }
+            return .other
+        }
+        let length = string.length
+        var i = max(0, min(location, length))
+        if forward {
+            while i < length, kind(i) == .space { i += 1 }
+            guard i < length else { return i }
+            let first = kind(i)
+            if first == .other {
+                while i < length, kind(i) == .other { i += 1 }
+                return i
+            }
+            while i < length, kind(i) == .underscore { i += 1 }
+            guard i < length else { return i }
+            switch kind(i) {
+            case .upper:
+                i += 1
+                if i < length, kind(i) == .upper {
+                    // 连续大写：停在最后一个后面跟着小写的大写字母之前
+                    while i < length, kind(i) == .upper, !(i + 1 < length && kind(i + 1) == .lower) { i += 1 }
+                } else {
+                    while i < length, kind(i) == .lower { i += 1 }
+                }
+            case .lower:
+                while i < length, kind(i) == .lower { i += 1 }
+            case .digit:
+                while i < length, kind(i) == .digit { i += 1 }
+            default:
+                break
+            }
+            return i
+        } else {
+            while i > 0, kind(i - 1) == .space { i -= 1 }
+            guard i > 0 else { return i }
+            if kind(i - 1) == .other {
+                while i > 0, kind(i - 1) == .other { i -= 1 }
+                return i
+            }
+            while i > 0, kind(i - 1) == .underscore { i -= 1 }
+            guard i > 0 else { return i }
+            switch kind(i - 1) {
+            case .lower:
+                while i > 0, kind(i - 1) == .lower { i -= 1 }
+                if i > 0, kind(i - 1) == .upper { i -= 1 }
+            case .upper:
+                while i > 0, kind(i - 1) == .upper { i -= 1 }
+            case .digit:
+                while i > 0, kind(i - 1) == .digit { i -= 1 }
+            default:
+                break
+            }
+            return i
+        }
     }
 
     /// 上一行 / 下一行同列的位置；已在首行 / 末行时到文首 / 文末

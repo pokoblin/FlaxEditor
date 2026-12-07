@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         NSApp.windowsMenu = NSApp.mainMenu?.item(withTag: MainMenu.windowMenuTag)?.submenu
+        NSApp.helpMenu = NSApp.mainMenu?.item(withTag: MainMenu.helpMenuTag)?.submenu
         if let menu = NSApp.mainMenu { ShortcutManager.shared.install(on: menu) }
         // 自定义语法、主题要在打开文件前加载
         SyntaxStore.shared.start()
@@ -99,6 +100,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(sender)
     }
 
+    // MARK: 新建标签 / 窗口
+
+    /// ⌘T 的默认处理：新建文档。独立窗口的 tabbingMode 为 preferred，新文档作为当前窗口的标签打开；
+    /// 项目窗口里由 ProjectWindowController 改为新建未命名标签
+    @objc func newTab(_ sender: Any?) {
+        NSDocumentController.shared.newDocument(sender)
+    }
+
+    /// ⇧⌘N：新建文档，放在单独的窗口里（不并入已有窗口的标签）
+    @objc func newWindow(_ sender: Any?) {
+        let controller = NSDocumentController.shared
+        guard let type = controller.defaultType,
+              let document = try? controller.makeUntitledDocument(ofType: type) else { return NSSound.beep() }
+        controller.addDocument(document)
+        document.makeWindowControllers()
+        let windows = document.windowControllers.compactMap(\.window)
+        windows.forEach { $0.tabbingMode = .disallowed }
+        document.showWindows()
+        windows.forEach { $0.tabbingMode = .preferred }
+    }
+
+    /// ⌘1…⌘9 的默认处理：独立窗口的系统标签（项目窗口由 ProjectWindowController 处理）
+    @objc func selectTabByNumber(_ sender: NSMenuItem) {
+        guard let window = NSApp.keyWindow, let index = Self.systemTabIndex(sender.tag, in: window) else { return NSSound.beep() }
+        window.tabbedWindows?[index].makeKeyAndOrderFront(nil)
+    }
+
+    private static func systemTabIndex(_ number: Int, in window: NSWindow) -> Int? {
+        guard let tabs = window.tabbedWindows, tabs.count > 1 else { return nil }
+        let index = number == 9 ? tabs.count - 1 : number - 1
+        return index < tabs.count ? index : nil
+    }
+
+    @objc func showHelp(_ sender: Any?) {
+        if let url = URL(string: "https://github.com/pokoblin/FlaxEditor#readme") { NSWorkspace.shared.open(url) }
+    }
+
     @objc func togglePreviewTabs(_ sender: Any?) {
         ProjectWindowController.previewTabsEnabled.toggle()
     }
@@ -142,6 +180,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(closeTabOrWindow(_:)):
             menuItem.title = String(localized: "Close")
             return NSApp.keyWindow != nil || NSApp.mainWindow != nil
+        case #selector(selectTabByNumber(_:)):
+            return NSApp.keyWindow.flatMap { Self.systemTabIndex(menuItem.tag, in: $0) } != nil
         case #selector(togglePreviewTabs(_:)):
             menuItem.state = ProjectWindowController.previewTabsEnabled ? .on : .off
         case #selector(toggleWrapsLines(_:)):

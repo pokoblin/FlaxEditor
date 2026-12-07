@@ -602,6 +602,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         refreshFindMatches()
     }
 
+    /// ⇧⌘E：所选文字填进「替换为」，并打开替换栏
+    @objc func useSelectionForReplace(_ sender: Any?) {
+        let selection = textView.selectedRange()
+        guard selection.length > 0 else { return }
+        findBar.replaceField.stringValue = (document.textStorage.string as NSString).substring(with: selection)
+        if findBar.isHidden { setFindBarVisible(true) }
+        findBar.isReplaceVisible = true
+    }
 
     @objc func findAllMatches(_ sender: Any?) {
         if findBar.query.isEmpty || findBar.isHidden { openFindBar(replace: false) }
@@ -848,7 +856,7 @@ extension EditorViewController {
             menuItem.state = (menuItem.representedObject as? String) == document.syntax?.name ? .on : .off
         case #selector(showOutlinePalette(_:)):
             return !outline.isEmpty
-        case #selector(useSelectionForFind(_:)):
+        case #selector(useSelectionForFind(_:)), #selector(useSelectionForReplace(_:)):
             return textView.selectedRange().length > 0
         default:
             if let valid = validateTextCommand(menuItem) { return valid }

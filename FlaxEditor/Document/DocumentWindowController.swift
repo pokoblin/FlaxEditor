@@ -19,6 +19,11 @@ final class DocumentWindowController: NSWindowController {
         window.center()
     }
 
+    /// 系统标签栏的「+」和 ⌘T：新建文档，作为本窗口的标签打开（tabbingMode 为 preferred）
+    override func newWindowForTab(_ sender: Any?) {
+        NSDocumentController.shared.newDocument(sender)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }

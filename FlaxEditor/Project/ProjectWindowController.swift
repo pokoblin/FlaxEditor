@@ -330,6 +330,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     @objc private func documentEditedDidChange(_ notification: Notification) {
         guard let document = notification.object as? Document, let id = tabID(of: document) else { return }
+        // 未命名标签的文本在恢复数据里：每次改动都要重新记
+        if document.fileURL == nil { window?.invalidateRestorableState() }
         // 编辑、保存都会把预览标签转为固定；每次按键都会来，状态没变就不重画
         let wasPreview = tabs.tab(id)?.isPreview ?? false
         let edited = document.isDocumentEdited
@@ -383,6 +385,31 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
             requestClose(current)
         } else {
             window?.performClose(sender)
+        }
+    }
+
+    /// ⌘T：新建未命名标签
+    @objc func newTab(_ sender: Any?) {
+        guard let document = Self.makeUntitledDocument() else { return NSSound.beep() }
+        show(document)
+    }
+
+    private static func makeUntitledDocument() -> Document? {
+        let controller = NSDocumentController.shared
+        guard let type = controller.defaultType,
+              let document = try? controller.makeUntitledDocument(ofType: type) as? Document else { return nil }
+        controller.addDocument(document)
+        return document
+    }
+
+    /// 窗口恢复时还原未命名标签（接在已恢复的标签后面）
+    private func addUntitledTabs(_ texts: [String]) {
+        for text in texts {
+            guard let document = Self.makeUntitledDocument() else { continue }
+            document.restoreUnsavedText(text)
+            let id = newTabID(for: document)
+            tabDocuments[id] = document
+            tabs.open(id, preview: false)
         }
     }
 
@@ -457,16 +484,24 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     /// 按上次的会话依次打开文件（已删除的跳过），最后切到上次的当前标签。
     /// session 为 nil 时用这个文件夹存在偏好设置里的会话；unsavedTexts：相对路径 → 上次没能写进文件的文本
-    private func restoreSession(_ restored: TabSession? = nil, unsavedTexts: [String: String] = [:], editedPaths: Set<String> = []) {
-        guard tabs.tabs.isEmpty,
-              let session = restored ?? UserDefaults.standard.data(forKey: sessionKey).flatMap(TabSession.decode),
-              !session.entries.isEmpty else { return }
+    private func restoreSession(_ restored: TabSession? = nil, unsavedTexts: [String: String] = [:], editedPaths: Set<String> = [],
+                                untitledTexts: [String] = []) {
+        guard tabs.tabs.isEmpty else { return }
+        guard let session = restored ?? UserDefaults.standard.data(forKey: sessionKey).flatMap(TabSession.decode),
+              !session.entries.isEmpty else {
+            if !untitledTexts.isEmpty {
+                addUntitledTabs(untitledTexts)
+                displayCurrent()
+            }
+            return
+        }
         isRestoring = true
         let entries = session.entries
         let root = rootURL
 
         func finish() {
             isRestoring = false
+            addUntitledTabs(untitledTexts)
             if let current = session.current {
                 let id = ProjectFiles.canonicalURL(root.appendingPathComponent(current)).path
                 if tabs.contains(id) { tabs.select(id) }
@@ -508,7 +543,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     private enum RestorationKey {
         static let root = "flaxProjectRoot", session = "flaxProjectSession", unsavedTexts = "flaxProjectUnsavedTexts"
-        static let editedPaths = "flaxProjectEditedPaths"
+        static let editedPaths = "flaxProjectEditedPaths", untitledTexts = "flaxProjectUntitledTexts"
         static let sidebarCollapsed = "flaxSidebarCollapsed", sidebarWidth = "flaxSidebarWidth", sidebarMode = "flaxSidebarMode"
     }
 
@@ -531,6 +566,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         // 有改动的标签（退出时已原地自动保存）：下次打开仍显示修改标记，和独立窗口一致
         let edited = tabDocuments.filter { $0.key.hasPrefix(prefix) && $0.value.isDocumentEdited }.map { String($0.key.dropFirst(prefix.count)) }
         if !edited.isEmpty { state.encode(edited as NSArray, forKey: RestorationKey.editedPaths) }
+        // 未命名标签没有文件可存：文本放进恢复数据（⌘Q 不询问，下次打开还原）
+        let untitled = tabs.tabs.compactMap { tabDocuments[$0.id] }.filter { $0.fileURL == nil }
+            .map(\.textStorage.string).filter { !$0.isEmpty }
+        if !untitled.isEmpty { state.encode(untitled as NSArray, forKey: RestorationKey.untitledTexts) }
         state.encode(sidebarItem.isCollapsed, forKey: RestorationKey.sidebarCollapsed)
         state.encode(Double(sidebar.view.frame.width), forKey: RestorationKey.sidebarWidth)
         state.encode(sidebar.mode, forKey: RestorationKey.sidebarMode)
@@ -551,6 +590,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         let session = (state.decodeObject(of: NSData.self, forKey: RestorationKey.session) as Data?).flatMap(TabSession.decode)
         let texts = state.decodeObject(of: [NSDictionary.self, NSString.self], forKey: RestorationKey.unsavedTexts) as? [String: String] ?? [:]
         let edited = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.editedPaths) as? [String] ?? []
+        let untitled = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.untitledTexts) as? [String] ?? []
         if state.decodeBool(forKey: RestorationKey.sidebarCollapsed) {
             controller.sidebarItem.isCollapsed = true
         } else if state.containsValue(forKey: RestorationKey.sidebarWidth) {
@@ -560,7 +600,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         if state.containsValue(forKey: RestorationKey.sidebarMode) {
             controller.sidebar.mode = state.decodeInteger(forKey: RestorationKey.sidebarMode)
         }
-        controller.restoreSession(session, unsavedTexts: texts, editedPaths: Set(edited))
+        controller.restoreSession(session, unsavedTexts: texts, editedPaths: Set(edited), untitledTexts: untitled)
         NSDocumentController.shared.noteNewRecentDocumentURL(root)
         completionHandler(controller.window, nil)
     }
@@ -662,6 +702,29 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     // MARK: 关闭窗口
 
+    private var confirmedDiscardingUntitled = false
+
+    /// 关窗口时其他未命名标签的改动会丢：先确认（当前标签的文档由 AppKit 照常询问；⌘Q 退出不走这里）
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        let unsaved = tabDocuments.values.filter {
+            $0 !== currentDocument && $0.fileURL == nil && $0.isDocumentEdited && !$0.textStorage.string.isEmpty
+        }
+        guard !unsaved.isEmpty, !confirmedDiscardingUntitled else { return true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "This window has untitled tabs with unsaved changes")
+        alert.informativeText = String(localized: "If you close the window, their changes will be lost.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Close Without Saving"))
+        alert.buttons[1].hasDestructiveAction = true
+        alert.beginSheetModal(for: sender) { [weak self] response in
+            guard response == .alertSecondButtonReturn else { return }
+            self?.confirmedDiscardingUntitled = true
+            sender.performClose(nil)
+            self?.confirmedDiscardingUntitled = false
+        }
+        return false
+    }
+
     func windowWillClose(_ notification: Notification) {
         saveSession()
         isRestoring = true  // 之后的变化不再写会话
@@ -696,11 +759,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 final class EditorContainerViewController: NSViewController {
     let tabBar = TabBarView()
     private let content = NSView()
-    private let placeholder = NSTextField(labelWithString: String(localized: "⌘P Quick Open"))
+    private let placeholder = NSTextField(labelWithString: "")
     private var current: NSViewController?
 
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        updatePlaceholder()
+        NotificationCenter.default.addObserver(self, selector: #selector(updatePlaceholder), name: .shortcutsDidChange, object: nil)
         placeholder.font = .systemFont(ofSize: 13)
         placeholder.textColor = .tertiaryLabelColor
         for subview in [tabBar, content, placeholder] as [NSView] {
@@ -739,6 +804,16 @@ final class EditorContainerViewController: NSViewController {
         ])
         placeholder.isHidden = true
         current = controller
+    }
+
+    /// 「⇧⌘O 快速打开」，跟随自定义快捷键
+    @objc private func updatePlaceholder() {
+        let id = NSStringFromSelector(#selector(ProjectWindowController.quickOpen(_:)))
+        if let shortcut = ShortcutManager.shared.shortcut(for: id) {
+            placeholder.stringValue = String(localized: "\(shortcut.display) Quick Open")
+        } else {
+            placeholder.stringValue = String(localized: "Quick Open…")
+        }
     }
 
     func showPlaceholder() {

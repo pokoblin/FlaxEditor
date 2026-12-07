@@ -34,7 +34,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Themes color functions, properties, constants, operators and punctuation separately
 
 **Projects**
-- Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
+- Open a folder: file tree that follows changes on disk, quick open (⇧⌘O), search across the folder (⇧⌘F), including unsaved edits
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
 - Quit with ⌘Q at any time without save prompts: the next launch restores every window, tab, cursor and scroll position, sidebar state, and the contents of untitled documents and unsaved changes (Settings › General › On launch: Restore previous windows, the default)
 - Outline of the current file in the sidebar, Go to Symbol (⌃6)
@@ -126,10 +126,16 @@ The project uses folder-synchronized groups, so new source files need no project
 | | |
 | --- | --- |
 | ⇧⌘P | Command Palette |
-| ⌘P | Quick Open |
-| ⇧⌘O | Open Folder |
+| ⇧⌘O | Quick Open |
+| ⌥⌘O | Open Folder |
+| ⌘T / ⇧⌘N | New Tab / New Window |
+| ⌥⌘S | Save All |
+| ⌘P | Print |
 | ⇧⌘F | Find in Folder |
 | ⌘F / ⌥⌘F | Find / Find and Replace |
+| ⌘G / ⇧⌘G | Find Next / Previous |
+| ⌘E / ⇧⌘E | Use Selection for Find / Replace |
+| ⌘J | Jump to Selection |
 | ⌥⌘G / ⌥⇧⌘G | Find All / Select All Matches |
 | ⌥⇧⌘F | Multiple Replace |
 | ⌘L | Go to Line |
@@ -140,18 +146,25 @@ The project uses folder-synchronized groups, so new source files need no project
 | ⇧⌘L | Split Selection into Lines |
 | ⌘/ | Toggle Comment |
 | ⌘] / ⌘[ | Indent / Outdent |
-| ⌥⌘↑ / ⌥⌘↓ | Move Lines Up / Down |
+| ⌥⌘↑ / ⌥⌘↓, ⌥⌘[ / ⌥⌘] | Move Lines Up / Down |
 | ⇧⌘D / ⇧⌘K | Duplicate / Delete Lines |
 | ⌃⌘J | Join Lines |
 | ⌃M | Jump to Matching Bracket |
+| ⌃⌥← / ⌃⌥→ | Previous / Next Subword (add ⇧ to select) |
 | ⌥⌘← / ⌥⌘→ | Fold / Unfold |
 | ⌥⌘\| | Filter Through Shell Command |
+| ⌘} / ⌘{ | Next / Previous Tab |
+| ⌘1 … ⌘9 | Go to Tab (⌘9: last) |
 | ⌃Tab | Switch to Recently Used Tab |
 | ⇧⌘T | Reopen Closed Tab |
+| ⇧⌘\\ | Show All Tabs (standalone windows) |
+| ⌘+ / ⌘- / ⌘0 | Zoom In / Out / Actual Size |
 | ⌥Esc | Complete Word |
 | ⌃⌘S | Show / Hide Sidebar |
 
 Every shortcut can be changed in **Settings › Shortcuts**.
+
+Changed in 1.0.1: following Xcode and the rest of macOS, ⌘P is Print, Quick Open moved from ⌘P to ⇧⌘O and Open Folder from ⇧⌘O to ⌥⌘O. The old keys can be set again in Settings › Shortcuts.
 
 ## 1.0.0
 
@@ -176,6 +189,7 @@ FlaxEditor 1.0.0 is the first stable release. It brings together everything buil
 - [x] 0.14.1 — Quit without prompts and restore everything on the next launch
 - [x] 0.14.2 — New app icon (A2 Graphite)
 - [x] 1.0.0 — First stable release
+- [x] 1.0.1 — Standard macOS shortcuts: New Tab, New Window, Save All, Print, Jump to Selection, subword movement and more
 - [ ] Split editors
 
 ## License

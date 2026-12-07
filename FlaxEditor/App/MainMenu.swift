@@ -4,6 +4,7 @@ import EditorCore
 /// 纯代码构建主菜单
 enum MainMenu {
     static let windowMenuTag = 9000
+    static let helpMenuTag = 9001
 
     static func make() -> NSMenu {
         let main = NSMenu()
@@ -16,6 +17,9 @@ enum MainMenu {
         let window = submenuItem(windowMenu())
         window.tag = windowMenuTag
         main.addItem(window)
+        let help = submenuItem(helpMenu())
+        help.tag = helpMenuTag
+        main.addItem(help)
         assignTaggedIdentifiers(main)
         return main
     }
@@ -45,9 +49,11 @@ enum MainMenu {
     private static func fileMenu() -> NSMenu {
         let menu = NSMenu(title: String(localized: "File"))
         menu.addItem(item(String(localized: "New"), #selector(NSDocumentController.newDocument(_:)), "n"))
+        menu.addItem(item(String(localized: "New Tab"), #selector(AppDelegate.newTab(_:)), "t"))
+        menu.addItem(item(String(localized: "New Window"), #selector(AppDelegate.newWindow(_:)), "n", [.command, .shift]))
         menu.addItem(item(String(localized: "Open…"), #selector(NSDocumentController.openDocument(_:)), "o"))
-        menu.addItem(item(String(localized: "Open Folder…"), #selector(DocumentController.openFolder(_:)), "o", [.command, .shift]))
-        menu.addItem(item(String(localized: "Quick Open…"), #selector(ProjectWindowController.quickOpen(_:)), "p"))
+        menu.addItem(item(String(localized: "Open Folder…"), #selector(DocumentController.openFolder(_:)), "o", [.command, .option]))
+        menu.addItem(item(String(localized: "Quick Open…"), #selector(ProjectWindowController.quickOpen(_:)), "o", [.command, .shift]))
 
         let recent = NSMenuItem(title: String(localized: "Open Recent"), action: nil, keyEquivalent: "")
         let recentMenu = NSMenu(title: String(localized: "Open Recent"))
@@ -63,8 +69,14 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Reopen Closed Tab"), #selector(ProjectWindowController.reopenClosedTab(_:)), "t", [.command, .shift]))
         menu.addItem(item(String(localized: "Save"), #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item(String(localized: "Save As…"), #selector(NSDocument.saveAs(_:)), "s", [.command, .shift]))
+        menu.addItem(item(String(localized: "Save All"), #selector(NSDocumentController.saveAllDocuments(_:)), "s", [.command, .option]))
         menu.addItem(item(String(localized: "Duplicate"), #selector(NSDocument.duplicate(_:))))
+        menu.addItem(item(String(localized: "Rename…"), #selector(NSDocument.rename(_:))))
+        menu.addItem(item(String(localized: "Move To…"), #selector(NSDocument.move(_:))))
         menu.addItem(item(String(localized: "Revert to Saved"), #selector(NSDocument.revertToSaved(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Page Setup…"), #selector(NSDocument.runPageLayout(_:))))
+        menu.addItem(item(String(localized: "Print…"), #selector(NSDocument.printDocument(_:)), "p"))
         return menu
     }
 
@@ -86,6 +98,8 @@ enum MainMenu {
         find.addItem(item(String(localized: "Find Next"), #selector(EditorViewController.findNextMatch(_:)), "g"))
         find.addItem(item(String(localized: "Find Previous"), #selector(EditorViewController.findPreviousMatch(_:)), "g", [.command, .shift]))
         find.addItem(item(String(localized: "Use Selection for Find"), #selector(EditorViewController.useSelectionForFind(_:)), "e"))
+        find.addItem(item(String(localized: "Use Selection for Replace"), #selector(EditorViewController.useSelectionForReplace(_:)), "e", [.command, .shift]))
+        find.addItem(item(String(localized: "Jump to Selection"), #selector(NSTextView.centerSelectionInVisibleArea(_:)), "j"))
         find.addItem(.separator())
         find.addItem(item(String(localized: "Find All"), #selector(EditorViewController.findAllMatches(_:)), "g", [.command, .option]))
         find.addItem(item(String(localized: "Select All Matches"), #selector(EditorViewController.selectAllFindMatches(_:)), "g", [.command, .option, .shift]))
@@ -107,6 +121,15 @@ enum MainMenu {
         cursors.addItem(.separator())
         cursors.addItem(item(String(localized: "Single Cursor"), #selector(tv.singleCursor(_:))))
         menu.addItem(submenuItem(cursors))
+
+        let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
+        let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
+        let subwords = NSMenu(title: String(localized: "Subwords"))
+        subwords.addItem(item(String(localized: "Move to Previous Subword"), #selector(tv.moveSubwordLeft(_:)), left, [.control, .option]))
+        subwords.addItem(item(String(localized: "Move to Next Subword"), #selector(tv.moveSubwordRight(_:)), right, [.control, .option]))
+        subwords.addItem(item(String(localized: "Select to Previous Subword"), #selector(tv.moveSubwordLeftAndModifySelection(_:)), left, [.control, .option, .shift]))
+        subwords.addItem(item(String(localized: "Select to Next Subword"), #selector(tv.moveSubwordRightAndModifySelection(_:)), right, [.control, .option, .shift]))
+        menu.addItem(submenuItem(subwords))
 
         let brackets = NSMenu(title: String(localized: "Brackets"))
         brackets.addItem(item(String(localized: "Jump to Matching Bracket"), #selector(EditorViewController.jumpToMatchingBracket(_:)), "m", [.control]))
@@ -148,6 +171,9 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Move Lines Up"), #selector(vc.moveLinesUp(_:)), up, [.command, .option]))
         menu.addItem(item(String(localized: "Move Lines Down"), #selector(vc.moveLinesDown(_:)), down, [.command, .option]))
+        // Xcode 的键位 ⌥⌘[ / ⌥⌘]：不显示，快捷键照样有效（设置里可改）
+        menu.addItem(hiddenAlternate(String(localized: "Move Lines Up (Xcode Shortcut)"), #selector(vc.moveLinesUp(_:)), "[", [.command, .option]))
+        menu.addItem(hiddenAlternate(String(localized: "Move Lines Down (Xcode Shortcut)"), #selector(vc.moveLinesDown(_:)), "]", [.command, .option]))
         menu.addItem(item(String(localized: "Duplicate Lines"), #selector(vc.duplicateLines(_:)), "d", [.command, .shift]))
         menu.addItem(item(String(localized: "Delete Lines"), #selector(vc.deleteLines(_:)), "k", [.command, .shift]))
         menu.addItem(item(String(localized: "Join Lines"), #selector(vc.joinLines(_:)), "j", [.command, .control]))
@@ -283,7 +309,8 @@ enum MainMenu {
         folding.addItem(item(String(localized: "Unfold All"), #selector(EditorViewController.unfoldAllBlocks(_:)), right, [.command, .option, .shift]))
         menu.addItem(submenuItem(folding))
         menu.addItem(.separator())
-        menu.addItem(item(String(localized: "Zoom In"), #selector(AppDelegate.increaseFontSize(_:)), "="))
+        menu.addItem(item(String(localized: "Zoom In"), #selector(AppDelegate.increaseFontSize(_:)), "+"))
+        menu.addItem(hiddenAlternate(String(localized: "Zoom In (⌘=)"), #selector(AppDelegate.increaseFontSize(_:)), "="))
         menu.addItem(item(String(localized: "Zoom Out"), #selector(AppDelegate.decreaseFontSize(_:)), "-"))
         menu.addItem(item(String(localized: "Actual Size"), #selector(AppDelegate.resetFontSize(_:)), "0"))
         menu.addItem(.separator())
@@ -307,6 +334,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Next Tab"), #selector(pwc.selectNextTab(_:)), "}"))
         menu.addItem(item(String(localized: "Previous Tab"), #selector(pwc.selectPreviousTab(_:)), "{"))
         menu.addItem(item(String(localized: "Recently Used Tab"), #selector(pwc.selectRecentTab(_:)), "\t", [.control]))
+        menu.addItem(item(String(localized: "Show All Tabs"), #selector(NSWindow.toggleTabOverview(_:)), "\\", [.command, .shift]))
         let numbers = NSMenu(title: String(localized: "Go to Tab"))
         for number in 1...9 {
             let menuItem = item(number == 9 ? String(localized: "Last Tab") : String(localized: "Tab \(number)"), #selector(pwc.selectTabByNumber(_:)), "\(number)")
@@ -319,7 +347,24 @@ enum MainMenu {
         return menu
     }
 
+    private static func helpMenu() -> NSMenu {
+        let name = ProcessInfo.processInfo.processName
+        let menu = NSMenu(title: String(localized: "Help"))
+        menu.addItem(item(String(localized: "\(name) Help"), #selector(AppDelegate.showHelp(_:)), "?"))
+        return menu
+    }
+
     // MARK: 工具
+
+    /// 同一命令的第二个快捷键：菜单里不显示，按键仍有效；单独的标识，不影响主菜单项已有的自定义
+    private static func hiddenAlternate(_ title: String, _ action: Selector, _ key: String,
+                                        _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        let menuItem = item(title, action, key, modifiers)
+        menuItem.isHidden = true
+        menuItem.allowsKeyEquivalentWhenHidden = true
+        menuItem.identifier = NSUserInterfaceItemIdentifier(NSStringFromSelector(action) + "#alternate")
+        return menuItem
+    }
 
     static func makeItem(_ title: String, _ action: Selector?) -> NSMenuItem { item(title, action) }
 

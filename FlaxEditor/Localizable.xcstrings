@@ -155,6 +155,50 @@
         }
       }
     },
+    "%@ Help": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ヘルプ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 帮助"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 輔助說明"
+          }
+        }
+      }
+    },
+    "%@ Quick Open": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ クイックオープン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 快速打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 快速打開"
+          }
+        }
+      }
+    },
     "%@ bytes": {
       "localizations": {
         "ja": {
@@ -4590,6 +4634,28 @@
         }
       }
     },
+    "Help": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヘルプ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮助"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輔助說明"
+          }
+        }
+      }
+    },
     "Hide %@": {
       "localizations": {
         "zh-Hans": {
@@ -4740,6 +4806,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "突顯"
+          }
+        }
+      }
+    },
+    "If you close the window, their changes will be lost.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウインドウを閉じると、それらの変更は失われます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭窗口后，这些改动会丢失。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉視窗後，這些變更將會遺失。"
           }
         }
       }
@@ -5252,6 +5340,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳到配對括號"
+          }
+        }
+      }
+    },
+    "Jump to Selection": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択部分へジャンプ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳到所选内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳至所選範圍"
           }
         }
       }
@@ -6049,6 +6159,28 @@
         }
       }
     },
+    "Move Lines Down (Xcode Shortcut)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行を下へ移動（Xcode のショートカット）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移行（Xcode 快捷键）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移行（Xcode 快速鍵）"
+          }
+        }
+      }
+    },
     "Move Lines Up": {
       "localizations": {
         "zh-Hans": {
@@ -6067,6 +6199,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "上移行"
+          }
+        }
+      }
+    },
+    "Move Lines Up (Xcode Shortcut)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行を上へ移動（Xcode のショートカット）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移行（Xcode 快捷键）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移行（Xcode 快速鍵）"
+          }
+        }
+      }
+    },
+    "Move To…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移至⋯"
+          }
+        }
+      }
+    },
+    "Move to Next Subword": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のサブワードへ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到下一个子词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移至下一個子詞"
+          }
+        }
+      }
+    },
+    "Move to Previous Subword": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のサブワードへ移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到上一个子词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移至上一個子詞"
           }
         }
       }
@@ -6221,6 +6441,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增規則組"
+          }
+        }
+      }
+    },
+    "New Tab": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規タブ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增標籤頁"
+          }
+        }
+      }
+    },
+    "New Window": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規ウインドウ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建窗口"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增視窗"
           }
         }
       }
@@ -6976,6 +7240,28 @@
         }
       }
     },
+    "Page Setup…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページ設定…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面设置…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頁面設定⋯"
+          }
+        }
+      }
+    },
     "Paper (Light)": {
       "localizations": {
         "zh-Hans": {
@@ -7192,6 +7478,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一個標籤頁"
+          }
+        }
+      }
+    },
+    "Print…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プリント…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打印…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列印⋯"
           }
         }
       }
@@ -7566,6 +7874,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新命名規則組…"
+          }
+        }
+      }
+    },
+    "Rename…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称変更…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新命名…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新命名⋯"
           }
         }
       }
@@ -8032,6 +8362,28 @@
         }
       }
     },
+    "Save All": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてを保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部儲存"
+          }
+        }
+      }
+    },
     "Save As…": {
       "localizations": {
         "zh-Hans": {
@@ -8318,6 +8670,50 @@
         }
       }
     },
+    "Select to Next Subword": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次のサブワードまで選択"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择到下一个子词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取至下一個子詞"
+          }
+        }
+      }
+    },
+    "Select to Previous Subword": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前のサブワードまで選択"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择到上一个子词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取至上一個子詞"
+          }
+        }
+      }
+    },
     "Selection": {
       "localizations": {
         "zh-Hans": {
@@ -8556,6 +8952,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示全部"
+          }
+        }
+      }
+    },
+    "Show All Tabs": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのタブを表示"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所有标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示所有標籤頁"
           }
         }
       }
@@ -9304,6 +9722,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "字串"
+          }
+        }
+      }
+    },
+    "Subwords": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子詞"
           }
         }
       }
@@ -10063,6 +10503,28 @@
         }
       }
     },
+    "This window has untitled tabs with unsaved changes": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このウインドウには、変更が保存されていない名称未設定のタブがあります"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此窗口有未保存改动的未命名标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此視窗有尚未儲存變更的未命名標籤頁"
+          }
+        }
+      }
+    },
     "To Fullwidth": {
       "localizations": {
         "ja": {
@@ -10573,6 +11035,28 @@
         }
       }
     },
+    "Use Selection for Replace": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択部分を置換に使用"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用所选内容替换"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用所選範圍取代"
+          }
+        }
+      }
+    },
     "Use preview tabs (click to preview; edit or double-click to keep)": {
       "localizations": {
         "zh-Hans": {
@@ -10993,6 +11477,28 @@
         }
       }
     },
+    "Zoom In (⌘=)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拡大（⌘=）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放大（⌘=）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放大（⌘=）"
+          }
+        }
+      }
+    },
     "Zoom Out": {
       "localizations": {
         "zh-Hans": {
@@ -11289,28 +11795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「重新解讀」：以 %1$@ 重新讀取檔案（用於修正亂碼）。\n「轉換」：保留文字內容，儲存時使用 %2$@。"
-          }
-        }
-      }
-    },
-    "⌘P Quick Open": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "⌘P 快速打开"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "⌘P クイックオープン"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "⌘P 快速打開"
           }
         }
       }
