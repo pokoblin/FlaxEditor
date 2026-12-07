@@ -117,6 +117,7 @@ class SettingsPane: NSViewController {
     func form(_ rows: [(String, NSView)]) -> NSGridView {
         let grid = NSGridView(views: rows.map { [label($0.0.isEmpty ? "" : $0.0 + "："), $0.1] })
         grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).xPlacement = .leading
         grid.rowAlignment = .firstBaseline
         grid.rowSpacing = 10
         grid.columnSpacing = 8

@@ -5,21 +5,18 @@ import EditorCore
 final class EditorSettingsPane: SettingsPane {
     private let fontPicker = FontFamilyPicker()
     private let weightNote = NSTextField(labelWithString: "")
-    private var onlyMonospaced = true
 
     override func loadView() {
         title = "编辑器"
 
-        // 字体：可输入筛选的字体族下拉框；字体族列表在后台读取并缓存
-        fontPicker.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        // 字体：按钮显示当前字体，点击弹出带搜索的字体列表（字体族列表在后台读取并缓存）
+        fontPicker.widthAnchor.constraint(equalToConstant: 220).isActive = true
         fontPicker.onSelect = { [settings] family in settings.fontFamily = family }
-        let monospacedOnly = checkbox("只列出等宽字体", get: { [weak self] in self?.onlyMonospaced ?? true },
-                                      set: { [weak self] in self?.onlyMonospaced = $0; self?.updateFamilies() })
         onRefresh { [weak self] in self?.updateFontControls() }
-        FontCatalog.shared.load { [weak self] _ in self?.updateFamilies() }
 
         let weight = popup(FontWeight.values.map { ("\($0)  \(FontWeight.name(of: $0))", $0) },
                            get: { [settings] in settings.fontWeight }, set: { [settings] in settings.fontWeight = $0 })
+        weight.widthAnchor.constraint(equalToConstant: 150).isActive = true
         weightNote.textColor = .secondaryLabelColor
         weightNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 
@@ -52,7 +49,7 @@ final class EditorSettingsPane: SettingsPane {
         let detect = checkbox("按文件已有的缩进自动判断", \.detectsIndentation)
 
         let grid = form([
-            ("字体", row([fontPicker, monospacedOnly], spacing: 12)),
+            ("字体", fontPicker),
             ("字重", row([weight, weightNote], spacing: 8)),
             ("字号", row([sizeField, sizeStepper], spacing: 4)),
             ("行高", row([lineHeight, label("倍", secondary: true)], spacing: 4)),
@@ -78,14 +75,6 @@ final class EditorSettingsPane: SettingsPane {
     }
 
     // MARK: 字体
-
-    private func updateFamilies() {
-        guard let families = FontCatalog.shared.families else {
-            fontPicker.field.placeholderString = "正在读取字体…"
-            return
-        }
-        fontPicker.families = families.filter { !onlyMonospaced || $0.isMonospaced }.map(\.name)
-    }
 
     private func updateFontControls() {
         let family = settings.fontFamily

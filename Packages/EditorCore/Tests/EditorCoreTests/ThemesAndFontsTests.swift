@@ -63,8 +63,10 @@ final class ThemesAndFontsTests: XCTestCase {
         let families = ["Andale Mono", "Courier New", "JetBrains Mono", "Menlo", "Monaco", "SF Mono"]
         XCTAssertEqual(FontFamilyFilter.filter(families, query: ""), families)
         XCTAssertEqual(FontFamilyFilter.filter(families, query: "mon"), ["Monaco", "Andale Mono", "JetBrains Mono", "SF Mono"])
-        XCTAssertEqual(FontFamilyFilter.filter(families, query: "MENLO"), ["Menlo"])
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "MENLO").first, "Menlo")
         XCTAssertEqual(FontFamilyFilter.filter(families, query: "sfmono"), ["SF Mono"])
         XCTAssertEqual(FontFamilyFilter.filter(families, query: "xyz"), [])
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "jbm"), ["JetBrains Mono"], "按词首模糊匹配")
+        XCTAssertEqual(FontFamilyFilter.filter(families, query: "men").first, "Menlo")
     }
 }

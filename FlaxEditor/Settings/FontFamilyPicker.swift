@@ -1,283 +1,288 @@
 import AppKit
 import EditorCore
 
-/// 可输入筛选的字体族下拉框：输入即按名字筛选（不区分大小写、可中间匹配），↑↓ 移动、回车选中、Esc 取消；
-/// 列表行复用，只为看得见的行创建该字体本身的预览字体
-final class FontFamilyPicker: NSView, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
-    /// 第一项：系统等宽字体（值为 nil）
+/// 字体选择按钮：显示当前字体族（用该字体本身渲染），点击弹出带搜索框的字体列表
+final class FontFamilyPicker: NSButton {
     static let systemTitle = "系统等宽字体（SF Mono）"
 
     /// 选中后回调；nil 表示系统等宽字体
     var onSelect: ((String?) -> Void)?
 
-    /// 可选的字体族
-    var families: [String] = [] {
-        didSet { if isListVisible { applyFilter() } }
-    }
-
     /// 当前字体族（nil 为系统等宽字体）
     var selection: String? {
-        didSet { if !isEditing { field.stringValue = selection ?? Self.systemTitle } }
+        didSet { if selection != oldValue { updateTitle() } }
     }
 
-    let field = NSTextField()
-    private let arrow = NSButton()
-    private var shown: [String?] = []
-    private let table = NSTableView()
-    private var listWindow: NSWindow?
-    private var previewFonts: [String: NSFont] = [:]
-    private var isEditing = false
+    private lazy var popover: NSPopover = {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = false
+        popover.contentViewController = list
+        return popover
+    }()
 
-    private var isListVisible: Bool { listWindow?.isVisible == true }
+    private lazy var list: FontListViewController = {
+        let list = FontListViewController()
+        list.onSelect = { [weak self] family in
+            guard let self else { return }
+            self.popover.performClose(nil)
+            self.selection = family
+            self.onSelect?(family)
+        }
+        list.onCancel = { [weak self] in self?.popover.performClose(nil) }
+        return list
+    }()
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        translatesAutoresizingMaskIntoConstraints = false
-        field.delegate = self
-        field.placeholderString = "输入字体名筛选"
-        field.lineBreakMode = .byTruncatingTail
-        field.cell?.isScrollable = true
-        field.translatesAutoresizingMaskIntoConstraints = false
-
-        arrow.bezelStyle = .smallSquare
-        arrow.isBordered = false
-        arrow.image = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: "显示字体列表")
-        arrow.imageScaling = .scaleProportionallyDown
-        arrow.target = self
-        arrow.action = #selector(toggleList(_:))
-        arrow.translatesAutoresizingMaskIntoConstraints = false
-        arrow.refusesFirstResponder = true
-
-        addSubview(field)
-        addSubview(arrow)
-        NSLayoutConstraint.activate([
-            field.leadingAnchor.constraint(equalTo: leadingAnchor),
-            field.topAnchor.constraint(equalTo: topAnchor),
-            field.bottomAnchor.constraint(equalTo: bottomAnchor),
-            field.trailingAnchor.constraint(equalTo: trailingAnchor),
-            arrow.trailingAnchor.constraint(equalTo: field.trailingAnchor, constant: -3),
-            arrow.centerYAnchor.constraint(equalTo: field.centerYAnchor),
-            arrow.widthAnchor.constraint(equalToConstant: 16),
-            arrow.heightAnchor.constraint(equalToConstant: 16),
-        ])
+    init() {
+        super.init(frame: .zero)
+        bezelStyle = .push
+        setButtonType(.momentaryPushIn)
+        image = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
+        imagePosition = .imageTrailing
+        imageHugsTitle = false
+        alignment = .left
+        lineBreakMode = .byTruncatingTail
+        target = self
+        action = #selector(showList(_:))
+        updateTitle()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil { hideList() }
-        super.viewWillMove(toWindow: newWindow)
+    private func updateTitle() {
+        let name = selection ?? Self.systemTitle
+        let font = selection.map { FontListViewController.previewFont($0, size: NSFont.systemFontSize) }
+            ?? .systemFont(ofSize: NSFont.systemFontSize)
+        attributedTitle = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: NSColor.controlTextColor])
+        toolTip = name
     }
 
-    // MARK: 列表窗口
+    @objc func showList(_ sender: Any?) {
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        list.current = selection
+        popover.show(relativeTo: bounds, of: self, preferredEdge: .maxY)
+    }
 
-    private func makeListWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 260), styleMask: [.borderless], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.hasShadow = true
-        window.backgroundColor = .clear
-        window.isOpaque = false
+    var isListShown: Bool { popover.isShown }
+}
 
-        let background = NSVisualEffectView()
-        background.material = .menu
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 6
-        background.layer?.masksToBounds = true
+/// 弹出框里的字体列表：顶部搜索、可滚动列表（行复用、只渲染可见行）、底部「只列出等宽字体」
+final class FontListViewController: NSViewController, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+    var onSelect: ((String?) -> Void)?
+    var onCancel: (() -> Void)?
+    /// 打开时的当前字体（高亮并滚到可见）
+    var current: String?
+
+    private let searchField = NSSearchField()
+    private let table = NSTableView()
+    private let statusLabel = NSTextField(labelWithString: "")
+    private let monospacedOnly = NSButton(checkboxWithTitle: "只列出等宽字体", target: nil, action: nil)
+    private var candidates: [String?] = []
+    private(set) var shown: [String?] = []
+
+    private static let monospacedOnlyKey = "fontPickerMonospacedOnly"
+    private static var previewFonts: [String: NSFont] = [:]
+
+    /// 用字体本身显示名字；取不到或字体不含拉丁字母时用系统字体
+    static func previewFont(_ family: String, size: CGFloat = 13) -> NSFont {
+        let key = "\(family)|\(size)"
+        if let cached = previewFonts[key] { return cached }
+        var font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size) ?? .systemFont(ofSize: size)
+        if !font.coveredCharacterSet.isSuperset(of: CharacterSet(charactersIn: "AaZz")) {
+            font = .systemFont(ofSize: size)
+        }
+        previewFonts[key] = font
+        return font
+    }
+
+    override func loadView() {
+        searchField.placeholderString = "搜索字体…"
+        searchField.delegate = self
+        searchField.sendsSearchStringImmediately = true
+        searchField.translatesAutoresizingMaskIntoConstraints = false
 
         let column = NSTableColumn(identifier: .init("family"))
+        column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 22
-        table.style = .plain
-        table.backgroundColor = .clear
-        table.intercellSpacing = NSSize(width: 0, height: 0)
+        table.rowHeight = 24
+        table.style = .inset
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         table.dataSource = self
         table.delegate = self
         table.target = self
-        table.action = #selector(tableClicked(_:))
+        table.action = #selector(rowClicked(_:))
         table.refusesFirstResponder = true
 
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.hasVerticalScroller = true
-        scroll.drawsBackground = false
         scroll.autohidesScrollers = true
-        scroll.frame = background.bounds.insetBy(dx: 0, dy: 4)
-        scroll.autoresizingMask = [.width, .height]
-        background.addSubview(scroll)
-        window.contentView = background
-        return window
+        scroll.drawsBackground = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.alignment = .center
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        monospacedOnly.controlSize = .small
+        monospacedOnly.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        monospacedOnly.state = (UserDefaults.standard.object(forKey: Self.monospacedOnlyKey) as? Bool ?? true) ? .on : .off
+        monospacedOnly.target = self
+        monospacedOnly.action = #selector(monospacedOnlyChanged(_:))
+        monospacedOnly.translatesAutoresizingMaskIntoConstraints = false
+
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 360))
+        for subview in [searchField, scroll, statusLabel, monospacedOnly] { root.addSubview(subview) }
+        NSLayoutConstraint.activate([
+            root.widthAnchor.constraint(equalToConstant: 280),
+            root.heightAnchor.constraint(equalToConstant: 360),
+            searchField.topAnchor.constraint(equalTo: root.topAnchor, constant: 10),
+            searchField.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
+            searchField.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
+            scroll.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 6),
+            scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: monospacedOnly.topAnchor, constant: -6),
+            statusLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
+            statusLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
+            monospacedOnly.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
+            monospacedOnly.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -9),
+        ])
+        view = root
     }
 
-    @objc private func toggleList(_ sender: Any?) {
-        if isListVisible {
-            hideList()
-        } else {
-            window?.makeFirstResponder(field)
-            showList(filtering: false)
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        searchField.stringValue = ""
+        reloadCandidates()
+        if FontCatalog.shared.families == nil {
+            FontCatalog.shared.load { [weak self] _ in self?.reloadCandidates() }
         }
     }
 
-    private func showList(filtering: Bool) {
-        guard let parent = window else { return }
-        let listWindow = self.listWindow ?? makeListWindow()
-        self.listWindow = listWindow
-        applyFilter(query: filtering ? field.stringValue : "")
-        let rows = CGFloat(min(max(shown.count, 1), 14))
-        let height = rows * table.rowHeight + 8
-        let anchor = convert(bounds, to: nil)
-        let screenRect = parent.convertToScreen(anchor)
-        let frame = NSRect(x: screenRect.minX, y: screenRect.minY - height - 2, width: max(screenRect.width, 260), height: height)
-        listWindow.setFrame(frame, display: false)
-        if listWindow.parent == nil { parent.addChildWindow(listWindow, ordered: .above) }
-        listWindow.orderFront(nil)
-        if !filtering, let index = shown.firstIndex(of: selection) {
-            selectRow(index)
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        view.window?.makeFirstResponder(searchField)
+        if let index = shown.firstIndex(of: current) { table.scrollRowToVisible(index) }
+    }
+
+    private func reloadCandidates() {
+        guard let families = FontCatalog.shared.families else {
+            candidates = []
+            shown = []
+            table.reloadData()
+            statusLabel.stringValue = "加载中…"
+            statusLabel.isHidden = false
+            return
+        }
+        let onlyMono = monospacedOnly.state == .on
+        candidates = [nil] + families.filter { !onlyMono || $0.isMonospaced }.map(\.name)
+        applyFilter(keepCurrent: true)
+        warmPreviewFonts(candidates.compactMap { $0 }[...])
+    }
+
+    /// 空闲时分批预先创建列表里的预览字体，输入筛选时新露出的行不用现建字体
+    private func warmPreviewFonts(_ names: ArraySlice<String>) {
+        guard !names.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.view.window != nil else { return }
+            for name in names.prefix(12) { _ = Self.previewFont(name) }
+            self.warmPreviewFonts(names.dropFirst(12))
         }
     }
 
-    private func hideList() {
-        guard let listWindow else { return }
-        listWindow.parent?.removeChildWindow(listWindow)
-        listWindow.orderOut(nil)
-    }
-
-    private func applyFilter(query: String? = nil) {
-        let query = query ?? field.stringValue
-        let all: [String?] = [nil] + families
+    private func applyFilter(keepCurrent: Bool = false) {
+        let query = searchField.stringValue
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
-            shown = all
+            shown = candidates
         } else {
-            var matched: [String?] = FontFamilyFilter.filter(families, query: query)
-            let systemMatches = FontFamilyFilter.filter([Self.systemTitle, "SF Mono", "System"], query: query)
-            if !systemMatches.isEmpty, !matched.contains("SF Mono") { matched.insert(nil, at: 0) }
+            let names = candidates.compactMap { $0 }
+            var matched: [String?] = FontFamilyFilter.filter(names, query: query)
+            if !FontFamilyFilter.filter([FontFamilyPicker.systemTitle], query: query).isEmpty { matched.insert(nil, at: 0) }
             shown = matched
         }
         table.reloadData()
-        if !shown.isEmpty { selectRow(0) }
-        if let listWindow, listWindow.isVisible {
-            let rows = CGFloat(min(max(shown.count, 1), 14))
-            var frame = listWindow.frame
-            let height = rows * table.rowHeight + 8
-            frame.origin.y += frame.height - height
-            frame.size.height = height
-            listWindow.setFrame(frame, display: true)
-        }
+        statusLabel.stringValue = "没有匹配的字体"
+        statusLabel.isHidden = !shown.isEmpty
+        select(keepCurrent ? (shown.firstIndex(of: current) ?? 0) : 0)
     }
 
-    private func selectRow(_ index: Int) {
+    private func select(_ index: Int) {
         guard shown.indices.contains(index) else { return }
         table.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         table.scrollRowToVisible(index)
     }
 
-    @objc private func tableClicked(_ sender: Any?) {
-        commit(row: table.clickedRow)
+    @objc private func monospacedOnlyChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: Self.monospacedOnlyKey)
+        reloadCandidates()
+        view.window?.makeFirstResponder(searchField)
     }
 
-    private func commit(row: Int) {
-        guard shown.indices.contains(row) else { return }
-        let family = shown[row]
-        hideList()
-        isEditing = false
-        selection = family
-        field.stringValue = family ?? Self.systemTitle
-        window?.makeFirstResponder(nil)
-        onSelect?(family)
+    @objc private func rowClicked(_ sender: Any?) {
+        let row = table.clickedRow
+        if shown.indices.contains(row) { onSelect?(shown[row]) }
     }
 
-    private func cancel() {
-        hideList()
-        isEditing = false
-        field.stringValue = selection ?? Self.systemTitle
-        field.currentEditor()?.selectAll(nil)
-    }
-
-    // MARK: 输入
-
-    func controlTextDidBeginEditing(_ obj: Notification) {
-        isEditing = true
-    }
+    // MARK: 搜索框
 
     func controlTextDidChange(_ obj: Notification) {
-        isEditing = true
-        if isListVisible { applyFilter() } else { showList(filtering: true) }
-    }
-
-    func controlTextDidEndEditing(_ obj: Notification) {
-        // 点列表时文本框会先结束编辑；稍后再收起，让点击先生效
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.window?.firstResponder !== self.field.currentEditor() else { return }
-            self.hideList()
-            self.isEditing = false
-            self.field.stringValue = self.selection ?? Self.systemTitle
-        }
+        applyFilter()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
-        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
-            guard isListVisible else {
-                showList(filtering: false)
-                return true
-            }
-            let delta = selector == #selector(NSResponder.moveDown(_:)) ? 1 : -1
-            selectRow(min(max(table.selectedRow + delta, 0), shown.count - 1))
+        case #selector(NSResponder.moveDown(_:)):
+            select(min(table.selectedRow + 1, shown.count - 1))
+            return true
+        case #selector(NSResponder.moveUp(_:)):
+            select(max(table.selectedRow - 1, 0))
             return true
         case #selector(NSResponder.insertNewline(_:)):
-            if isListVisible, table.selectedRow >= 0 {
-                commit(row: table.selectedRow)
-            } else if let index = shown.firstIndex(where: { ($0 ?? Self.systemTitle).caseInsensitiveCompare(field.stringValue) == .orderedSame }) {
-                commit(row: index)
-            } else {
-                cancel()
-            }
+            if shown.indices.contains(table.selectedRow) { onSelect?(shown[table.selectedRow]) }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
-            cancel()
+            onCancel?()
             return true
         default:
             return false
         }
     }
 
-    // MARK: 表格
+    // MARK: 列表
 
     func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let identifier = NSUserInterfaceItemIdentifier("FontRow")
-        let field: NSTextField
-        if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? NSTextField {
-            field = reused
+        let identifier = NSUserInterfaceItemIdentifier("FontCell")
+        let cell: NSTableCellView
+        if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? NSTableCellView {
+            cell = reused
         } else {
-            field = NSTextField(labelWithString: "")
-            field.identifier = identifier
-            field.lineBreakMode = .byTruncatingTail
+            cell = NSTableCellView()
+            cell.identifier = identifier
+            let text = NSTextField(labelWithString: "")
+            text.lineBreakMode = .byTruncatingTail
+            text.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(text)
+            cell.textField = text
+            NSLayoutConstraint.activate([
+                text.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+                text.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -4),
+                text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            ])
         }
         let family = shown[row]
-        field.stringValue = "  " + (family ?? Self.systemTitle)
-        field.font = family.map(previewFont) ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
-        return field
-    }
-
-    /// 用字体本身显示名字；符号类字体或取不到时用系统字体
-    private func previewFont(_ family: String) -> NSFont {
-        if let cached = previewFonts[family] { return cached }
-        var font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 13) ?? .systemFont(ofSize: 13)
-        if font.fontDescriptor.symbolicTraits.contains(NSFontDescriptor.SymbolicTraits(rawValue: UInt32(CTFontSymbolicTraits.traitColorGlyphs.rawValue)))
-            || (font.coveredCharacterSet.isSuperset(of: CharacterSet(charactersIn: "AaZz")) == false) {
-            font = .systemFont(ofSize: 13)
-        }
-        previewFonts[family] = font
-        return font
-    }
-
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let rowView = NSTableRowView()
-        rowView.isEmphasized = true
-        return rowView
+        var font = family.map { Self.previewFont($0) } ?? .systemFont(ofSize: 13)
+        if family == current { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
+        cell.textField?.stringValue = family ?? FontFamilyPicker.systemTitle
+        cell.textField?.font = font
+        return cell
     }
 }

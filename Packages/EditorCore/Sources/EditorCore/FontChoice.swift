@@ -48,20 +48,26 @@ public enum FontWeight {
 
 /// 字体族列表的输入筛选
 public enum FontFamilyFilter {
-    /// 不区分大小写的子串匹配；名字以查询开头的排前面，其余保持原顺序
+    /// 不区分大小写：名字以查询开头的最前，其次包含查询（也可忽略空格），最后是按子序列模糊匹配（按得分排序）；
+    /// 前两组内部保持原顺序
     public static func filter(_ families: [String], query: String) -> [String] {
         let query = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return families }
+        let queryChars = Array(query.filter { !$0.isWhitespace })
         var prefix: [String] = []
         var contains: [String] = []
+        var fuzzy: [(String, Int)] = []
         for family in families {
             let lower = family.lowercased()
             if lower.hasPrefix(query) {
                 prefix.append(family)
             } else if lower.contains(query) || lower.replacingOccurrences(of: " ", with: "").contains(query) {
                 contains.append(family)
+            } else if let result = FuzzyMatch.match(queryChars, in: Array(family)) {
+                fuzzy.append((family, result.score))
             }
         }
-        return prefix + contains
+        fuzzy.sort { $0.1 > $1.1 }
+        return prefix + contains + fuzzy.map(\.0)
     }
 }
