@@ -33,6 +33,8 @@ final class EditorTextView: NSTextView {
     private(set) var snippetSession: SnippetSession?
     /// 片段查找与变量，由编辑器控制器提供
     weak var textSource: EditorTextSource?
+    /// 单词补全
+    weak var completion: CompletionController?
 
     var tabWidth: Int { EditorSettings.shared.tabWidth }
 
@@ -374,6 +376,25 @@ final class EditorTextView: NSTextView {
         super.didChangeText()
     }
 
+    /// 补全等外部发起的多处编辑
+    func applyEdit(_ edit: MultiCursor.Edit, actionName: String) {
+        perform(edit, actionName: actionName)
+    }
+
+    // MARK: 单词补全
+
+    /// 补全弹出时由它处理 ↑↓、Tab、回车、Esc
+    override func doCommand(by selector: Selector) {
+        if completion?.handle(selector) == true { return }
+        super.doCommand(by: selector)
+    }
+
+    /// ⌥Esc / F5：手动弹出补全
+    override func complete(_ sender: Any?) {
+        guard let completion else { return super.complete(sender) }
+        completion.trigger()
+    }
+
     /// 应用一次多处编辑（一步撤销），然后设置新的光标
     private func perform(_ edit: MultiCursor.Edit, actionName: String) {
         guard isEditable else { NSSound.beep(); return }
@@ -406,6 +427,7 @@ final class EditorTextView: NSTextView {
             return super.insertText(string, replacementRange: replacementRange)
         }
         if text.contains("\r") { text = text.normalizingLineEndings() }
+        defer { if !isUnmarking { completion?.didInsert(text) } }
 
         if !isUnmarking, var selections = multiSelections {
             if hasMarkedText() {
@@ -453,7 +475,12 @@ final class EditorTextView: NSTextView {
         EditorSettings.shared.autoPairsBrackets.toggle()
     }
 
+    @objc func toggleAutoCompletion(_ sender: Any?) {
+        EditorSettings.shared.completionEnabled.toggle()
+    }
+
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        completion?.close()
         guard let selections = multiSelections else {
             return super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         }
@@ -539,6 +566,7 @@ final class EditorTextView: NSTextView {
     // MARK: 删除
 
     override func deleteBackward(_ sender: Any?) {
+        defer { completion?.didDelete() }
         // 空的一对括号 / 引号中间退格时两边一起删
         if Self.autoPairsBrackets, !hasMarkedText(), let rules = textSource?.editingRules,
            let edit = TypingAssist.deleteBackward(in: string as NSString, at: cursorSelections, rules: rules) {
@@ -854,6 +882,9 @@ final class EditorTextView: NSTextView {
             return multiSelections != nil
         case #selector(toggleAutoPairing(_:)):
             (item as? NSMenuItem)?.state = Self.autoPairsBrackets ? .on : .off
+            return true
+        case #selector(toggleAutoCompletion(_:)):
+            (item as? NSMenuItem)?.state = EditorSettings.shared.completionEnabled ? .on : .off
             return true
         default:
             return super.validateUserInterfaceItem(item)

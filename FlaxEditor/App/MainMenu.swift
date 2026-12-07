@@ -108,6 +108,9 @@ enum MainMenu {
         brackets.addItem(item("选中括号内内容", #selector(EditorViewController.selectInsideBrackets(_:)), "b", [.command, .shift]))
         menu.addItem(submenuItem(brackets))
         menu.addItem(item("自动补全括号", #selector(tv.toggleAutoPairing(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item("补全单词", #selector(NSTextView.complete(_:)), "\u{1b}", [.option]))
+        menu.addItem(item("输入时自动弹出补全", #selector(tv.toggleAutoCompletion(_:))))
         return menu
     }
 

@@ -48,6 +48,8 @@ final class EditorSettingsPane: SettingsPane {
                                set: { [settings] in settings.insertsSpaces = $0 })
         let detect = checkbox("按文件已有的缩进自动判断", \.detectsIndentation)
 
+        let minPrefix = popup(EditorSettings.completionMinPrefixRange.map { ("\($0)", $0) },
+                              get: { [settings] in settings.completionMinPrefix }, set: { [settings] in settings.completionMinPrefix = $0 })
         let grid = form([
             ("字体", fontPicker),
             ("字重", row([weight, weightNote], spacing: 8)),
@@ -64,6 +66,12 @@ final class EditorSettingsPane: SettingsPane {
             ("输入", column([
                 checkbox("自动补全括号和引号", \.autoPairsBrackets),
                 checkbox("智能缩进（按语言在回车和输入右括号时加减缩进）", \.smartIndent),
+            ])),
+            ("单词补全", column([
+                row([checkbox("输入时自动弹出，从第", \.completionEnabled), minPrefix, label("个字符起")], spacing: 4),
+                checkbox("回车也能确认（关掉后只用 Tab）", \.completionAcceptsReturn),
+                checkbox("在字符串和注释里也弹出", \.completionInStringsAndComments),
+                label("⌥Esc 随时手动弹出", secondary: true),
             ])),
             ("保存时", column([
                 checkbox("删除行尾空白", \.trimsTrailingWhitespaceOnSave),

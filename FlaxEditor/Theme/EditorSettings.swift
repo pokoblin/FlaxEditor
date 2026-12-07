@@ -49,6 +49,10 @@ final class EditorSettings {
             Key.newDocumentEncoding: 0,
             Key.newDocumentLineEnding: 0,
             Key.prefersGB18030: false,
+            Key.completionEnabled: true,
+            Key.completionMinPrefix: 2,
+            Key.completionAcceptsReturn: true,
+            Key.completionInStringsAndComments: false,
         ])
     }
 
@@ -57,6 +61,10 @@ final class EditorSettings {
         static let fontName = "fontName"
         static let fontSize = "fontSize"
         static let fontWeight = "fontWeight"
+        static let completionEnabled = "completionEnabled"
+        static let completionMinPrefix = "completionMinPrefix"
+        static let completionAcceptsReturn = "completionAcceptsReturn"
+        static let completionInStringsAndComments = "completionInStringsAndComments"
         static let wrapsLines = "wrapsLines"
         static let showsLineNumbers = "showsLineNumbers"
         static let tabWidth = "tabWidth"
@@ -122,6 +130,34 @@ final class EditorSettings {
     /// 用户主题重新读取后刷新
     func themesDidReload() {
         notify()
+    }
+
+    // MARK: 单词补全
+
+    /// 输入时自动弹出补全
+    var completionEnabled: Bool {
+        get { defaults.bool(forKey: Key.completionEnabled) }
+        set { defaults.set(newValue, forKey: Key.completionEnabled); notify() }
+    }
+
+    static let completionMinPrefixRange = 1...5
+
+    /// 输入到单词的第几个字符时弹出
+    var completionMinPrefix: Int {
+        get { min(max(defaults.integer(forKey: Key.completionMinPrefix), Self.completionMinPrefixRange.lowerBound), Self.completionMinPrefixRange.upperBound) }
+        set { defaults.set(newValue, forKey: Key.completionMinPrefix); notify() }
+    }
+
+    /// 回车也能确认补全（关掉后只用 Tab）
+    var completionAcceptsReturn: Bool {
+        get { defaults.bool(forKey: Key.completionAcceptsReturn) }
+        set { defaults.set(newValue, forKey: Key.completionAcceptsReturn); notify() }
+    }
+
+    /// 在字符串和注释里也自动弹出
+    var completionInStringsAndComments: Bool {
+        get { defaults.bool(forKey: Key.completionInStringsAndComments) }
+        set { defaults.set(newValue, forKey: Key.completionInStringsAndComments); notify() }
     }
 
     // MARK: 字体

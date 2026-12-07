@@ -20,6 +20,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private let settings = EditorSettings.shared
 
     private(set) var highlighter: SyntaxHighlighter!
+    private(set) var completion: CompletionController!
     private(set) var folding: FoldingController!
     /// 缩进单位的缓存（判断要扫全文，两秒内复用）
     var indentUnitCache: (unit: String, date: Date)?
@@ -79,6 +80,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.delegate = self
         textView.textSource = self
         self.textView = textView
+        completion = CompletionController(editor: self)
+        textView.completion = completion
 
         let scrollView = NSScrollView()
         scrollView.borderType = .noBorder
@@ -296,6 +299,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.string as NSString)
         lineNumberView.lineIndex = lineIndex
         highlighter.textDidChange()
+        completion.textDidChange()
         // 改到首行（如新文档里写下 #!）时重新识别语言
         let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max
         if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
@@ -309,6 +313,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     @objc private func scrollViewDidScroll(_ notification: Notification) {
         lineNumberView.needsDisplay = true
         highlighter?.visibleRangeDidChange()
+        completion?.editorDidScroll()
         if !findBar.isHidden, !needsFindRefresh { applyFindHighlights() }
     }
 
@@ -321,6 +326,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             }
         }
         updateBracketHighlight()
+        completion.selectionDidChange()
         lineNumberView.needsDisplay = true
         updateStatus()
         NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)

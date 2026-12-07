@@ -26,6 +26,9 @@ final class Document: NSDocument {
     /// 用户手动选过语言后不再自动识别
     private var syntaxIsManual = false
 
+    /// 单词补全用的全文单词索引（后台维护）
+    private(set) lazy var words = DocumentWordIndex(document: self)
+
     override class var autosavesInPlace: Bool { true }
 
     override init() {
