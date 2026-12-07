@@ -11,6 +11,7 @@
     "findHighlight": "#DF8E1D40",
     "invisibles": "#BCC0CC",
     "bracketHighlight": "#7C7F93",
+    "selectionInstance": "#C2C6D1",
     "keyword": "#8839EF",
     "command": "#1E66F5",
     "type": "#DF8E1D",
