@@ -13,7 +13,17 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     let document: Document
 
     private(set) var textView: EditorTextView!
-    private var scrollView: NSScrollView!
+    private(set) var scrollView: NSScrollView!
+    /// 编辑区与 Markdown 预览的分栏
+    private(set) var splitView: NSSplitView!
+    /// Markdown 预览（显示时才有）
+    var markdownPreview: MarkdownPreviewController?
+    /// 本文档选的预览模式（只对 Markdown 生效）
+    var previewMode: MarkdownPreviewMode = EditorSettings.shared.markdownPreviewMode
+    /// 正在按预览的位置滚动编辑器（这时不反过来同步预览）
+    var isScrollingFromPreview = false
+    var needsPreviewSync = false
+    var needsPreviewDividerPosition = false
     private var lineNumberView: LineNumberRulerView!
     private let findBar = FindBarView()
     let statusBar = StatusBarView()
@@ -31,7 +41,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private lazy var outlinePalette = OutlinePaletteController { [weak self] item in self?.jump(to: item) }
     /// 当前文档的大纲（后台随高亮一起提取）
     private(set) var outline: [OutlineItem] = []
-    private var lineIndex = LineIndex()
+    private(set) var lineIndex = LineIndex()
     private var findMatches: [NSTextCheckingResult] = []
     private var findRegex: NSRegularExpression?
     private var needsFindRefresh = false
@@ -111,6 +121,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         scrollView.contentView.postsBoundsChangedNotifications = true
         self.scrollView = scrollView
 
+        let splitView = NSSplitView()
+        splitView.isVertical = true
+        splitView.dividerStyle = .thin
+        splitView.delegate = self
+        splitView.addArrangedSubview(scrollView)
+        self.splitView = splitView
+
         let ruler = LineNumberRulerView(textView: textView, scrollView: scrollView)
         scrollView.verticalRulerView = ruler
         scrollView.hasVerticalRuler = true
@@ -133,6 +150,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         statusBar.encodingPopup.action = #selector(changeEncoding(_:))
         statusBar.statisticsButton.target = self
         statusBar.statisticsButton.action = #selector(cycleStatisticsMetric(_:))
+        statusBar.previewModeControl.target = self
+        statusBar.previewModeControl.action = #selector(changeMarkdownPreviewMode(_:))
 
         findResultsView.isHidden = true
         findResultsView.onSelect = { [weak self] result in self?.select(range: result.range) }
@@ -140,7 +159,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         // 根视图：查找栏（可隐藏）/ 编辑区 /「全部查找」结果（可隐藏）/ 状态栏，手动约束便于切换
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
-        for subview in [findBar, scrollView, findResultsView, statusBar] as [NSView] {
+        for subview in [findBar, splitView, findResultsView, statusBar] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
             NSLayoutConstraint.activate([
@@ -148,17 +167,17 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
                 subview.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             ])
         }
-        scrollTopToFindBar = scrollView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
-        scrollTopToRoot = scrollView.topAnchor.constraint(equalTo: root.topAnchor)
-        scrollBottomToStatus = scrollView.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
-        scrollBottomToResults = scrollView.bottomAnchor.constraint(equalTo: findResultsView.topAnchor)
+        scrollTopToFindBar = splitView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
+        scrollTopToRoot = splitView.topAnchor.constraint(equalTo: root.topAnchor)
+        scrollBottomToStatus = splitView.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
+        scrollBottomToResults = splitView.bottomAnchor.constraint(equalTo: findResultsView.topAnchor)
         NSLayoutConstraint.activate([
             findBar.topAnchor.constraint(equalTo: root.topAnchor),
             scrollTopToRoot,
             scrollBottomToStatus,
             findResultsView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             statusBar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
+            splitView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
         ])
         view = root
     }
@@ -211,12 +230,22 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         applySettings()
         updateStatus()
         scheduleStatistics()
+        updateMarkdownPreview()
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        applyPreviewDividerPositionIfNeeded()
     }
 
     override func viewWillAppear() {
         super.viewWillAppear()
         applyAppearance()
-        view.window?.makeFirstResponder(textView)
+        if let markdownPreview, previewMode == .preview, isMarkdown {
+            markdownPreview.focus()
+        } else {
+            view.window?.makeFirstResponder(textView)
+        }
     }
 
     /// 选中并滚动到指定范围（文件夹搜索结果跳转用）
@@ -345,6 +374,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         selectionInstances.settingsDidChange()
         highlighter.treeSitterSettingDidChange()
         scheduleStatistics()
+        markdownPreview?.settingsDidChange()
     }
 
     // MARK: 文本变化
@@ -354,12 +384,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         folding.reset()
         applySettings()
         highlighter.textDidReload()
+        markdownPreview?.setText(document.textStorage.string, immediately: true)
     }
 
     @objc private func documentSyntaxDidChange(_ notification: Notification) {
         highlighter.fileExtension = document.fileURL?.pathExtension
         highlighter.definition = document.syntax
         statusBar.update(syntax: document.syntax)
+        updateMarkdownPreview()
     }
 
     @objc private func syntaxDefinitionsDidChange(_ notification: Notification) {
@@ -380,6 +412,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter.textDidChange(editedRange: storage.editedRange, changeInLength: storage.changeInLength)
         completion.textDidChange()
         selectionInstances.textDidChange()
+        markdownPreview?.setText(storage.string, immediately: false)
         // 改到首行（如新文档里写下 #!）时重新识别语言
         let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max
         if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
@@ -411,6 +444,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         completion?.editorDidScroll()
         selectionInstances?.visibleRangeDidChange()
         if (!findBar.isHidden && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
+        if markdownPreview != nil, !isScrollingFromPreview { schedulePreviewSync() }
         invalidateRestoration()
     }
 
@@ -862,6 +896,7 @@ extension EditorViewController {
             if let valid = validateTextCommand(menuItem) { return valid }
             if let valid = validateBatchCommand(menuItem) { return valid }
             if let valid = validateFoldingCommand(menuItem) { return valid }
+            if let valid = validateMarkdownPreviewCommand(menuItem) { return valid }
         }
         return true
     }

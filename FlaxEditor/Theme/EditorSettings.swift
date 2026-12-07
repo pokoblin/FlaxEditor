@@ -18,6 +18,28 @@ enum LaunchBehavior: String, CaseIterable {
     }
 }
 
+/// Markdown 文档的显示方式
+enum MarkdownPreviewMode: String, CaseIterable {
+    case editor, split, preview
+
+    var title: String {
+        switch self {
+        case .editor: return String(localized: "Editor Only")
+        case .split: return String(localized: "Editor and Preview")
+        case .preview: return String(localized: "Preview Only")
+        }
+    }
+
+    /// ⇧⌘V 依次切换
+    var next: MarkdownPreviewMode {
+        switch self {
+        case .editor: return .split
+        case .split: return .preview
+        case .preview: return .editor
+        }
+    }
+}
+
 /// 全局设置（UserDefaults 持久化，修改后广播通知）
 final class EditorSettings {
     static let shared = EditorSettings()
@@ -62,6 +84,7 @@ final class EditorSettings {
             Key.completionMinPrefix: 2,
             Key.completionAcceptsReturn: true,
             Key.completionInStringsAndComments: false,
+            Key.markdownLoadsRemoteImages: false,
         ])
     }
 
@@ -104,6 +127,9 @@ final class EditorSettings {
         static let newDocumentLineEnding = "newDocumentLineEnding"
         static let prefersGB18030 = "prefersGB18030"
         static let extensionOverrides = "syntaxExtensionOverrides"
+        static let markdownLoadsRemoteImages = "markdownLoadsRemoteImages"
+        static let markdownPreviewMode = "markdownPreviewMode"
+        static let markdownPreviewSplit = "markdownPreviewSplit"
     }
 
     // MARK: 主题
@@ -392,6 +418,26 @@ final class EditorSettings {
     var prefersGB18030: Bool {
         get { defaults.bool(forKey: Key.prefersGB18030) }
         set { defaults.set(newValue, forKey: Key.prefersGB18030); notify() }
+    }
+
+    // MARK: Markdown 预览
+
+    /// 预览里加载远程（http/https）图片
+    var markdownLoadsRemoteImages: Bool {
+        get { defaults.bool(forKey: Key.markdownLoadsRemoteImages) }
+        set { defaults.set(newValue, forKey: Key.markdownLoadsRemoteImages); notify() }
+    }
+
+    /// 上次选的预览模式，新打开的 Markdown 文档沿用
+    var markdownPreviewMode: MarkdownPreviewMode {
+        get { MarkdownPreviewMode(rawValue: defaults.string(forKey: Key.markdownPreviewMode) ?? "") ?? .editor }
+        set { defaults.set(newValue.rawValue, forKey: Key.markdownPreviewMode) }
+    }
+
+    /// 分栏时编辑区所占比例
+    var markdownPreviewSplit: Double {
+        get { (defaults.object(forKey: Key.markdownPreviewSplit) as? Double).map { min(max($0, 0.15), 0.85) } ?? 0.5 }
+        set { defaults.set(newValue, forKey: Key.markdownPreviewSplit) }
     }
 
     // MARK: 语法

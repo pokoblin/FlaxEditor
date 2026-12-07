@@ -33,6 +33,12 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Regular-expression definitions for the rest, for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
 - Themes color functions, properties, constants, operators and punctuation separately
 
+**Markdown preview**
+- ⇧⌘V cycles Markdown files through editor only, editor and preview side by side, and preview only (also in the status bar and View › Markdown Preview)
+- Rendered with swift-markdown (GitHub tables, task lists, strikethrough, alerts, bare links); code blocks use the same tree-sitter highlighting and theme colors as the editor, and the page follows the theme's light or dark colors
+- Updates 200 ms after typing stops, replacing only the changed blocks; the editor and the preview scroll together by source line
+- No page scripts; remote images stay off until Settings › Editor › Markdown Preview turns them on; local images by relative path show up; web links open in the browser, links to other `.md` files open in the editor
+
 **Projects**
 - Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
@@ -118,7 +124,7 @@ The project uses folder-synchronized groups, so new source files need no project
 | `FlaxEditor/Project` | Project window: file tree, tabs, quick open, folder search |
 | `FlaxEditor/Settings` | Settings window and panes |
 | `Packages/EditorCore/Sources/EditorCore/TreeSitter` | Highlight and injection queries for the tree-sitter grammars |
-| `Packages/EditorCore` | UI-independent Swift package (Foundation and SwiftTreeSitter) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, multiple replace, text transforms, settings archive |
+| `Packages/EditorCore` | UI-independent Swift package (Foundation, SwiftTreeSitter and swift-markdown) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, multiple replace, text transforms, settings archive, Markdown to HTML |
 | `design/` | App icon master image and its Python generator (see `design/README.md`) |
 
 ## Keyboard shortcuts
@@ -161,10 +167,15 @@ The project uses folder-synchronized groups, so new source files need no project
 | ⌘+ / ⌘- / ⌘0 | Zoom In / Out / Actual Size |
 | ⌥Esc | Complete Word |
 | ⌃⌘S | Show / Hide Sidebar |
+| ⇧⌘V | Toggle Markdown Preview (editor → split → preview) |
 
 Every shortcut can be changed in **Settings › Shortcuts**.
 
 Open Folder is ⌥⌘O since 1.0.1; Quick Open also answers to Xcode's ⇧⌘O.
+
+## 1.1.0
+
+Markdown preview: a WebKit pane beside the editor with three modes (⇧⌘V), tree-sitter highlighted code blocks in the editor's theme, incremental updates and two-way scroll sync. Scripts never run in the preview, and remote images load only when enabled.
 
 ## 1.0.0
 
@@ -191,8 +202,9 @@ FlaxEditor 1.0.0 is the first stable release. It brings together everything buil
 - [x] 1.0.0 — First stable release
 - [x] 1.0.1 — Standard macOS shortcuts: New Tab, New Window, Save All, Print, Jump to Selection, subword movement and more
 - [x] 1.0.2 — ⌘P Quick Open searches the open tabs outside project windows; Print moves to ⌥⌘P
+- [x] 1.1.0 — Markdown preview with split view, synchronized scrolling and theme-matched code highlighting
 - [ ] Split editors
 
 ## License
 
-FlaxEditor is released under the [MIT License](LICENSE). Bundled themes are adapted from other projects, and tree-sitter, SwiftTreeSitter and the language grammars are used under their MIT and BSD licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+FlaxEditor is released under the [MIT License](LICENSE). Bundled themes are adapted from other projects, and tree-sitter, SwiftTreeSitter, the language grammars, swift-markdown and cmark-gfm are used under their MIT, BSD and Apache 2.0 licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

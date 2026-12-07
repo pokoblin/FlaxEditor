@@ -1,7 +1,7 @@
 # Third-Party Notices
 
-FlaxEditor's own source code is original. The tree-sitter libraries below are linked as Swift packages, and their
-highlight query files are bundled with the app.
+FlaxEditor's own source code is original. The tree-sitter and Markdown libraries below are linked as Swift packages,
+and the tree-sitter highlight query files are bundled with the app.
 
 ## tree-sitter
 
@@ -61,6 +61,19 @@ Copyright of each palette belongs to its original authors.
 
 The MIT and BSD 3-Clause licenses permit use, copying, modification and distribution provided the copyright and permission notices
 are kept; the software is provided "as is", without warranty of any kind.
+
+## Markdown
+
+The Markdown preview parses documents with swift-markdown, which wraps GitHub's fork of cmark. Both are fetched by Swift
+Package Manager and compiled into the app; the HTML output is FlaxEditor's own.
+
+| Package | Version | Copyright | License |
+| --- | --- | --- | --- |
+| [swiftlang/swift-markdown](https://github.com/swiftlang/swift-markdown) | 0.9.0 | Copyright (c) 2021-2023 Apple Inc. and the Swift project authors | Apache 2.0 with Runtime Library Exception |
+| [swiftlang/swift-cmark](https://github.com/swiftlang/swift-cmark) (cmark-gfm) | 0.9.0 | Copyright (c) 2014, John MacFarlane | BSD 2-Clause (see its COPYING for bundled components) |
+
+The full Apache License 2.0 text is at <https://www.apache.org/licenses/LICENSE-2.0>, and the Runtime Library
+Exception at <https://swift.org/LICENSE.txt>.
 
 ## Behavior references
 

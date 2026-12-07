@@ -292,6 +292,15 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Go to Symbol…"), #selector(EditorViewController.showOutlinePalette(_:)), "6", [.control]))
         menu.addItem(item(String(localized: "Go to Line…"), #selector(EditorViewController.goToLine(_:)), "l"))
         menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Toggle Markdown Preview"), #selector(EditorViewController.cycleMarkdownPreview(_:)), "v", [.command, .shift]))
+        let preview = NSMenu(title: String(localized: "Markdown Preview"))
+        for (index, mode) in MarkdownPreviewMode.allCases.enumerated() {
+            let modeItem = item(mode.title, #selector(EditorViewController.changeMarkdownPreviewMode(_:)))
+            modeItem.tag = index
+            preview.addItem(modeItem)
+        }
+        menu.addItem(submenuItem(preview))
+        menu.addItem(.separator())
         menu.addItem(item(String(localized: "Use Preview Tabs"), #selector(AppDelegate.togglePreviewTabs(_:))))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Wrap Lines"), #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))

@@ -12,6 +12,9 @@ final class StatusBarView: NSView {
     let syntaxPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let lineEndingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let encodingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// Markdown 文档的显示方式：仅编辑 / 分栏 / 仅预览（其他文档隐藏）
+    let previewModeControl = NSSegmentedControl()
+    private var previewModeSeparator: NSView!
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -55,7 +58,22 @@ final class StatusBarView: NSView {
         statisticsSeparator = separator()
         statisticsSeparator.isHidden = true
 
-        let stack = NSStackView(views: [positionLabel, spacer, statisticsButton, statisticsSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        let symbols = ["text.alignleft", "rectangle.split.2x1", "eye"]
+        previewModeControl.segmentCount = MarkdownPreviewMode.allCases.count
+        for (index, mode) in MarkdownPreviewMode.allCases.enumerated() {
+            previewModeControl.setImage(NSImage(systemSymbolName: symbols[index], accessibilityDescription: mode.title), forSegment: index)
+            previewModeControl.setToolTip(mode.title, forSegment: index)
+            previewModeControl.setWidth(24, forSegment: index)
+        }
+        previewModeControl.trackingMode = .selectOne
+        previewModeControl.segmentStyle = .rounded
+        previewModeControl.controlSize = .mini
+        previewModeControl.setContentHuggingPriority(.required, for: .horizontal)
+        previewModeControl.isHidden = true
+        previewModeSeparator = separator()
+        previewModeSeparator.isHidden = true
+
+        let stack = NSStackView(views: [positionLabel, spacer, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.detachesHiddenViews = true
         stack.orientation = .horizontal
         stack.spacing = 6
@@ -115,6 +133,13 @@ final class StatusBarView: NSView {
                 .foregroundColor: NSColor.secondaryLabelColor,
             ])
         }
+    }
+
+    /// 显示当前的预览模式；nil 时隐藏（不是 Markdown 文档）
+    func setPreviewMode(_ mode: MarkdownPreviewMode?) {
+        previewModeControl.isHidden = mode == nil
+        previewModeSeparator.isHidden = mode == nil
+        if let mode { previewModeControl.selectedSegment = MarkdownPreviewMode.allCases.firstIndex(of: mode) ?? 0 }
     }
 
     static let plainTextTitle = String(localized: "Plain Text")

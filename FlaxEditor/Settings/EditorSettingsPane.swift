@@ -95,6 +95,10 @@ final class EditorSettingsPane: SettingsPane {
                 checkbox(String(localized: "Ensure a final newline"), \.ensuresFinalNewlineOnSave),
                 label(String(localized: "Applied only on ⌘S and Save As; autosave doesn’t change the text"), secondary: true),
             ])),
+            (String(localized: "Markdown Preview"), column([
+                checkbox(String(localized: "Load remote images"), \.markdownLoadsRemoteImages),
+                label(String(localized: "Scripts never run in the preview. Change the ⇧⌘V shortcut under Shortcuts."), secondary: true),
+            ])),
         ])
         setContent(grid, width: 560)
     }

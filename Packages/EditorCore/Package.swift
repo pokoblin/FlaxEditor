@@ -29,6 +29,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", exact: "0.25.0"),
+        .package(url: "https://github.com/swiftlang/swift-markdown", exact: "0.9.0"),
     ] + grammars.map { .package(url: $0.url, exact: $0.version) },
     targets: [
         .target(
@@ -36,6 +37,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter"),
                 .product(name: "SwiftTreeSitterLayer", package: "SwiftTreeSitter"),
+                .product(name: "Markdown", package: "swift-markdown"),
             ] + grammars.flatMap { grammar in
                 grammar.products.map { Target.Dependency.product(name: $0, package: packageName(grammar.url)) }
             },
