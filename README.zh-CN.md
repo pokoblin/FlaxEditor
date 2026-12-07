@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="design/AppIcon-1024.png" width="128" alt="FlaxEditor 图标">
+</p>
+
 # FlaxEditor
 
 [English](README.md) · 简体中文
@@ -22,6 +26,7 @@
 - [x] v0.13 tree-sitter 高亮（15 种语言，增量解析、只查询可见区，Markdown / HTML 内嵌语言）
 - [x] v0.14 批量文本：多重替换、全部查找、文本变换、转到行、字数统计
 - [x] v0.14.1 ⌘Q 直接退出不询问保存，下次打开完整恢复上次的窗口、标签和未保存内容
+- [x] v0.14.2 新 App 图标（A2 Graphite：石墨灰底、三行文字条、薄荷绿光标）
 - [ ] 之后候选：分栏编辑
 
 ## 快捷键（项目）

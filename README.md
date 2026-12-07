@@ -119,7 +119,7 @@ The project uses folder-synchronized groups, so new source files need no project
 | `FlaxEditor/Settings` | Settings window and panes |
 | `Packages/EditorCore/Sources/EditorCore/TreeSitter` | Highlight and injection queries for the tree-sitter grammars |
 | `Packages/EditorCore` | UI-independent Swift package (Foundation and SwiftTreeSitter) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, multiple replace, text transforms, settings archive |
-| `design/` | Source for the app icon (`swift design/make-icon.swift`) |
+| `design/` | App icon master image and its Python generator (see `design/README.md`) |
 
 ## Keyboard shortcuts
 
@@ -170,6 +170,7 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - [x] 0.13 — tree-sitter highlighting for 15 languages
 - [x] 0.14 — Multiple Replace, Find All, text transforms, Go to Line, word count
 - [x] 0.14.1 — Quit without prompts and restore everything on the next launch
+- [x] 0.14.2 — New app icon (A2 Graphite)
 - [ ] Split editors
 
 ## License
