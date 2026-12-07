@@ -48,6 +48,8 @@ public final class SyntaxDefinition: @unchecked Sendable {
     public let outlineRules: [OutlineRule]
     /// 自动补全的配对和缩进规则
     public internal(set) var editing: EditingRules = .standard
+    /// 词表规则里的词（关键字、类型、命令等），给单词补全用
+    public internal(set) var vocabulary: [String: TokenKind] = [:]
 
     private let regex: NSRegularExpression?
     /// rules[i] 在合并正则中的捕获组序号
@@ -276,6 +278,13 @@ public struct SyntaxFile: Decodable {
             editing.decreaseIndent = try compile(indent.decrease, "decrease")
         }
         definition.editing = editing
+        var vocabulary: [String: TokenKind] = [:]
+        for kind in TokenKind.allCases where kind != .comment && kind != .string && kind != .character {
+            for rule in rules[kind] ?? [] {
+                for word in rule.words ?? [] where word.count >= 2 && vocabulary[word] == nil { vocabulary[word] = kind }
+            }
+        }
+        definition.vocabulary = vocabulary
         return definition
     }
 
