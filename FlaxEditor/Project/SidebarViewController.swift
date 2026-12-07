@@ -68,6 +68,16 @@ final class SidebarViewController: NSViewController {
         search.view.isHidden = index != Mode.search
     }
 
+    /// 当前页（文件 / 大纲 / 搜索），窗口恢复用
+    var mode: Int {
+        get { modeControl.selectedSegment }
+        set {
+            guard (0...2).contains(newValue) else { return }
+            _ = view
+            setMode(newValue)
+        }
+    }
+
     func showOutline() {
         setMode(Mode.outline)
     }

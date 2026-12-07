@@ -82,13 +82,80 @@ final class Document: NSDocument {
         load(string: string, encoding: encoding)
     }
 
+    /// 自动保存时当前编码表示不了的文本：不写文件，退出时放进窗口恢复数据，下次打开时还原（nil 表示没有）
+    private(set) var unsavedText: String?
+
     /// 手动保存（不含自动保存）前按设置删除行尾空白、补文末换行
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
         if saveOperation == .saveOperation || saveOperation == .saveAsOperation {
             applySaveCleanup()
         }
+        // 自动保存写不了（编码无法表示）时不报错，免得退出被错误提示卡住：文本留在恢复数据里
+        if saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation,
+           fileEncoding.encode(textStorage.string.converting(to: lineEnding)) == nil {
+            unsavedText = textStorage.mutableString.copy() as? String
+            invalidateRestorableState()
+            completionHandler(nil)
+            return
+        }
+        unsavedText = nil
         super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+    }
+
+    // MARK: 窗口恢复（退出后下次打开时）
+
+    private enum RestorationKey {
+        static let selection = "flaxSelection", scrollOrigin = "flaxScrollOrigin"
+        static let unsavedText = "flaxUnsavedText", syntax = "flaxSyntax"
+    }
+
+    /// 独立窗口的编辑器（项目窗口里的文档由项目窗口记录）
+    private var standaloneEditor: EditorViewController? {
+        windowControllers.lazy.compactMap { ($0 as? DocumentWindowController)?.contentViewController as? EditorViewController }.first
+    }
+
+    override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        if let editor = standaloneEditor {
+            let snapshot = editor.restorationSnapshot()
+            coder.encode(NSStringFromRange(snapshot.selection), forKey: RestorationKey.selection)
+            coder.encode(snapshot.scrollOrigin, forKey: RestorationKey.scrollOrigin)
+        }
+        if syntaxIsManual { coder.encode(syntax?.name ?? "", forKey: RestorationKey.syntax) }
+        // 当前编码表示不了的文本写不进文件：放进恢复数据（同 CotEditor）
+        if let text = unencodableText { coder.encode(text as NSString, forKey: RestorationKey.unsavedText) }
+    }
+
+    override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        if let name = coder.decodeObject(of: NSString.self, forKey: RestorationKey.syntax) as String? {
+            selectSyntax(name.isEmpty ? nil : SyntaxDefinitions.named(name))
+        }
+        if let text = coder.decodeObject(of: NSString.self, forKey: RestorationKey.unsavedText) as String? {
+            restoreUnsavedText(text)
+        }
+        guard let selection = (coder.decodeObject(of: NSString.self, forKey: RestorationKey.selection) as String?).map(NSRangeFromString) else { return }
+        let origin = coder.decodePoint(forKey: RestorationKey.scrollOrigin)
+        DispatchQueue.main.async { [weak self] in
+            self?.standaloneEditor?.applyRestoration(selection: selection, scrollOrigin: origin)
+        }
+    }
+
+    /// 有改动且当前编码表示不了时的全文（nil：没有这种情况）
+    var unencodableText: String? {
+        guard isDocumentEdited || unsavedText != nil else { return nil }
+        let text = textStorage.mutableString.copy() as? String ?? ""
+        return fileEncoding.encode(text.converting(to: lineEnding)) == nil ? text : nil
+    }
+
+    /// 还原上次没能写进文件的文本，并标记为已修改
+    func restoreUnsavedText(_ text: String) {
+        guard text != textStorage.string else { return }
+        textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: text)
+        unsavedText = text
+        NotificationCenter.default.post(name: .documentDidReloadText, object: self)
+        updateChangeCount(.changeDone)
     }
 
     private func applySaveCleanup() {

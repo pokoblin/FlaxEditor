@@ -220,6 +220,40 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     /// 选中并滚动到指定范围（文件夹搜索结果跳转用）
+    // MARK: 窗口恢复
+
+    func restorationSnapshot() -> (selection: NSRange, scrollOrigin: NSPoint) {
+        (textView.selectedRange(), scrollView.contentView.bounds.origin)
+    }
+
+    func applyRestoration(selection: NSRange, scrollOrigin: NSPoint) {
+        let length = document.textStorage.length
+        let location = min(selection.location, length)
+        let range = NSRange(location: location, length: min(selection.length, length - location))
+        folding.reveal(range)
+        textView.setSelectedRange(range)
+        // 窗口显示、排版完成后再滚动，否则会被打开时的滚动位置覆盖
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self, let container = self.textView.textContainer else { return }
+            let visible = NSRect(origin: scrollOrigin, size: self.scrollView.contentView.bounds.size)
+            self.textView.layoutManager?.ensureLayout(forBoundingRect: visible, in: container)
+            self.textView.scroll(scrollOrigin)
+            // 记下的滚动位置看不到光标时（排版宽度变了等），以光标为准
+            if let layoutManager = self.textView.layoutManager {
+                let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: range.location, length: range.location < length ? 1 : 0), actualCharacterRange: nil)
+                var caret = layoutManager.boundingRect(forGlyphRange: glyphs, in: container)
+                caret.origin.y += self.textView.textContainerOrigin.y
+                if !self.textView.visibleRect.intersects(caret.insetBy(dx: 0, dy: -1)) { self.textView.scrollRangeToVisible(range) }
+            }
+        }
+    }
+
+    /// 选区、滚动位置变了：让系统在下次保存窗口状态时重新记录
+    private func invalidateRestoration() {
+        view.window?.invalidateRestorableState()
+        document.invalidateRestorableState()
+    }
+
     func reveal(range: NSRange) {
         let length = document.textStorage.length
         let location = min(range.location, length)
@@ -377,6 +411,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         completion?.editorDidScroll()
         selectionInstances?.visibleRangeDidChange()
         if (!findBar.isHidden && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
+        invalidateRestoration()
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
@@ -387,6 +422,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
                 for selection in self.textView.cursorSelections { self.folding.reveal(selection.range) }
             }
         }
+        invalidateRestoration()
         updateBracketHighlight()
         completion.selectionDidChange()
         selectionInstances.selectionDidChange()

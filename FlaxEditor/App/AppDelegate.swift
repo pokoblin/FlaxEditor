@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         SyntaxStore.shared.start()
         ThemeStore.shared.startWatching()
         settings.observeSystemAppearance()
+        settings.applyWindowRestorationPreference()
         // 字体族列表在后台读好，打开设置时直接用
         FontCatalog.shared.load()
     }
@@ -20,53 +21,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
-        if settings.launchBehavior == .restoreWindows { restoreWindows() }
+        if settings.launchBehavior == .restoreWindows { restoreLegacyWindows() }
         DispatchQueue.main.async { self.isLaunching = false }
     }
 
-    /// 启动时是否新建空白文档（按设置；之后点 Dock 图标时照常新建）
+    /// 启动时是否新建空白文档（按设置；之后点 Dock 图标时照常新建）。
+    /// 「恢复上次的窗口」由系统窗口恢复完成，恢复出窗口时系统不会再来问
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
         guard isLaunching else { return true }
         switch settings.launchBehavior {
         case .newDocument: return true
         case .nothing: return false
-        case .restoreWindows: return !restoredAnything
+        case .restoreWindows: return !restoredLegacyWindows
         }
     }
 
-    // MARK: 恢复上次的窗口
-
-    private static let lastWindowsKey = "lastWindows"
-    private var restoredAnything = false
-
     func applicationWillTerminate(_ notification: Notification) {
-        recordOpenWindows()
         ProjectWindowController.saveAllSessions()
     }
 
-    /// 记下打开的项目文件夹和独立窗口里的文件（按窗口前后顺序）
-    private func recordOpenWindows() {
-        var entries: [[String: String]] = []
-        for window in NSApp.orderedWindows.reversed() {
-            if let project = window.windowController as? ProjectWindowController {
-                entries.append(["folder": project.rootURL.path])
-            } else if let controller = window.windowController as? DocumentWindowController,
-                      let url = (controller.document as? NSDocument)?.fileURL {
-                entries.append(["file": url.path])
-            }
-        }
-        UserDefaults.standard.set(entries, forKey: Self.lastWindowsKey)
-    }
+    // MARK: 旧版本的窗口记录
 
-    private func restoreWindows() {
-        let entries = UserDefaults.standard.array(forKey: Self.lastWindowsKey) as? [[String: String]] ?? []
+    /// 0.14 及以前退出时记下的窗口列表；换成系统窗口恢复后只在第一次启动时用一次
+    private static let legacyWindowsKey = "lastWindows"
+    private var restoredLegacyWindows = false
+
+    private func restoreLegacyWindows() {
+        let defaults = UserDefaults.standard
+        guard let entries = defaults.array(forKey: Self.legacyWindowsKey) as? [[String: String]] else { return }
+        defaults.removeObject(forKey: Self.legacyWindowsKey)
+        // 系统已经恢复出窗口时不再重复打开
+        guard NSDocumentController.shared.documents.isEmpty,
+              !NSApp.windows.contains(where: { $0.windowController is ProjectWindowController }) else { return }
         for entry in entries {
             if let folder = entry["folder"], FileManager.default.fileExists(atPath: folder) {
                 ProjectWindowController.open(folder: URL(fileURLWithPath: folder))
-                restoredAnything = true
+                restoredLegacyWindows = true
             } else if let file = entry["file"], FileManager.default.fileExists(atPath: file) {
                 NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: file), display: true) { _, _, _ in }
-                restoredAnything = true
+                restoredLegacyWindows = true
             }
         }
     }

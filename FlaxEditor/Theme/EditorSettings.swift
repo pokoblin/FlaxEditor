@@ -53,7 +53,7 @@ final class EditorSettings {
             Key.followsSystemAppearance: false,
             Key.lightTheme: Theme.paper.name,
             Key.darkTheme: Theme.night.name,
-            Key.launchBehavior: LaunchBehavior.newDocument.rawValue,
+            Key.launchBehavior: LaunchBehavior.restoreWindows.rawValue,
             Key.closesWindowWithLastTab: false,
             Key.newDocumentEncoding: 0,
             Key.newDocumentLineEnding: 0,
@@ -356,8 +356,17 @@ final class EditorSettings {
     // MARK: 通用
 
     var launchBehavior: LaunchBehavior {
-        get { LaunchBehavior(rawValue: defaults.string(forKey: Key.launchBehavior) ?? "") ?? .newDocument }
+        get { LaunchBehavior(rawValue: defaults.string(forKey: Key.launchBehavior) ?? "") ?? .restoreWindows }
         set { defaults.set(newValue.rawValue, forKey: Key.launchBehavior); notify() }
+    }
+
+    /// 「启动时：恢复上次的窗口」时退出也保留窗口（与 CotEditor 一样不受系统「退出 App 时关闭窗口」影响）：
+    /// 窗口、未命名文档的内容都由系统的窗口恢复机制在下次打开时还原，退出时不询问是否保存
+    func applyWindowRestorationPreference() {
+        let keepsWindows = launchBehavior == .restoreWindows
+        if defaults.object(forKey: "NSQuitAlwaysKeepsWindows") as? Bool != keepsWindows {
+            defaults.set(keepsWindows, forKey: "NSQuitAlwaysKeepsWindows")
+        }
     }
 
     /// 关闭最后一个标签时一并关闭项目窗口
@@ -400,6 +409,7 @@ final class EditorSettings {
     }
 
     private func notify() {
+        applyWindowRestorationPreference()
         NotificationCenter.default.post(name: .editorSettingsDidChange, object: self)
     }
 }

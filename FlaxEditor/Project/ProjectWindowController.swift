@@ -4,7 +4,7 @@ import EditorCore
 /// 项目窗口：左侧栏（文件树 / 搜索）+ 右侧编辑区（顶部是打开文件的标签栏）。
 /// 窗口不属于某个文档；切换标签时把本窗口控制器挂到当前文档上，
 /// 让标题、修改状态、保存、撤销都跟随当前文档。
-final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, TabBarViewDelegate {
+final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWindowRestoration, NSMenuItemValidation, TabBarViewDelegate {
     private static var all: [ProjectWindowController] = []
 
     /// 「显示 › 使用预览标签」
@@ -93,7 +93,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
             defer: false
         )
         window.minSize = NSSize(width: 520, height: 300)
-        window.isRestorable = false
+        // 退出后下次打开时由 ProjectWindowController.restoreWindow 恢复
+        window.identifier = Self.windowIdentifier
+        window.restorationClass = ProjectWindowController.self
         window.tabbingMode = .disallowed
         super.init(window: window)
         window.delegate = self
@@ -198,6 +200,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
             if let old = currentDocument { old.removeWindowController(self) }
             currentDocument = document
             document.addWindowController(self)
+            window?.restorationClass = ProjectWindowController.self
             setDocumentEdited(document.isDocumentEdited)
 
             let editor = editor(for: document, id: id)
@@ -449,13 +452,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         guard let data = TabSession(list: tabs, root: rootURL.path, selections: selections).encoded() else { return }
         UserDefaults.standard.set(data, forKey: sessionKey)
+        window?.invalidateRestorableState()
     }
 
-    /// 按上次的会话依次打开文件（已删除的跳过），最后切到上次的当前标签
-    private func restoreSession() {
+    /// 按上次的会话依次打开文件（已删除的跳过），最后切到上次的当前标签。
+    /// session 为 nil 时用这个文件夹存在偏好设置里的会话；unsavedTexts：相对路径 → 上次没能写进文件的文本
+    private func restoreSession(_ restored: TabSession? = nil, unsavedTexts: [String: String] = [:], editedPaths: Set<String> = []) {
         guard tabs.tabs.isEmpty,
-              let data = UserDefaults.standard.data(forKey: sessionKey),
-              let session = TabSession.decode(data), !session.entries.isEmpty else { return }
+              let session = restored ?? UserDefaults.standard.data(forKey: sessionKey).flatMap(TabSession.decode),
+              !session.entries.isEmpty else { return }
         isRestoring = true
         let entries = session.entries
         let root = rootURL
@@ -481,6 +486,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
             NSDocumentController.shared.openDocument(withContentsOf: url, display: false) { [weak self] document, _, _ in
                 guard let self else { return }
                 if let document = document as? Document, Self.owner(of: document) == nil {
+                    if let text = unsavedTexts[entry.path] {
+                        document.restoreUnsavedText(text)
+                    } else if editedPaths.contains(entry.path), !document.isDocumentEdited {
+                        document.updateChangeCount(.changeDone)
+                    }
                     let id = self.newTabID(for: document)
                     self.tabDocuments[id] = document
                     self.tabs.open(id, preview: entry.isPreview)
@@ -490,6 +500,69 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
         }
         open(0)
+    }
+
+    // MARK: 窗口恢复（退出后下次打开时）
+
+    static let windowIdentifier = NSUserInterfaceItemIdentifier("ProjectWindow")
+
+    private enum RestorationKey {
+        static let root = "flaxProjectRoot", session = "flaxProjectSession", unsavedTexts = "flaxProjectUnsavedTexts"
+        static let editedPaths = "flaxProjectEditedPaths"
+        static let sidebarCollapsed = "flaxSidebarCollapsed", sidebarWidth = "flaxSidebarWidth", sidebarMode = "flaxSidebarMode"
+    }
+
+    func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
+        state.encode(rootURL.path as NSString, forKey: RestorationKey.root)
+        var selections = pendingSelections
+        for id in tabDocuments.keys {
+            if let location = selection(of: id) { selections[id] = location }
+        }
+        if let data = TabSession(list: tabs, root: rootURL.path, selections: selections).encoded() {
+            state.encode(data as NSData, forKey: RestorationKey.session)
+        }
+        // 自动保存写不进文件的文本（编码无法表示）放在这里，下次打开时还原
+        let prefix = rootURL.path + "/"
+        var texts: [String: String] = [:]
+        for (id, document) in tabDocuments where id.hasPrefix(prefix) {
+            if let text = document.unencodableText { texts[String(id.dropFirst(prefix.count))] = text }
+        }
+        if !texts.isEmpty { state.encode(texts as NSDictionary, forKey: RestorationKey.unsavedTexts) }
+        // 有改动的标签（退出时已原地自动保存）：下次打开仍显示修改标记，和独立窗口一致
+        let edited = tabDocuments.filter { $0.key.hasPrefix(prefix) && $0.value.isDocumentEdited }.map { String($0.key.dropFirst(prefix.count)) }
+        if !edited.isEmpty { state.encode(edited as NSArray, forKey: RestorationKey.editedPaths) }
+        state.encode(sidebarItem.isCollapsed, forKey: RestorationKey.sidebarCollapsed)
+        state.encode(Double(sidebar.view.frame.width), forKey: RestorationKey.sidebarWidth)
+        state.encode(sidebar.mode, forKey: RestorationKey.sidebarMode)
+    }
+
+    static func restoreWindow(withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder,
+                              completionHandler: @escaping (NSWindow?, Error?) -> Void) {
+        guard let path = state.decodeObject(of: NSString.self, forKey: RestorationKey.root) as String?,
+              FileManager.default.fileExists(atPath: path) else {
+            return completionHandler(nil, CocoaError(.fileNoSuchFile))
+        }
+        let root = ProjectFiles.canonicalURL(URL(fileURLWithPath: path))
+        if let existing = all.first(where: { $0.rootURL.path == root.path }) {
+            return completionHandler(existing.window, nil)
+        }
+        let controller = ProjectWindowController(root: root)
+        all.append(controller)
+        let session = (state.decodeObject(of: NSData.self, forKey: RestorationKey.session) as Data?).flatMap(TabSession.decode)
+        let texts = state.decodeObject(of: [NSDictionary.self, NSString.self], forKey: RestorationKey.unsavedTexts) as? [String: String] ?? [:]
+        let edited = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.editedPaths) as? [String] ?? []
+        if state.decodeBool(forKey: RestorationKey.sidebarCollapsed) {
+            controller.sidebarItem.isCollapsed = true
+        } else if state.containsValue(forKey: RestorationKey.sidebarWidth) {
+            let width = state.decodeDouble(forKey: RestorationKey.sidebarWidth)
+            if width >= 160 { controller.splitViewController.splitView.setPosition(width, ofDividerAt: 0) }
+        }
+        if state.containsValue(forKey: RestorationKey.sidebarMode) {
+            controller.sidebar.mode = state.decodeInteger(forKey: RestorationKey.sidebarMode)
+        }
+        controller.restoreSession(session, unsavedTexts: texts, editedPaths: Set(edited))
+        NSDocumentController.shared.noteNewRecentDocumentURL(root)
+        completionHandler(controller.window, nil)
     }
 
     // MARK: 文件夹搜索

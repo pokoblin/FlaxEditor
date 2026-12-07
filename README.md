@@ -36,6 +36,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 **Projects**
 - Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
+- Quit with ⌘Q at any time without save prompts: the next launch restores every window, tab, cursor and scroll position, sidebar state, and the contents of untitled documents and unsaved changes (Settings › General › On launch: Restore previous windows, the default)
 - Outline of the current file in the sidebar, Go to Symbol (⌃6)
 
 **Find & Replace**
@@ -168,6 +169,7 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - [x] 0.12 — Localization (English, Japanese, Simplified and Traditional Chinese), app icon, MIT license
 - [x] 0.13 — tree-sitter highlighting for 15 languages
 - [x] 0.14 — Multiple Replace, Find All, text transforms, Go to Line, word count
+- [x] 0.14.1 — Quit without prompts and restore everything on the next launch
 - [ ] Split editors
 
 ## License
