@@ -23,7 +23,9 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Highlights other instances of the selected word
 - Word completion from the document, language keywords, other open tabs and snippets
 - Snippets with Tab-stops and mirrored placeholders
-- Line operations: sort (also by pattern), remove duplicates, reverse, shuffle, move, join, filter, change case
+- Line operations: sort (also by pattern or length), remove duplicates, count duplicates, reverse, shuffle, move, join, filter, change case, number lines, add a prefix/suffix
+- Text › Transform: fullwidth ↔ halfwidth, Unicode normalization (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL and Base64 encode/decode, format or minify JSON, indentation to spaces/tabs, merge blank lines
+- Wrap the selection in quotes, brackets or any custom pair
 - Filter the selection through any shell command (⌥⌘|)
 
 **Syntax highlighting**
@@ -37,10 +39,14 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Outline of the current file in the sidebar, Go to Symbol (⌃6)
 
 **Find & Replace**
-- Regular expressions with `$1` capture groups, case and whole-word options, live match count
+- Regular expressions with `$1` capture groups, case and whole-word options, live match count, search within the selection
+- Find All lists every match with its line and context; Select All turns the matches into multiple cursors
+- Multiple Replace (⌥⇧⌘F): ordered rule lists with regex, case and whole-word options per rule, a per-rule match preview and errors marked in red; replace in the selection or the whole document as one undo step; named rule sets can be imported, exported and are included in the settings export
+- Go to Line (⌘L) accepts `line` or `line:column`
 
 **Look & feel**
 - 16 built-in themes (One Dark, Dracula, Nord, Tokyo Night, GitHub, Solarized, Catppuccin…), custom JSON themes, light/dark pairs that follow the system
+- Optional word count in the status bar (characters, words, lines or bytes; selection when there is one)
 - Line numbers, current-line highlight, invisible characters, indent guides, adjustable font weight and line height
 - Encoding and line-ending detection (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) with one-click conversion in the status bar
 - Large files stay responsive: incremental line index, background tokenizing, visible-range highlighting
@@ -57,6 +63,12 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 | ![Find and replace](docs/screenshots/find-replace.png) | ![Command palette](docs/screenshots/command-palette.png) |
 | **Multiple cursors** | **Light theme** |
 | ![Multiple cursors](docs/screenshots/multi-cursor.png) | ![Light theme](docs/screenshots/light-theme.png) |
+| **Multiple Replace** | **Find All** |
+| ![Multiple Replace](docs/screenshots/multiple-replace.png) | ![Find All](docs/screenshots/find-all.png) |
+
+Text › Transform: halfwidth conversion and JSON formatting
+
+![Halfwidth and Format JSON](docs/screenshots/transforms.png)
 
 <p align="center"><img src="docs/screenshots/settings.png" width="560" alt="Appearance settings"></p>
 
@@ -101,11 +113,11 @@ The project uses folder-synchronized groups, so new source files need no project
 | `FlaxEditor/App` | App delegate, main menu, command palette (code only, no storyboards) |
 | `FlaxEditor/Document` | NSDocument and single-file windows |
 | `FlaxEditor/Editor` | Text view (multiple cursors, snippets, brackets), gutter and folding, status bar, highlighting |
-| `FlaxEditor/Find` | Find & replace bar |
+| `FlaxEditor/Find` | Find & replace bar, Find All results, Multiple Replace panel |
 | `FlaxEditor/Project` | Project window: file tree, tabs, quick open, folder search |
 | `FlaxEditor/Settings` | Settings window and panes |
 | `Packages/EditorCore/Sources/EditorCore/TreeSitter` | Highlight and injection queries for the tree-sitter grammars |
-| `Packages/EditorCore` | UI-independent Swift package (Foundation and SwiftTreeSitter) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, settings archive |
+| `Packages/EditorCore` | UI-independent Swift package (Foundation and SwiftTreeSitter) with unit tests: line operations, fuzzy matching, syntax definitions, regex tokenizer and tree-sitter highlighting, outline, line index, snippets, completion, multiple replace, text transforms, settings archive |
 | `design/` | Source for the app icon (`swift design/make-icon.swift`) |
 
 ## Keyboard shortcuts
@@ -117,6 +129,9 @@ The project uses folder-synchronized groups, so new source files need no project
 | ⇧⌘O | Open Folder |
 | ⇧⌘F | Find in Folder |
 | ⌘F / ⌥⌘F | Find / Find and Replace |
+| ⌥⌘G / ⌥⇧⌘G | Find All / Select All Matches |
+| ⌥⇧⌘F | Multiple Replace |
+| ⌘L | Go to Line |
 | ⌃6 | Go to Symbol |
 | ⌘D | Select Next Occurrence |
 | ⌃⌘G | Select All Occurrences |
@@ -152,6 +167,7 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - [x] 0.11 — Indent guides, custom shortcuts, settings import/export, highlight selection instances
 - [x] 0.12 — Localization (English, Japanese, Simplified and Traditional Chinese), app icon, MIT license
 - [x] 0.13 — tree-sitter highlighting for 15 languages
+- [x] 0.14 — Multiple Replace, Find All, text transforms, Go to Line, word count
 - [ ] Split editors
 
 ## License
