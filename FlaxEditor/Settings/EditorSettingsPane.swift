@@ -50,6 +50,15 @@ final class EditorSettingsPane: SettingsPane {
 
         let minPrefix = popup(EditorSettings.completionMinPrefixRange.map { ("\($0)", $0) },
                               get: { [settings] in settings.completionMinPrefix }, set: { [settings] in settings.completionMinPrefix = $0 })
+        let instanceMinLength = popup(EditorSettings.selectionInstanceMinLengthRange.map { ("\($0)", $0) },
+                                      get: { [settings] in settings.selectionInstanceMinLength },
+                                      set: { [settings] in settings.selectionInstanceMinLength = $0 })
+        let delays = stride(from: 0.1, through: 1.0001, by: 0.05).map { value -> (String, Double) in
+            let rounded = (value * 100).rounded() / 100
+            return (String(format: "%g", rounded), rounded)
+        }
+        let instanceDelay = popup(delays, get: { [settings] in (settings.selectionInstanceDelay * 100).rounded() / 100 },
+                                  set: { [settings] in settings.selectionInstanceDelay = $0 })
         let grid = form([
             ("字体", fontPicker),
             ("字重", row([weight, weightNote], spacing: 8)),
@@ -63,6 +72,12 @@ final class EditorSettingsPane: SettingsPane {
                 checkbox("高亮当前行", \.highlightsCurrentLine),
                 checkbox("显示不可见字符（空格 ·、制表符 →、换行 ¬）", \.showsInvisibles),
                 checkbox("显示缩进参考线", \.showsIndentGuides),
+            ])),
+            ("相同文本", column([
+                checkbox("高亮选中文本的其他实例", \.highlightsSelectionInstances),
+                row([checkbox("只选中单词的一部分也高亮，至少", \.selectionInstancePartial), instanceMinLength, label("个字符")], spacing: 4),
+                checkbox("区分大小写", \.selectionInstanceCaseSensitive),
+                row([label("选区停下"), instanceDelay, label("秒后开始高亮")], spacing: 4),
             ])),
             ("输入", column([
                 checkbox("自动补全括号和引号", \.autoPairsBrackets),

@@ -109,7 +109,11 @@ final class EditorTextView: NSTextView {
         delegate?.textViewDidChangeSelection?(Notification(name: NSTextView.didChangeSelectionNotification, object: self))
     }
 
+    /// 正在用鼠标拖选（松开前）
+    private(set) var isStillSelecting = false
+
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        isStillSelecting = stillSelecting
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         if !isApplyingSelection, !hasMarkedText() {
             let native = selectedRanges.map(\.rangeValue)
@@ -152,10 +156,61 @@ final class EditorTextView: NSTextView {
                 NSBezierPath(rect: lineRect.intersection(rect)).fill()
             }
         }
+        drawSelectionInstances(in: rect)
         drawIndentGuides(in: rect)
         drawSnippetPlaceholders(in: rect)
         drawBracketHighlight(in: rect)
         drawFoldPlaceholders(in: rect)
+    }
+
+    // MARK: 选中文本的其他实例
+
+    /// 其他实例的底色；nil 时不画
+    var selectionInstanceColor: NSColor? {
+        didSet { if !selectionInstanceRanges.isEmpty { setNeedsDisplay(visibleRect) } }
+    }
+
+    /// 与选中文本相同的其他位置（按位置排序）
+    var selectionInstanceRanges: [NSRange] = [] {
+        didSet {
+            guard oldValue != selectionInstanceRanges else { return }
+            setNeedsDisplay(visibleRect)
+        }
+    }
+
+    private func drawSelectionInstances(in rect: NSRect) {
+        guard let color = selectionInstanceColor, !selectionInstanceRanges.isEmpty,
+              let layoutManager, let textContainer else { return }
+        var bounds = rect
+        bounds.origin.x -= textContainerOrigin.x
+        bounds.origin.y -= textContainerOrigin.y
+        let glyphs = layoutManager.glyphRange(forBoundingRectWithoutAdditionalLayout: bounds, in: textContainer)
+        let visible = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        // 二分找到第一个结束在可见区域之后的匹配
+        var low = 0, high = selectionInstanceRanges.count
+        while low < high {
+            let mid = (low + high) / 2
+            if NSMaxRange(selectionInstanceRanges[mid]) <= visible.location { low = mid + 1 } else { high = mid }
+        }
+        let fill = color.withAlphaComponent(color.alphaComponent * 0.6)
+        let stroke = color
+        for range in selectionInstanceRanges[low...] {
+            guard range.location <= NSMaxRange(visible) else { break }
+            if folding?.isHidden(range.location) == true { continue }
+            let glyphRange = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            // 跨行片段（自动换行）时每段各画一个框
+            layoutManager.enumerateEnclosingRects(forGlyphRange: glyphRange, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+                                                  in: textContainer) { box, _ in
+                let box = box.offsetBy(dx: self.textContainerOrigin.x, dy: self.textContainerOrigin.y).insetBy(dx: -0.5, dy: 0.5)
+                guard box.intersects(rect) else { return }
+                let path = NSBezierPath(roundedRect: box, xRadius: 3, yRadius: 3)
+                fill.setFill()
+                path.fill()
+                stroke.setStroke()
+                path.lineWidth = 1
+                path.stroke()
+            }
+        }
     }
 
     // MARK: 缩进参考线

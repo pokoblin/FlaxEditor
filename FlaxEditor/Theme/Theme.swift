@@ -19,6 +19,8 @@ struct Theme {
     let invisibles: NSColor
     /// 匹配括号的框
     let bracketHighlight: NSColor
+    /// 与选中文本相同的其他文本的底色
+    let selectionInstance: NSColor
     // 语法色
     let keyword: NSColor
     let string: NSColor
@@ -48,6 +50,7 @@ struct Theme {
         findHighlight: NSColor.systemYellow.withAlphaComponent(0.35),
         invisibles: .quaternaryLabelColor,
         bracketHighlight: .textColor,
+        selectionInstance: .selectedTextBackgroundColor,
         keyword: .systemPink, string: .systemRed, comment: .systemGray, number: .systemBlue, type: .systemPurple,
         command: .systemTeal, attribute: .systemBrown, variable: .systemIndigo, value: .systemOrange, character: .systemRed
     )
@@ -63,6 +66,7 @@ struct Theme {
         findHighlight: NSColor(hex: 0xF5D76E, alpha: 0.6),
         invisibles: NSColor(hex: 0xC9C4B6),
         bracketHighlight: NSColor(hex: 0x4078F2),
+        selectionInstance: NSColor(hex: 0xC5D7EC),
         keyword: NSColor(hex: 0xA626A4), string: NSColor(hex: 0x50A14F), comment: NSColor(hex: 0xA0A1A7),
         number: NSColor(hex: 0x986801), type: NSColor(hex: 0x4078F2),
         command: NSColor(hex: 0x0184BC), attribute: NSColor(hex: 0xC18401), variable: NSColor(hex: 0xE45649),
@@ -80,6 +84,7 @@ struct Theme {
         findHighlight: NSColor(hex: 0x8A6D1E, alpha: 0.7),
         invisibles: NSColor(hex: 0x3E4148),
         bracketHighlight: NSColor(hex: 0x61AFEF),
+        selectionInstance: NSColor(hex: 0x2D5177),
         keyword: NSColor(hex: 0xC678DD), string: NSColor(hex: 0x98C379), comment: NSColor(hex: 0x7F848E),
         number: NSColor(hex: 0xD19A66), type: NSColor(hex: 0x61AFEF),
         command: NSColor(hex: 0x56B6C2), attribute: NSColor(hex: 0xE5C07B), variable: NSColor(hex: 0xE06C75),
@@ -112,6 +117,7 @@ struct Theme {
             "background": background, "text": text, "selection": selection, "currentLine": currentLine,
             "lineNumber": lineNumber, "currentLineNumber": currentLineNumber, "findHighlight": findHighlight,
             "invisibles": invisibles, "bracketHighlight": bracketHighlight,
+            "selectionInstance": selectionInstance,
         ]
         for (kind, color) in syntaxColors { colors[kind.rawValue] = color }
         return colors
@@ -146,6 +152,7 @@ extension Theme {
             lineNumber: color("lineNumber", base.lineNumber), currentLineNumber: color("currentLineNumber", base.currentLineNumber),
             findHighlight: color("findHighlight", base.findHighlight), invisibles: color("invisibles", base.invisibles),
             bracketHighlight: color("bracketHighlight", color("text", base.text)),
+            selectionInstance: color("selectionInstance", color("selection", base.selectionInstance)),
             keyword: color("keyword", base.keyword), string: color("string", base.string), comment: color("comment", base.comment),
             number: color("number", base.number), type: color("type", base.type), command: color("command", base.command),
             attribute: color("attribute", base.attribute), variable: color("variable", base.variable),

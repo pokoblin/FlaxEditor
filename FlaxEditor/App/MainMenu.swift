@@ -208,6 +208,7 @@ enum MainMenu {
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
         menu.addItem(item("显示不可见字符", #selector(AppDelegate.toggleInvisibles(_:)), "i", [.command, .option]))
         menu.addItem(item("显示缩进参考线", #selector(AppDelegate.toggleIndentGuides(_:))))
+        menu.addItem(item("高亮选中文本的其他实例", #selector(AppDelegate.toggleSelectionInstances(_:))))
 
         let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
         let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))

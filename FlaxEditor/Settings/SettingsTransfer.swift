@@ -19,6 +19,9 @@ enum SettingsTransfer {
         Key.extensionOverrides: .stringMap,
         Key.completionEnabled: .bool, Key.completionMinPrefix: .integer, Key.completionAcceptsReturn: .bool,
         Key.completionInStringsAndComments: .bool,
+        Key.highlightsSelectionInstances: .bool, Key.selectionInstancePartial: .bool,
+        Key.selectionInstanceMinLength: .integer, Key.selectionInstanceDelay: .number,
+        Key.selectionInstanceCaseSensitive: .bool,
         ProjectWindowController.previewTabsKey: .bool, "fontPickerMonospacedOnly": .bool,
     ]
 

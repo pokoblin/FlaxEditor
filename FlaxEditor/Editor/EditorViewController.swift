@@ -21,6 +21,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     private(set) var highlighter: SyntaxHighlighter!
     private(set) var completion: CompletionController!
+    private(set) var selectionInstances: SelectionInstanceHighlighter!
+    /// 状态栏里「N 处相同」
+    private var selectionInstanceCount: (value: Int, truncated: Bool)?
     private(set) var folding: FoldingController!
     /// 缩进单位的缓存（判断要扫全文，两秒内复用）
     var indentUnitCache: (unit: String, date: Date)?
@@ -82,6 +85,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         self.textView = textView
         completion = CompletionController(editor: self)
         textView.completion = completion
+        selectionInstances = SelectionInstanceHighlighter(textView: textView, completion: completion)
+        selectionInstances.onChange = { [weak self] count, truncated in
+            self?.selectionInstanceCount = count.map { ($0, truncated) }
+            self?.updateStatus()
+        }
 
         let scrollView = NSScrollView()
         scrollView.borderType = .noBorder
@@ -218,6 +226,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.selectedTextAttributes = [.backgroundColor: theme.selection]
         textView.currentLineColor = settings.highlightsCurrentLine ? theme.currentLine : nil
         textView.indentGuideColors = settings.showsIndentGuides ? Self.indentGuideColors(theme) : nil
+        textView.selectionInstanceColor = theme.selectionInstance
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = attributes
         scrollView.backgroundColor = theme.background
@@ -268,6 +277,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func settingsDidChange(_ notification: Notification) {
         applySettings()
+        selectionInstances.settingsDidChange()
     }
 
     // MARK: 文本变化
@@ -301,6 +311,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView.lineIndex = lineIndex
         highlighter.textDidChange()
         completion.textDidChange()
+        selectionInstances.textDidChange()
         // 改到首行（如新文档里写下 #!）时重新识别语言
         let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max
         if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
@@ -315,6 +326,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView.needsDisplay = true
         highlighter?.visibleRangeDidChange()
         completion?.editorDidScroll()
+        selectionInstances?.visibleRangeDidChange()
         if !findBar.isHidden, !needsFindRefresh { applyFindHighlights() }
     }
 
@@ -328,6 +340,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         }
         updateBracketHighlight()
         completion.selectionDidChange()
+        selectionInstances.selectionDidChange()
         lineNumberView.needsDisplay = true
         updateStatus()
         NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)
@@ -358,6 +371,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             let lastLine = lineIndex.line(at: max(selection.location, NSMaxRange(selection) - 1))
             let lines = lastLine - line + 1
             status += "  ·  已选 \(selection.length) 字符" + (lines > 1 ? "，\(lines) 行" : "")
+        }
+        if let count = selectionInstanceCount {
+            status += "  ·  \(count.truncated ? "\(SelectionInstanceHighlighter.limit)+" : "\(count.value)") 处相同"
         }
         status += "  ·  共 \(lineIndex.count) 行"
         statusBar.positionLabel.stringValue = status

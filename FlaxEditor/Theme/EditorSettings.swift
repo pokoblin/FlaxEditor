@@ -39,6 +39,11 @@ final class EditorSettings {
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
             Key.showsIndentGuides: true,
+            Key.highlightsSelectionInstances: true,
+            Key.selectionInstancePartial: false,
+            Key.selectionInstanceMinLength: 2,
+            Key.selectionInstanceDelay: 0.25,
+            Key.selectionInstanceCaseSensitive: true,
             Key.smartIndent: true,
             Key.trimsTrailingWhitespace: false,
             Key.ensuresFinalNewline: false,
@@ -75,6 +80,11 @@ final class EditorSettings {
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
         static let showsIndentGuides = "showsIndentGuides"
+        static let highlightsSelectionInstances = "highlightsSelectionInstances"
+        static let selectionInstancePartial = "selectionInstancePartial"
+        static let selectionInstanceMinLength = "selectionInstanceMinLength"
+        static let selectionInstanceDelay = "selectionInstanceDelay"
+        static let selectionInstanceCaseSensitive = "selectionInstanceCaseSensitive"
         static let smartIndent = "smartIndent"
         static let autoPairBrackets = "autoPairBrackets"
         static let trimsTrailingWhitespace = "trimsTrailingWhitespaceOnSave"
@@ -263,6 +273,39 @@ final class EditorSettings {
     var showsIndentGuides: Bool {
         get { defaults.bool(forKey: Key.showsIndentGuides) }
         set { defaults.set(newValue, forKey: Key.showsIndentGuides); notify() }
+    }
+
+    /// 选中文本后高亮文档里的其他相同文本
+    var highlightsSelectionInstances: Bool {
+        get { defaults.bool(forKey: Key.highlightsSelectionInstances) }
+        set { defaults.set(newValue, forKey: Key.highlightsSelectionInstances); notify() }
+    }
+
+    /// 只选中单词的一部分时也高亮（关闭时只在选中完整单词时高亮）
+    var selectionInstancePartial: Bool {
+        get { defaults.bool(forKey: Key.selectionInstancePartial) }
+        set { defaults.set(newValue, forKey: Key.selectionInstancePartial); notify() }
+    }
+
+    static let selectionInstanceMinLengthRange = 1...10
+
+    /// 部分选中时至少几个字符才高亮
+    var selectionInstanceMinLength: Int {
+        get { min(max(defaults.integer(forKey: Key.selectionInstanceMinLength), Self.selectionInstanceMinLengthRange.lowerBound), Self.selectionInstanceMinLengthRange.upperBound) }
+        set { defaults.set(newValue, forKey: Key.selectionInstanceMinLength); notify() }
+    }
+
+    static let selectionInstanceDelayRange: ClosedRange<Double> = 0.1...1.0
+
+    /// 选区停下多久后开始查找（秒）
+    var selectionInstanceDelay: Double {
+        get { min(max(defaults.double(forKey: Key.selectionInstanceDelay), Self.selectionInstanceDelayRange.lowerBound), Self.selectionInstanceDelayRange.upperBound) }
+        set { defaults.set(newValue, forKey: Key.selectionInstanceDelay); notify() }
+    }
+
+    var selectionInstanceCaseSensitive: Bool {
+        get { defaults.bool(forKey: Key.selectionInstanceCaseSensitive) }
+        set { defaults.set(newValue, forKey: Key.selectionInstanceCaseSensitive); notify() }
     }
 
     /// 回车时按语言规则加减缩进（关闭时只沿用当前行缩进）
