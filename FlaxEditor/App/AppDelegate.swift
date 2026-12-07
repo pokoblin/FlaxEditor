@@ -133,6 +133,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return index < tabs.count ? index : nil
     }
 
+    // MARK: 快速打开（不在项目窗口时）：在已打开的标签中搜索
+
+    private var openTabWindows: [String: NSWindow] = [:]
+    private lazy var tabSearch = QuickOpenPanelController(
+        placeholder: String(localized: "Search open tabs"),
+        status: { String(localized: "\($0) tabs") },
+        onOpen: { [weak self] label in self?.openTabWindows[label]?.makeKeyAndOrderFront(nil) })
+
+    /// ⌘P 的默认处理（项目窗口里由 ProjectWindowController 搜索文件夹中的文件）
+    @objc func quickOpen(_ sender: Any?) {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return NSSound.beep() }
+        let windows = Self.documentWindows()
+        // 当前标签排在最后，回车默认切到最近用过的另一个
+        let ordered = windows.filter { $0 !== window } + windows.filter { $0 === window }
+        var labels: [String] = []
+        openTabWindows = [:]
+        for tabWindow in ordered {
+            guard let document = tabWindow.windowController?.document as? NSDocument else { continue }
+            var label: String = document.fileURL.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? (document.displayName ?? "")
+            var number = 2
+            while openTabWindows[label] != nil { label = "\(label) (\(number))"; number += 1 }
+            openTabWindows[label] = tabWindow
+            labels.append(label)
+        }
+        tabSearch.files = labels
+        tabSearch.show(attachedTo: window)
+    }
+
+    /// 独立窗口（及其系统标签），按最近使用的顺序
+    private static func documentWindows() -> [NSWindow] {
+        // 没选中的系统标签不在 orderedWindows 里：按窗口顺序展开各自的标签组，最后补上其余的
+        var result: [NSWindow] = []
+        for window in NSApp.orderedWindows + NSApp.windows {
+            for member in [window] + (window.tabbedWindows ?? [])
+            where member.windowController is DocumentWindowController && !result.contains(member) {
+                result.append(member)
+            }
+        }
+        return result
+    }
+
     @objc func showHelp(_ sender: Any?) {
         if let url = URL(string: "https://github.com/pokoblin/FlaxEditor#readme") { NSWorkspace.shared.open(url) }
     }
@@ -180,6 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(closeTabOrWindow(_:)):
             menuItem.title = String(localized: "Close")
             return NSApp.keyWindow != nil || NSApp.mainWindow != nil
+        case #selector(quickOpen(_:)):
+            return !Self.documentWindows().isEmpty
         case #selector(selectTabByNumber(_:)):
             return NSApp.keyWindow.flatMap { Self.systemTabIndex(menuItem.tag, in: $0) } != nil
         case #selector(togglePreviewTabs(_:)):

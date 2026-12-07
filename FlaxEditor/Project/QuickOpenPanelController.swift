@@ -1,7 +1,7 @@
 import AppKit
 import EditorCore
 
-/// ⌘P 快速打开：模糊匹配项目文件
+/// ⌘P 快速打开：模糊匹配项目文件（不在项目窗口时匹配已打开的标签）
 final class QuickOpenPanelController {
     private struct Item {
         let path: String
@@ -10,7 +10,7 @@ final class QuickOpenPanelController {
 
     private static let maxResults = 200
 
-    private let palette = PalettePanelController(placeholder: String(localized: "Search by file name"))
+    private let palette: PalettePanelController
     private var items: [Item] = []
 
     /// 项目文件（相对路径）；nil 表示仍在扫描
@@ -18,13 +18,16 @@ final class QuickOpenPanelController {
         didSet { palette.reload() }
     }
 
-    init(onOpen: @escaping (String) -> Void) {
+    init(placeholder: String = String(localized: "Search by file name"),
+         status: ((Int) -> String)? = nil, onOpen: @escaping (String) -> Void) {
+        palette = PalettePanelController(placeholder: placeholder)
         palette.rowsProvider = { [unowned self] query in
             self.items = self.match(query)
             return self.items.map { PaletteRow(title: Self.title(for: $0), detail: nil) }
         }
         palette.statusProvider = { [unowned self] in
-            self.files.map { String(localized: "\($0.count) files") } ?? String(localized: "Scanning files…")
+            guard let files = self.files else { return String(localized: "Scanning files…") }
+            return status?(files.count) ?? String(localized: "\(files.count) files")
         }
         palette.onChoose = { [unowned self] index in onOpen(self.items[index].path) }
     }

@@ -53,7 +53,8 @@ enum MainMenu {
         menu.addItem(item(String(localized: "New Window"), #selector(AppDelegate.newWindow(_:)), "n", [.command, .shift]))
         menu.addItem(item(String(localized: "Open…"), #selector(NSDocumentController.openDocument(_:)), "o"))
         menu.addItem(item(String(localized: "Open Folder…"), #selector(DocumentController.openFolder(_:)), "o", [.command, .option]))
-        menu.addItem(item(String(localized: "Quick Open…"), #selector(ProjectWindowController.quickOpen(_:)), "o", [.command, .shift]))
+        menu.addItem(item(String(localized: "Quick Open…"), #selector(ProjectWindowController.quickOpen(_:)), "p"))
+        menu.addItem(hiddenAlternate(String(localized: "Quick Open (Xcode Shortcut)"), #selector(ProjectWindowController.quickOpen(_:)), "o", [.command, .shift]))
 
         let recent = NSMenuItem(title: String(localized: "Open Recent"), action: nil, keyEquivalent: "")
         let recentMenu = NSMenu(title: String(localized: "Open Recent"))
@@ -76,7 +77,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Revert to Saved"), #selector(NSDocument.revertToSaved(_:))))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Page Setup…"), #selector(NSDocument.runPageLayout(_:))))
-        menu.addItem(item(String(localized: "Print…"), #selector(NSDocument.printDocument(_:)), "p"))
+        menu.addItem(item(String(localized: "Print…"), #selector(NSDocument.printDocument(_:)), "p", [.command, .option]))
         return menu
     }
 

@@ -731,6 +731,28 @@
         }
       }
     },
+    "%lld tabs": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個のタブ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個標籤頁"
+          }
+        }
+      }
+    },
     "(Cleared)": {
       "localizations": {
         "zh-Hans": {
@@ -7548,6 +7570,28 @@
         }
       }
     },
+    "Quick Open (Xcode Shortcut)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クイックオープン（Xcode のショートカット）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速打开（Xcode 快捷键）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速打開（Xcode 快速鍵）"
+          }
+        }
+      }
+    },
     "Quick Open…": {
       "localizations": {
         "zh-Hans": {
@@ -8512,6 +8556,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜尋指令或按鍵"
+          }
+        }
+      }
+    },
+    "Search open tabs": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いているタブを検索"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索已打开的标签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜尋已打開的標籤頁"
           }
         }
       }

@@ -34,7 +34,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Themes color functions, properties, constants, operators and punctuation separately
 
 **Projects**
-- Open a folder: file tree that follows changes on disk, quick open (⇧⌘O), search across the folder (⇧⌘F), including unsaved edits
+- Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
 - Quit with ⌘Q at any time without save prompts: the next launch restores every window, tab, cursor and scroll position, sidebar state, and the contents of untitled documents and unsaved changes (Settings › General › On launch: Restore previous windows, the default)
 - Outline of the current file in the sidebar, Go to Symbol (⌃6)
@@ -126,11 +126,11 @@ The project uses folder-synchronized groups, so new source files need no project
 | | |
 | --- | --- |
 | ⇧⌘P | Command Palette |
-| ⇧⌘O | Quick Open |
+| ⌘P | Quick Open: files in the folder; outside a project window, the open tabs |
 | ⌥⌘O | Open Folder |
 | ⌘T / ⇧⌘N | New Tab / New Window |
 | ⌥⌘S | Save All |
-| ⌘P | Print |
+| ⌥⌘P | Print |
 | ⇧⌘F | Find in Folder |
 | ⌘F / ⌥⌘F | Find / Find and Replace |
 | ⌘G / ⇧⌘G | Find Next / Previous |
@@ -164,7 +164,7 @@ The project uses folder-synchronized groups, so new source files need no project
 
 Every shortcut can be changed in **Settings › Shortcuts**.
 
-Changed in 1.0.1: following Xcode and the rest of macOS, ⌘P is Print, Quick Open moved from ⌘P to ⇧⌘O and Open Folder from ⇧⌘O to ⌥⌘O. The old keys can be set again in Settings › Shortcuts.
+Open Folder is ⌥⌘O since 1.0.1; Quick Open also answers to Xcode's ⇧⌘O.
 
 ## 1.0.0
 
@@ -190,6 +190,7 @@ FlaxEditor 1.0.0 is the first stable release. It brings together everything buil
 - [x] 0.14.2 — New app icon (A2 Graphite)
 - [x] 1.0.0 — First stable release
 - [x] 1.0.1 — Standard macOS shortcuts: New Tab, New Window, Save All, Print, Jump to Selection, subword movement and more
+- [x] 1.0.2 — ⌘P Quick Open searches the open tabs outside project windows; Print moves to ⌥⌘P
 - [ ] Split editors
 
 ## License
