@@ -98,20 +98,33 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 
 ## 效能
 
-與 CotEditor 7.2.0 的比較，測試機為 MacBook Pro（M4 Pro，24 GB），macOS 27.2.1，2026 年 12 月。每格為 FlaxEditor / CotEditor，取 5 次的中位數（50 MB 檔案為 3 次）。數值越小越好。
+與 CotEditor 7.2.0 的比較，測試機為 MacBook Pro（M4 Pro，24 GB），macOS 27.2.1，2026 年 12 月。每個數值取 5 次的中位數（50 MB 檔案為 3 次）。數值越小越好。
 
-| 測試 | 視窗出現（ms） | 穩定（s） | 記憶體（MB） |
-| --- | ---: | ---: | ---: |
-| 不帶檔案啟動 | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
-| 4 KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
-| 1 MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
-| 10 MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
-| 50 MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
-| 1 MB 純文字 | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
-| 10 MB 純文字 | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
-| 50 MB 純文字 | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/performance-dark.svg">
+  <img src="docs/benchmarks/performance-light.svg" alt="開啟 1、10、50 MB 檔案時的穩定時間與記憶體" width="880">
+</picture>
 
-App 大小：22 MB / 136 MB。
+| 測試 | 應用程式 | 視窗出現（ms） | 穩定（s） | 記憶體（MB） |
+| --- | --- | ---: | ---: | ---: |
+| 不帶檔案啟動 | FlaxEditor | 300 | 0.35 | 44 |
+|  | CotEditor | 388 | 0.63 | 49 |
+| 4 KB Swift | FlaxEditor | 360 | 1.10 | 76 |
+|  | CotEditor | 938 | 1.98 | 87 |
+| 1 MB Swift | FlaxEditor | 376 | 1.27 | 110 |
+|  | CotEditor | 952 | 1.87 | 141 |
+| 10 MB Swift | FlaxEditor | 447 | 1.83 | 237 |
+|  | CotEditor | 1046 | 10.12 | 633 |
+| 50 MB Swift | FlaxEditor | 687 | 7.44 | 509 |
+|  | CotEditor | 1390 | 141.38 | 3143 |
+| 1 MB 純文字 | FlaxEditor | 381 | 0.98 | 54 |
+|  | CotEditor | 424 | 1.45 | 76 |
+| 10 MB 純文字 | FlaxEditor | 405 | 0.97 | 75 |
+|  | CotEditor | 498 | 1.51 | 187 |
+| 50 MB 純文字 | FlaxEditor | 585 | 1.07 | 181 |
+|  | CotEditor | 781 | 1.82 | 410 |
+
+App 大小：FlaxEditor 22 MB，CotEditor 136 MB。
 
 - **視窗出現**指從發出啟動請求到文件視窗顯示在螢幕上的時間。**穩定**一直計到 CPU 使用率回落到閒置，包括載入、排版和語法高亮。**記憶體**是那一刻的實體記憶體用量，與「活動監視器」中的數值一致。
 - 每項測試都以預設設定重新啟動 App。程式碼檔案是 FlaxEditor 自己的 Swift 原始碼重複拼接到指定大小，純文字是產生的英文段落。

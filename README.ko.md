@@ -98,20 +98,33 @@ FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니
 
 ## 성능
 
-CotEditor 7.2.0과의 비교입니다. 측정 환경은 MacBook Pro(M4 Pro, 24GB), macOS 27.2.1, 2026년 12월입니다. 각 칸은 FlaxEditor / CotEditor이며 5회 측정의 중앙값입니다(50MB 파일은 3회). 값이 작을수록 좋습니다.
+CotEditor 7.2.0과의 비교입니다. 측정 환경은 MacBook Pro(M4 Pro, 24GB), macOS 27.2.1, 2026년 12월입니다. 각 값은 5회 측정의 중앙값입니다(50MB 파일은 3회). 값이 작을수록 좋습니다.
 
-| 테스트 | 윈도우 표시(ms) | 안정화(s) | 메모리(MB) |
-| --- | ---: | ---: | ---: |
-| 파일 없이 실행 | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
-| 4KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
-| 1MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
-| 10MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
-| 50MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
-| 1MB 일반 텍스트 | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
-| 10MB 일반 텍스트 | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
-| 50MB 일반 텍스트 | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/performance-dark.svg">
+  <img src="docs/benchmarks/performance-light.svg" alt="1·10·50 MB 파일을 열 때의 안정화 시간과 메모리" width="880">
+</picture>
 
-앱 크기: 22MB / 136MB.
+| 테스트 | 앱 | 윈도우 표시(ms) | 안정화(s) | 메모리(MB) |
+| --- | --- | ---: | ---: | ---: |
+| 파일 없이 실행 | FlaxEditor | 300 | 0.35 | 44 |
+|  | CotEditor | 388 | 0.63 | 49 |
+| 4KB Swift | FlaxEditor | 360 | 1.10 | 76 |
+|  | CotEditor | 938 | 1.98 | 87 |
+| 1MB Swift | FlaxEditor | 376 | 1.27 | 110 |
+|  | CotEditor | 952 | 1.87 | 141 |
+| 10MB Swift | FlaxEditor | 447 | 1.83 | 237 |
+|  | CotEditor | 1046 | 10.12 | 633 |
+| 50MB Swift | FlaxEditor | 687 | 7.44 | 509 |
+|  | CotEditor | 1390 | 141.38 | 3143 |
+| 1MB 일반 텍스트 | FlaxEditor | 381 | 0.98 | 54 |
+|  | CotEditor | 424 | 1.45 | 76 |
+| 10MB 일반 텍스트 | FlaxEditor | 405 | 0.97 | 75 |
+|  | CotEditor | 498 | 1.51 | 187 |
+| 50MB 일반 텍스트 | FlaxEditor | 585 | 1.07 | 181 |
+|  | CotEditor | 781 | 1.82 | 410 |
+
+앱 크기: FlaxEditor 22MB, CotEditor 136MB.
 
 - **윈도우 표시**는 실행 요청부터 문서 윈도우가 화면에 나타날 때까지의 시간입니다. **안정화**는 CPU 사용률이 유휴 상태로 돌아올 때까지로, 불러오기, 레이아웃, 구문 강조를 포함합니다. **메모리**는 그 시점의 물리 메모리 사용량으로, 활성 상태 보기의 값과 같습니다.
 - 모든 테스트는 기본 설정으로 앱을 새로 실행합니다. 코드 파일은 FlaxEditor 자체의 Swift 소스를 크기에 맞게 반복한 것이고, 일반 텍스트는 생성한 영어 문장입니다.

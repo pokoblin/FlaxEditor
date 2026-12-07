@@ -98,20 +98,33 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ## Performances
 
-FlaxEditor face à CotEditor 7.2.0 sur un MacBook Pro (M4 Pro, 24 Go) sous macOS 27.2.1, décembre 2026. Chaque case indique FlaxEditor / CotEditor, médiane de 5 essais (3 pour les fichiers de 50 Mo). Plus c’est bas, mieux c’est.
+FlaxEditor face à CotEditor 7.2.0 sur un MacBook Pro (M4 Pro, 24 Go) sous macOS 27.2.1, décembre 2026. Chaque valeur est la médiane de 5 essais (3 pour les fichiers de 50 Mo). Plus c’est bas, mieux c’est.
 
-| Test | Fenêtre affichée (ms) | Stabilisé (s) | Mémoire (Mo) |
-| --- | ---: | ---: | ---: |
-| Lancement sans fichier | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
-| 4 Ko Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
-| 1 Mo Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
-| 10 Mo Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
-| 50 Mo Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
-| 1 Mo texte brut | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
-| 10 Mo texte brut | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
-| 50 Mo texte brut | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/performance-dark.svg">
+  <img src="docs/benchmarks/performance-light.svg" alt="Temps jusqu’au repos et mémoire à l’ouverture de fichiers de 1, 10 et 50 Mo" width="880">
+</picture>
 
-Taille de l’app : 22 Mo / 136 Mo.
+| Test | App | Fenêtre affichée (ms) | Stabilisé (s) | Mémoire (Mo) |
+| --- | --- | ---: | ---: | ---: |
+| Lancement sans fichier | FlaxEditor | 300 | 0.35 | 44 |
+|  | CotEditor | 388 | 0.63 | 49 |
+| 4 Ko Swift | FlaxEditor | 360 | 1.10 | 76 |
+|  | CotEditor | 938 | 1.98 | 87 |
+| 1 Mo Swift | FlaxEditor | 376 | 1.27 | 110 |
+|  | CotEditor | 952 | 1.87 | 141 |
+| 10 Mo Swift | FlaxEditor | 447 | 1.83 | 237 |
+|  | CotEditor | 1046 | 10.12 | 633 |
+| 50 Mo Swift | FlaxEditor | 687 | 7.44 | 509 |
+|  | CotEditor | 1390 | 141.38 | 3143 |
+| 1 Mo texte brut | FlaxEditor | 381 | 0.98 | 54 |
+|  | CotEditor | 424 | 1.45 | 76 |
+| 10 Mo texte brut | FlaxEditor | 405 | 0.97 | 75 |
+|  | CotEditor | 498 | 1.51 | 187 |
+| 50 Mo texte brut | FlaxEditor | 585 | 1.07 | 181 |
+|  | CotEditor | 781 | 1.82 | 410 |
+
+Taille de l’app : FlaxEditor 22 Mo, CotEditor 136 Mo.
 
 - **Fenêtre affichée** : temps entre la demande de lancement et l’apparition de la fenêtre du document. **Stabilisé** : jusqu’au retour du processeur au repos, chargement, mise en page et coloration syntaxique compris. **Mémoire** : empreinte mémoire physique à ce moment, comme dans le Moniteur d’activité.
 - Chaque test relance l’app avec les réglages par défaut. Les fichiers de code sont les sources Swift de FlaxEditor répétées jusqu’à la taille voulue ; le texte brut est de la prose générée.

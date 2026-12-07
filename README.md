@@ -98,20 +98,33 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ## Performance
 
-FlaxEditor against CotEditor 7.2.0 on a MacBook Pro (M4 Pro, 24 GB) with macOS 27.2.1, December 2026. Each cell is FlaxEditor / CotEditor, the median of 5 runs (3 for the 50 MB files). Lower is better.
+FlaxEditor against CotEditor 7.2.0 on a MacBook Pro (M4 Pro, 24 GB) with macOS 27.2.1, December 2026. Each value is the median of 5 runs (3 for the 50 MB files). Lower is better.
 
-| Test | Window shown (ms) | Settled (s) | Memory (MB) |
-| --- | ---: | ---: | ---: |
-| Launch without a file | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
-| 4 KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
-| 1 MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
-| 10 MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
-| 50 MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
-| 1 MB plain text | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
-| 10 MB plain text | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
-| 50 MB plain text | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/performance-dark.svg">
+  <img src="docs/benchmarks/performance-light.svg" alt="Settled time and memory when opening 1, 10 and 50 MB files" width="880">
+</picture>
 
-App size: 22 MB / 136 MB.
+| Test | App | Window shown (ms) | Settled (s) | Memory (MB) |
+| --- | --- | ---: | ---: | ---: |
+| Launch without a file | FlaxEditor | 300 | 0.35 | 44 |
+|  | CotEditor | 388 | 0.63 | 49 |
+| 4 KB Swift | FlaxEditor | 360 | 1.10 | 76 |
+|  | CotEditor | 938 | 1.98 | 87 |
+| 1 MB Swift | FlaxEditor | 376 | 1.27 | 110 |
+|  | CotEditor | 952 | 1.87 | 141 |
+| 10 MB Swift | FlaxEditor | 447 | 1.83 | 237 |
+|  | CotEditor | 1046 | 10.12 | 633 |
+| 50 MB Swift | FlaxEditor | 687 | 7.44 | 509 |
+|  | CotEditor | 1390 | 141.38 | 3143 |
+| 1 MB plain text | FlaxEditor | 381 | 0.98 | 54 |
+|  | CotEditor | 424 | 1.45 | 76 |
+| 10 MB plain text | FlaxEditor | 405 | 0.97 | 75 |
+|  | CotEditor | 498 | 1.51 | 187 |
+| 50 MB plain text | FlaxEditor | 585 | 1.07 | 181 |
+|  | CotEditor | 781 | 1.82 | 410 |
+
+App size: FlaxEditor 22 MB, CotEditor 136 MB.
 
 - **Window shown** is the time from the launch request until the document window is on screen. **Settled** runs until CPU use drops to idle, so it includes loading, layout and syntax highlighting. **Memory** is the physical footprint at that point, as in Activity Monitor.
 - Every test starts the app fresh with default settings. The code files are FlaxEditor’s own Swift sources repeated to size; the plain text is generated prose.
