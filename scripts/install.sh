@@ -24,6 +24,8 @@ xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Rel
 
 rm -rf "$DEST"
 ditto "$BUILT" "$DEST"
+# 更新修改时间并重新注册，Finder 和程序坞才会换掉缓存里的旧图标
+touch "$DEST"
 "$LSREGISTER" -f "$DEST"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$DEST/Contents/Info.plist")
