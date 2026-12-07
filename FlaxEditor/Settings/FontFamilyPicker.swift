@@ -5,8 +5,10 @@ import EditorCore
 final class FontFamilyPicker: NSButton {
     static let systemTitle = String(localized: "System Monospaced (SF Mono)")
 
-    /// 选中后回调；nil 表示系统等宽字体
+    /// 选中后回调；nil 表示默认字体（nilTitle）
     var onSelect: ((String?) -> Void)?
+    /// 列表第一项（nil）的名字
+    let nilTitle: String
 
     /// 当前字体族（nil 为系统等宽字体）
     var selection: String? {
@@ -22,7 +24,8 @@ final class FontFamilyPicker: NSButton {
     }()
 
     private lazy var list: FontListViewController = {
-        let list = FontListViewController()
+        let list = FontListViewController(nilTitle: nilTitle, monospacedOnlyKey: monospacedOnlyKey,
+                                          monospacedOnlyDefault: monospacedOnlyDefault)
         list.onSelect = { [weak self] family in
             guard let self else { return }
             self.popover.performClose(nil)
@@ -33,7 +36,15 @@ final class FontFamilyPicker: NSButton {
         return list
     }()
 
-    init() {
+    private let monospacedOnlyKey: String
+    private let monospacedOnlyDefault: Bool
+
+    /// nilTitle：默认字体的名字；monospacedOnlyKey、monospacedOnlyDefault：“只列出等宽字体”记在哪个键、默认是否勾选
+    init(nilTitle: String = FontFamilyPicker.systemTitle, monospacedOnlyKey: String = FontListViewController.monospacedOnlyKey,
+         monospacedOnlyDefault: Bool = true) {
+        self.nilTitle = nilTitle
+        self.monospacedOnlyKey = monospacedOnlyKey
+        self.monospacedOnlyDefault = monospacedOnlyDefault
         super.init(frame: .zero)
         bezelStyle = .push
         setButtonType(.momentaryPushIn)
@@ -52,7 +63,7 @@ final class FontFamilyPicker: NSButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func updateTitle() {
-        let name = selection ?? Self.systemTitle
+        let name = selection ?? nilTitle
         let font = selection.map { FontListViewController.previewFont($0, size: NSFont.systemFontSize) }
             ?? .systemFont(ofSize: NSFont.systemFontSize)
         attributedTitle = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: NSColor.controlTextColor])
@@ -84,8 +95,21 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
     private let monospacedOnly = NSButton(checkboxWithTitle: String(localized: "Monospaced fonts only"), target: nil, action: nil)
     private var candidates: [String?] = []
     private(set) var shown: [String?] = []
+    private let nilTitle: String
+    private let monospacedOnlyKey: String
+    private let monospacedOnlyDefault: Bool
 
-    private static let monospacedOnlyKey = "fontPickerMonospacedOnly"
+    static let monospacedOnlyKey = "fontPickerMonospacedOnly"
+
+    init(nilTitle: String, monospacedOnlyKey: String, monospacedOnlyDefault: Bool) {
+        self.nilTitle = nilTitle
+        self.monospacedOnlyKey = monospacedOnlyKey
+        self.monospacedOnlyDefault = monospacedOnlyDefault
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     private static var previewFonts: [String: NSFont] = [:]
 
     /// 用字体本身显示名字；取不到或字体不含拉丁字母时用系统字体
@@ -132,7 +156,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
 
         monospacedOnly.controlSize = .small
         monospacedOnly.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        monospacedOnly.state = (UserDefaults.standard.object(forKey: Self.monospacedOnlyKey) as? Bool ?? true) ? .on : .off
+        monospacedOnly.state = (UserDefaults.standard.object(forKey: monospacedOnlyKey) as? Bool ?? monospacedOnlyDefault) ? .on : .off
         monospacedOnly.target = self
         monospacedOnly.action = #selector(monospacedOnlyChanged(_:))
         monospacedOnly.translatesAutoresizingMaskIntoConstraints = false
@@ -204,7 +228,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
         } else {
             let names = candidates.compactMap { $0 }
             var matched: [String?] = FontFamilyFilter.filter(names, query: query)
-            if !FontFamilyFilter.filter([FontFamilyPicker.systemTitle], query: query).isEmpty { matched.insert(nil, at: 0) }
+            if !FontFamilyFilter.filter([nilTitle], query: query).isEmpty { matched.insert(nil, at: 0) }
             shown = matched
         }
         table.reloadData()
@@ -220,7 +244,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
     }
 
     @objc private func monospacedOnlyChanged(_ sender: NSButton) {
-        UserDefaults.standard.set(sender.state == .on, forKey: Self.monospacedOnlyKey)
+        UserDefaults.standard.set(sender.state == .on, forKey: monospacedOnlyKey)
         reloadCandidates()
         view.window?.makeFirstResponder(searchField)
     }
@@ -281,7 +305,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
         let family = shown[row]
         var font = family.map { Self.previewFont($0) } ?? .systemFont(ofSize: 13)
         if family == current { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
-        cell.textField?.stringValue = family ?? FontFamilyPicker.systemTitle
+        cell.textField?.stringValue = family ?? nilTitle
         cell.textField?.font = font
         return cell
     }

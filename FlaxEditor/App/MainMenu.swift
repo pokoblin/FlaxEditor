@@ -76,6 +76,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Move To…"), #selector(NSDocument.move(_:))))
         menu.addItem(item(String(localized: "Revert to Saved"), #selector(NSDocument.revertToSaved(_:))))
         menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Export as PDF…"), #selector(EditorViewController.exportMarkdownPDF(_:))))
         menu.addItem(item(String(localized: "Page Setup…"), #selector(NSDocument.runPageLayout(_:))))
         menu.addItem(item(String(localized: "Print…"), #selector(NSDocument.printDocument(_:)), "p", [.command, .option]))
         return menu

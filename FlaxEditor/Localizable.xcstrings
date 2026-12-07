@@ -1567,6 +1567,28 @@
         }
       }
     },
+    "Body Font:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正文字体："
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本文フォント："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內文字體："
+          }
+        }
+      }
+    },
     "Brackets": {
       "localizations": {
         "zh-Hans": {
@@ -2290,6 +2312,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉最後一個標籤頁時關閉專案視窗"
+          }
+        }
+      }
+    },
+    "Code Font:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码字体："
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードフォント："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "程式碼字體："
           }
         }
       }
@@ -3887,6 +3931,28 @@
         }
       }
     },
+    "Export as PDF…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出为 PDF…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF として書き出す…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸出為 PDF…"
+          }
+        }
+      }
+    },
     "Exported from FlaxEditor %@": {
       "localizations": {
         "zh-Hans": {
@@ -4477,6 +4543,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "字體"
+          }
+        }
+      }
+    },
+    "Font Size:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字号："
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォントサイズ："
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字級："
           }
         }
       }
@@ -8563,6 +8651,28 @@
         }
       }
     },
+    "Same as Editor": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与编辑器相同"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エディタと同じ"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與編輯器相同"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "zh-Hans": {
@@ -10121,6 +10231,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "語法突顯"
+          }
+        }
+      }
+    },
+    "System Font": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统字体"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムフォント"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統字體"
           }
         }
       }

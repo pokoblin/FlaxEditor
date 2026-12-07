@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import EditorCore
 
 /// Markdown 预览：右侧分栏、三种显示方式、与编辑器双向同步滚动
@@ -34,11 +35,42 @@ extension EditorViewController: NSSplitViewDelegate {
         switch menuItem.action {
         case #selector(cycleMarkdownPreview(_:)):
             return isMarkdown
+        case #selector(exportMarkdownPDF(_:)):
+            return isMarkdown
         case #selector(changeMarkdownPreviewMode(_:)):
             menuItem.state = isMarkdown && MarkdownPreviewMode.allCases.firstIndex(of: previewMode) == menuItem.tag ? .on : .off
             return isMarkdown
         default:
             return nil
+        }
+    }
+
+    /// 文件 › 导出为 PDF…（预览里的按钮和右键菜单也走这里）：默认存到文档所在文件夹
+    @objc func exportMarkdownPDF(_ sender: Any?) {
+        guard isMarkdown, let window = view.window else { return NSSound.beep() }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        let name = (document.displayName as NSString).deletingPathExtension
+        panel.nameFieldStringValue = (name.isEmpty ? document.displayName : name) + ".pdf"
+        if let url = document.fileURL { panel.directoryURL = url.deletingLastPathComponent() }
+        let accessory = PDFExportOptionsView(options: .saved)
+        panel.accessoryView = accessory
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let url = panel.url else { return }
+            let options = accessory.options
+            options.save()
+            MarkdownPDFExporter.export(text: self.document.textStorage.string, documentURL: self.document.fileURL,
+                                       title: name.isEmpty ? self.document.displayName : name, to: url,
+                                       options: options) { [weak self] error in
+                guard let error else { return }
+                if let window = self?.view.window {
+                    self?.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
+                } else {
+                    NSApp.presentError(error)
+                }
+            }
         }
     }
 
@@ -94,6 +126,7 @@ extension EditorViewController: NSSplitViewDelegate {
                 self.syncPreviewToEditor()
             }
             preview.onOpenMarkdown = { [weak self] url in self?.openLinkedDocument(url) }
+            preview.onExportPDF = { [weak self] in self?.exportMarkdownPDF(nil) }
             markdownPreview = preview
             splitView.addArrangedSubview(preview.view)
             preview.setText(document.textStorage.string, immediately: true)

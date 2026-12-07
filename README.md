@@ -38,6 +38,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Rendered with swift-markdown (GitHub tables, task lists, strikethrough, alerts, bare links); code blocks use the same tree-sitter highlighting and theme colors as the editor, and the page follows the theme's light or dark colors
 - Updates 200 ms after typing stops, replacing only the changed blocks; the editor and the preview scroll together by source line
 - No page scripts; remote images stay off until Settings › Editor › Markdown Preview turns them on; local images by relative path show up; web links open in the browser, links to other `.md` files open in the editor
+- File › Export as PDF… (also a button in the preview's top-right corner and its context menu): paginated to the Page Setup paper size in light colors, with chosen body and code fonts and size, bookmarks for headings, page numbers and clickable links; saved next to the document by default
 
 **Projects**
 - Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
@@ -173,6 +174,10 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 
 Open Folder is ⌥⌘O since 1.0.1; Quick Open also answers to Xcode's ⇧⌘O.
 
+## 1.2.0
+
+Export Markdown as PDF from the File menu or the preview: paginated, light colors, custom fonts and size, heading bookmarks and page numbers.
+
 ## 1.1.0
 
 Markdown preview: a WebKit pane beside the editor with three modes (⇧⌘V), tree-sitter highlighted code blocks in the editor's theme, incremental updates and two-way scroll sync. Scripts never run in the preview, and remote images load only when enabled.
@@ -203,6 +208,7 @@ FlaxEditor 1.0.0 is the first stable release. It brings together everything buil
 - [x] 1.0.1 — Standard macOS shortcuts: New Tab, New Window, Save All, Print, Jump to Selection, subword movement and more
 - [x] 1.0.2 — ⌘P Quick Open searches the open tabs outside project windows; Print moves to ⌥⌘P
 - [x] 1.1.0 — Markdown preview with split view, synchronized scrolling and theme-matched code highlighting
+- [x] 1.2.0 — Export Markdown as PDF with heading bookmarks, page numbers and custom fonts
 - [ ] Split editors
 
 ## License

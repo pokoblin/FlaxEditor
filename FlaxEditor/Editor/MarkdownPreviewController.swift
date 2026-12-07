@@ -14,6 +14,8 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     var onOpenMarkdown: ((URL) -> Void)?
     /// 内容更新完（可以同步滚动位置了）
     var onContentUpdate: (() -> Void)?
+    /// 预览里的“导出为 PDF…”（右上角按钮、右键菜单）
+    var onExportPDF: (() -> Void)?
 
     private var webView: WKWebView!
     private let schemeHandler = PreviewSchemeHandler()
@@ -53,14 +55,18 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
                                               forMainFrameOnly: true, in: .defaultClient))
         controller.add(WeakScriptMessageHandler(self), contentWorld: .defaultClient, name: "flax")
 
-        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 400), configuration: configuration)
+        let webView = PreviewWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 400), configuration: configuration)
+        webView.onExportPDF = { [weak self] in self?.onExportPDF?() }
         webView.navigationDelegate = self
         webView.allowsMagnification = true
         webView.allowsBackForwardNavigationGestures = false
         webView.setValue(false, forKey: "drawsBackground")
         self.webView = webView
         schemeHandler.page = { [weak self] in self?.pageHTML() ?? "" }
-        view = webView
+        let container = PreviewContainerView(webView: webView)
+        container.exportButton.target = self
+        container.exportButton.action = #selector(exportPDF(_:))
+        view = container
         loadPage()
     }
 
@@ -164,6 +170,10 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         }
     }
 
+    @objc private func exportPDF(_ sender: Any?) {
+        onExportPDF?()
+    }
+
     func focus() {
         view.window?.makeFirstResponder(webView)
     }
@@ -249,8 +259,69 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// 预览的网页视图：右键菜单末尾加“导出为 PDF…”
+private final class PreviewWebView: WKWebView {
+    var onExportPDF: (() -> Void)?
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard onExportPDF != nil else { return }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        let item = NSMenuItem(title: String(localized: "Export as PDF…"), action: #selector(exportPDF(_:)), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+    }
+
+    @objc private func exportPDF(_ sender: Any?) {
+        onExportPDF?()
+    }
+}
+
+/// 预览外层：网页视图铺满，鼠标移进来时右上角显示“导出为 PDF”按钮
+private final class PreviewContainerView: NSView {
+    let exportButton: NSButton
+
+    init(webView: WKWebView) {
+        let image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "Export as PDF…"))
+        exportButton = NSButton(image: image ?? NSImage(), target: nil, action: nil)
+        super.init(frame: webView.frame)
+        webView.autoresizingMask = [.width, .height]
+        webView.frame = bounds
+        addSubview(webView)
+        exportButton.bezelStyle = .recessed
+        exportButton.showsBorderOnlyWhileMouseInside = true
+        exportButton.toolTip = String(localized: "Export as PDF…")
+        exportButton.alphaValue = 0
+        exportButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(exportButton)
+        NSLayoutConstraint.activate([
+            exportButton.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            exportButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+        ])
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func mouseEntered(with event: NSEvent) {
+        setButtonVisible(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        setButtonVisible(false)
+    }
+
+    private func setButtonVisible(_ visible: Bool) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.15
+            exportButton.animator().alphaValue = visible ? 1 : 0
+        }
+    }
+}
+
 /// flaxpreview://local/<路径>：页面本身由 page 生成，其余按路径读本地文件（图片等）
-private final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
+final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     var page: (() -> String)?
     private var stopped = Set<ObjectIdentifier>()
 
