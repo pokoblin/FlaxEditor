@@ -1,171 +1,146 @@
-# FlaxEditor
+<p align="center">
+  <img src="design/AppIcon-1024.png" width="128" alt="FlaxEditor icon">
+</p>
 
-自用的轻量 macOS 文本编辑器（AppKit + TextKit 1，紧凑工具风）。
+<h1 align="center">FlaxEditor</h1>
 
-## 路线
-- [x] v0.1 能用：NSDocument + NSTextView、行号、编码/换行符识别与切换、查找替换（含正则）、主题
-- [x] v0.2 项目：打开文件夹、侧栏文件树 + 监听、快速打开、文件夹内搜索
-- [x] v0.3 批量操作：行排序 / 去重 / 反转 / 移动 / 合并 / 过滤等纯函数层 + 命令面板
-- [x] v0.4 高亮：JSON 正则语法定义（21 种语言）、后台分词、⌘/ 注释、⌘] ⌘[ 缩进（tree-sitter 暂不接）
-- [x] v0.5 大文件性能（增量行索引、查找延后刷新）、Shell 过滤选区、大纲（侧栏 + ⌃6）
-- [x] v0.6 多光标 / 列选择、代码片段
-- [x] v0.7 括号配对高亮与跳转、自动补全括号 / 引号、按语言智能缩进、代码折叠
-- [x] v0.8 打开文件标签栏（预览标签、最近使用切换、重新打开、按项目恢复会话），文件夹搜索包含未保存的改动
-- [x] v0.9 设置窗口（通用 / 编辑器 / 外观 / 语法 / 快捷键），自定义主题与语法文件夹，不可见字符、行高、保存前整理
-- [x] v0.9.1 内置 14 套常见配色，字体下拉框可输入筛选，字重 100–900
-- [x] v0.10 单词自动补全（当前文档、语言词表、同窗口其他标签、代码片段）
-- [x] v0.11 缩进参考线、自定义快捷键、设置导入导出 / 恢复默认
-- [x] v0.11.1 高亮选中文本的其他实例
-- [ ] 之后候选：分栏编辑、tree-sitter
+<p align="center">
+  A lightweight, native text editor for macOS, built with AppKit and TextKit&nbsp;1.<br>
+  English · 日本語 · 简体中文 · 繁體中文
+</p>
 
-## 快捷键（项目）
-- ⇧⌘O 打开文件夹　⌘P 快速打开　⇧⌘F 在文件夹中查找（已打开且未保存的文件搜编辑器里的内容）　⌃⌘S 显示/隐藏侧栏
-- 侧栏「文件 / 大纲 / 搜索」：大纲随光标高亮所在项，点击跳转
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
-## 设置（⌘,）
-- 改动即时生效，没有「应用」按钮；菜单里的开关（自动换行、行号、不可见字符、主题等）与设置窗口同步
-- 通用：启动时新建空白文档 / 恢复上次的窗口（项目文件夹和独立文件，项目里的标签按会话恢复）/ 什么都不做；
-  预览标签、关闭最后一个标签时关窗口；新文档的编码和换行符；非 UTF-8 文件是否优先按 GB18030 解读
-- 编辑器：字体（点字体按钮弹出列表，输入即筛选，不区分大小写，支持中间匹配和按词首的模糊匹配，↑↓ 回车选择、Esc 关闭；
-  列表底部可切换只列等宽字体）、
-  字重（100–900，字体族里没有所选字重时用最接近的并在旁边注明）、字号、行高倍数（1.0–2.0，文字在行内居中）、Tab 宽度、
-  用空格还是制表符缩进（可按文件已有缩进自动判断；用空格时 Tab 键补到下一个制表位）、自动换行、行号、高亮当前行、
-  不可见字符（空格 ·、制表符 →、换行 ¬、不换行空格 °、全角空格 □，⌥⌘I）、缩进参考线、自动补全括号、智能缩进、
-  保存时删除行尾空白 / 确保文末换行（只在 ⌘S、另存为时，一步撤销；自动保存不改文本）
-- 内置配色：Paper、Night，以及 One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox Dark、Catppuccin Mocha、
-  Solarized Dark、GitHub Dark、GitHub Light、Solarized Light、One Light、Catppuccin Latte、Classic Light
-  （放在 `Packages/EditorCore/Sources/EditorCore/Themes/*.json`，与自定义主题同格式；来源与许可见 THIRD_PARTY_NOTICES.md）
-- 外观：主题列表带配色预览，点一下即切换；「跟随系统外观」时分别指定浅色和深色主题。
-  复制为新主题、导入 / 导出 JSON、删除（移到废纸篓）；自定义主题可逐项改颜色（立即写回文件）。
-  主题文件放在 `~/Library/Application Support/FlaxEditor/Themes/*.json`，改动自动重新读取：
-  `{"name": "…", "appearance": "dark", "colors": {"background": "#1E1F22", "keyword": "#C678DD", …}}`，
-  颜色键：background text selection currentLine lineNumber currentLineNumber findHighlight invisibles bracketHighlight
-  comment string character attribute keyword value command type variable number，缺少的取同深浅的内置主题
-- 语法：语言列表（内置 / 自定义 / 覆盖内置，读取或编译出错的标红并显示原因）、扩展名映射（如 `conf → Shell`，
-  优先于定义里的扩展名，可写完整文件名）。自定义语法放在 `~/Library/Application Support/FlaxEditor/Syntaxes/*.json`，
-  与内置语言同名时覆盖、不同名时新增，文件夹改动自动重新加载；「拷贝内置定义到自定义文件夹」可作修改起点
-- 快捷键：主菜单全部命令（命令、所在菜单、快捷键），可按名称或按键搜索。点快捷键一栏（或选中后按 ↩）录制，
-  按下新的组合键即可（要含 ⌘ / ⌃ / ⌥ 之一，F1–F19 可单独用）；录制时 Esc 取消、⌫ 清除。
-  和其他命令冲突时提示，可选择替换（原命令的快捷键清除）。改过的显示为强调色，可单项或全部恢复默认；
-  改动立即写到菜单上，命令面板跟着更新；存在偏好设置里。不支持 ⌘K ⌘D 这类两段式快捷键
-- 通用 › 设置：导出设置（JSON：全部偏好、自定义快捷键、当前主题，可勾选附带自定义主题 / 语法 / 片段文件）、
-  导入设置（校验格式和版本，认不出或类型不对的字段跳过并列出，附带的文件写回对应文件夹，导入后立即生效）、
-  恢复默认设置（确认后还原全部偏好和快捷键，不删自定义文件）
+![Project window with file tree, tabs and syntax highlighting](docs/screenshots/project-window.png)
 
-## 缩进参考线
-- 每一级缩进处画一条细竖线，光标所在块的那一条颜色深一些；空行沿用上下文的级别，竖线不断开
-- 缩进单位跟随「Tab 宽度」和缩进方式（按文件自动判断时用判断结果）；不足一级的缩进也画第一条线
-- 自动换行的续行不画（续行从行首开始排，线会压在字上）；折叠起来的行不画
-- 「显示 › 显示缩进参考线」或「设置 › 编辑器 › 显示」开关
+FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages, and keeps everything a keystroke away through a command palette — without Electron, plugins or background services.
 
-## 高亮选中文本的其他实例
-- 选中一段文本，停下约 0.25 秒后，文档里其他相同的文本加上圆角底色，状态栏显示「N 处相同」
-- 默认只在选中完整单词时高亮（双击、或拖选正好一个词），规则同 CotEditor：选区首尾都是单词字符、两侧是词边界，
-  只匹配同样是完整单词的位置；只拖了半个词不触发
-- 「设置 › 编辑器 › 相同文本」：总开关（也在「显示」菜单）、只选中单词的一部分也高亮（及最少字符数）、区分大小写、延迟 0.1–1 秒
-- 跨行、超过 200 字符、全是空白的选区不处理；多光标、输入法组字、补全弹出时不处理；编辑文本或改选区立即清除
-- 后台查找、可取消；整篇超过 5000 处时只高亮可见区域附近，滚动时跟着补上
-- 颜色是主题的「相同文本」（selectionInstance），自定义主题没写时取选区色
+## Features
 
-## 标签栏
-- 项目窗口编辑区顶部，每个打开的文件一个标签；同名文件在后面附上能区分的父目录（如 `index.js — a`）。
-  未保存的显示圆点，鼠标悬停显示 ×；点击切换、拖动排序、中键或 × 关闭；右键：关闭 / 关闭其他 / 关闭右侧 / 在 Finder 中显示 / 拷贝路径
-- 预览标签（斜体）：侧栏单击或键盘浏览、点搜索结果时以预览方式打开，下一个预览替换它；双击、编辑或保存后转为固定。
-  ⌘P、⌘O、双击打开的是固定标签。「显示 › 使用预览标签」可关闭
-- ⌘W 关闭标签（没有标签时关闭窗口）、⇧⌘W 关闭窗口、⇧⌘T 重新打开关闭的标签（回到原光标位置）；
-  关闭时有改动的原地自动保存，保存不了的（编码无法表示等）询问
-- ⇧⌘] / ⇧⌘[ 下一个 / 上一个标签（按标签顺序循环）、⌘1…⌘8 第 n 个、⌘9 最后一个
-- ⌃Tab / ⌃⇧Tab 按最近使用顺序切换：按住 ⌃ 连按 Tab 往更早的标签走，松开 ⌃ 才算“使用”，所以单按一次在最近两个之间来回
-- 标签多时可横向滚动（竖向滚轮也行），右端 ⌄ 列出全部标签
-- 每个项目记住打开的标签、顺序、当前标签和各文件光标位置（UserDefaults，按项目路径），重新打开项目时恢复；
-  已删除的文件跳过，恢复时只为当前标签创建编辑器，其他标签切到时再创建
+**Editing**
+- Multiple cursors and column selection: ⌘D next occurrence, ⌃⌘G all occurrences, ⌃⇧↑/↓ add a cursor above/below, ⌥-drag for a rectangular selection
+- Bracket matching and auto-closing pairs, language-aware smart indentation, code folding
+- Highlights other instances of the selected word
+- Word completion from the document, language keywords, other open tabs and snippets
+- Snippets with Tab-stops and mirrored placeholders
+- Line operations: sort (also by pattern), remove duplicates, reverse, shuffle, move, join, filter, change case
+- Filter the selection through any shell command (⌥⌘|)
 
-## 快捷键（文本）
-- ⇧⌘P 命令面板（列出所有可用菜单命令）
-- ⌘/ 切换注释　⌘] / ⌘[ 增加 / 减少缩进　⌃6 跳转到符号（模糊搜索大纲）
-- ⌥⌘| 通过 Shell 命令过滤：选区（无选区为全文）作为 stdin 交给 `zsh -lc`，输出替换原文，一步撤销。
-  项目窗口在项目根目录执行，否则在文件所在目录；10 秒超时；退出码非 0 或 stderr 有输出时不替换；记住最近 10 条命令
-- ⌥⌘↑ / ⌥⌘↓ 上移 / 下移行　⇧⌘D 复制行　⇧⌘K 删除行　⌃⌘J 合并行
-- 「文本」菜单：排序、按模式排序、去重、反转、打乱、删行尾空白、删空行、过滤行、大小写转换。
-  有选区时作用于选中的整行，没有选区时作用于全文（移动 / 复制 / 删除 / 合并作用于光标所在行）
+**Projects**
+- Open a folder: file tree that follows changes on disk, quick open (⌘P), search across the folder (⇧⌘F), including unsaved edits
+- Tabs with preview mode, most-recently-used switching (⌃Tab) and per-project session restore
+- Outline of the current file in the sidebar, Go to Symbol (⌃6)
 
-## 多光标
-- ⌘D 选中光标所在的词，再按选中下一处相同文本（从词开始时只匹配整词）；⌃⌘G 选中全部相同项
-- ⌃⇧↑ / ⌃⇧↓ 在上 / 下一行同列加光标（按显示列，制表符、中文和 emoji 按宽度对齐）
-- ⇧⌘L 把选区拆成每行一个选区　⌥ 拖动矩形选择（宽度为 0 时每行一个光标，短行放在行尾）　⌥⌘ 点击加 / 减光标
-- 多光标时输入、删除、回车（保持各行缩进）、方向键 / ⌥ / ⌘ 移动及 ⇧ 扩选同时作用于每个光标，一次编辑一步撤销；
-  拷贝时各选区按行拼接，粘贴的行数等于光标数时一行对一个光标；输入法组字先在第一个光标处显示，确认后写进所有光标
-- Esc、鼠标点击或撤销回到单个光标；菜单在「编辑 › 多光标」
+**Find & Replace**
+- Regular expressions with `$1` capture groups, case and whole-word options, live match count
 
-## 括号与缩进
-- 光标紧挨 ( ) [ ] { } 时高亮它和配对的括号，注释和字符串里的括号不算；找不到配对时淡红色提示（最多向前 / 后扫 10 万字符）
-- ⌃M 跳到匹配括号（不在括号旁时跳到包住光标的开括号）　⇧⌘B 选中括号内内容，再按扩到包括括号、外一层
-- 输入 ( [ { " ' 等自动补上右边；有选区时用括号 / 引号包住；右边正好是同一个右括号 / 引号时直接跳过；
-  空的一对中间退格两边一起删。引号在词中间、紧跟字母数字或 `\` 之后不补。多光标同样有效。「编辑 › 自动补全括号」可关闭
-- 回车沿用当前行缩进；光标前以 { ( [ 结尾（Python、YAML 还有 :）时多缩进一级；在空括号中间回车展开成三行；
-  行首输入 } ] ) 或 Python 的 else: / elif: / except: / finally: 时自动少缩进一级
-- 配对和缩进规则写在语法定义里：`"pairs": ["()", "[]", "{}", "\"\""]`、`"indent": {"increase": "正则", "decrease": "正则"}`，
-  省略时用默认配对和括号缩进，`"indent": {}` 表示不自动加减缩进（Markdown、Makefile）
+**Look & feel**
+- 16 built-in themes (One Dark, Dracula, Nord, Tokyo Night, GitHub, Solarized, Catppuccin…), custom JSON themes, light/dark pairs that follow the system
+- Line numbers, current-line highlight, invisible characters, indent guides, adjustable font weight and line height
+- Encoding and line-ending detection (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) with one-click conversion in the status bar
+- Large files stay responsive: incremental line index, background tokenizing, visible-range highlighting
 
-## 代码折叠
-- 行号右侧的折叠栏：可折叠的行显示 ▾，点击折叠成 ▸；折叠后首行末尾显示「⋯」，点击展开
-- 可折叠的块：跨行的 { } / [ ]（开括号在行末），以及下一行缩进更深的行（纯文本也按缩进折叠）
-- 「显示 › 折叠」：⌥⌘← 折叠当前块（再按折叠外一层）、⌥⌘→ 展开、⇧⌥⌘← 全部折叠、⇧⌥⌘→ 全部展开
-- 编辑到折叠内部、查找命中或跳转到折叠内时自动展开；折叠前面的编辑不影响折叠；行号跳过被折叠的行
+**Settings**
+- General, Editor, Appearance, Syntax and Shortcuts panes; every change applies immediately
+- Remap any menu command; export, import or reset all settings
+- Interface language: Match System, English, Japanese, Simplified Chinese or Traditional Chinese
 
-## 代码片段
-- 输入前缀后按 Tab 展开（只在前缀紧贴光标、且当前语言有该片段时；否则 Tab 照常），也可用「文本 › 插入片段」或命令面板
-- Tab / ⇧Tab 在占位符间跳转，编号相同的占位符成为多光标同步编辑，到 `$0` 或按 Esc 结束；还没到的占位符有淡框提示
-- 内置片段：`Packages/EditorCore/Sources/EditorCore/Snippets/*.json`；自己的片段放在
-  `~/Library/Application Support/FlaxEditor/Snippets/*.json`（「插入片段 › 打开片段文件夹」，里面有格式说明），改完立即生效
-- 格式：`{"scope": "Swift", "snippets": [{"name": "…", "prefix": "…", "body": ["…"]}]}`，body 支持 `$1`、`${1:默认}`、`$0`、
-  `${SELECTION}` `${CLIPBOARD}` `${DATE}` `${TIME}` `${FILENAME}`；`\t` 换成文档缩进，续行补上当前行缩进
+## Screenshots
 
-## 单词补全
-- 输入单词的第 2 个字符起（设置里可改 1–5）自动弹出；⌥Esc（或 F5）随时手动弹出。输入法组字时不弹，字符串和注释里默认不自动弹
-- 候选来源：当前文档（离光标近的优先）、语言关键字 / 类型 / 命令、同一窗口其他标签里的词、代码片段前缀（选中按片段展开）
-- 每行左侧标记：W 本文档、K 关键字、T 其他标签、S 片段；匹配到的字符加粗
-- 排序：前缀匹配在前，其次首字母相同的模糊匹配，再按用过的次数和先后、离光标远近
-- ↑↓ 选择，Tab 或回车确认（回车可在设置里关掉），Esc 关闭；继续输入会接着筛选，输入其他字符或移走光标就关闭
-- 多光标时每个光标一起补全（不提供片段）；只剩一个和已输入完全相同的词时不弹
-- 「编辑 › 输入时自动弹出补全」可临时关掉；设置在「编辑器 › 单词补全」
+| Find & Replace with regular expressions | Command palette |
+| --- | --- |
+| ![Find and replace](docs/screenshots/find-replace.png) | ![Command palette](docs/screenshots/command-palette.png) |
+| **Multiple cursors** | **Light theme** |
+| ![Multiple cursors](docs/screenshots/multi-cursor.png) | ![Light theme](docs/screenshots/light-theme.png) |
 
-## 语法高亮
-- 按文件名 → 扩展名 → 首行 `#!` 识别语言，新文档为纯文本；状态栏语言菜单或「格式 › 语法」可手动切换。
-- 定义文件在 `Packages/EditorCore/Sources/EditorCore/Syntaxes/*.json`，格式见 `SyntaxHighlighting.swift` 里 `SyntaxFile` 的注释。
-  规则键：comments strings characters attributes keywords values commands types variables numbers；
-  每条规则为 words（词表）、regex（正则）或 begin/end（配对，可带 escape、multiline）。
-- 所有规则合并成一个正则单遍扫描，先出现者优先，注释和字符串里的内容不会再被其他规则匹配。
-  编辑后 0.15 秒在后台重新分词，只给可见区附近上色（layoutManager 临时属性，不进撤销栈）。
-- 超过 300 万字符的文件只解析可见区前后约 6 万字符，滚动时补解析；跨越边界的块注释可能着色不准。
-- 大纲规则写在定义文件的 `outline` 里（逐行正则 + 名称捕获组 + 种类），与高亮在同一轮后台解析中提取，
-  落在注释、字符串里的匹配会被排除（`// MARK:` 这类规则用 `inComments` 只在注释里匹配）。
+<p align="center"><img src="docs/screenshots/settings.png" width="560" alt="Appearance settings"></p>
 
-## 构建
+## Install
+
+Requires macOS 13 or later and Xcode 16 or later to build.
+
 ```sh
-xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO build
+git clone https://github.com/pokoblin/FlaxEditor.git
+cd FlaxEditor
+scripts/install.sh
 ```
-需要 Xcode 16+（工程使用文件夹同步分组，新增源文件无需改工程）。依赖本地包 `Packages/EditorCore`，需用 `-scheme` 构建。
 
-## 测试
+`scripts/install.sh` builds a Release version, installs it to `/Applications` (or `~/Applications` if that isn't writable), registers it with Launch Services and opens it. A running FlaxEditor is asked to quit first; the script stops if it doesn't. Pass `--no-launch` to skip opening the app.
+
+## Build and test
+
 ```sh
+# Build
+xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug SYMROOT="$PWD/build" build
+
+# Unit tests for the editor core (no Xcode build needed)
 cd Packages/EditorCore && swift test
-```
-行操作、模糊匹配、语法分词（各语言快照 + 1MB 性能）、大纲、注释 / 缩进、增量行索引、Shell 命令、多光标、代码片段、括号匹配、自动补全与缩进、折叠块、单词补全、缩进参考线、快捷键、设置导入导出、相同文本高亮等的单元测试，不需要 Xcode 构建。
 
-## 安装
-```sh
-scripts/install.sh            # Release 构建 → 安装到 /Applications → 刷新 LaunchServices → 启动
-scripts/install.sh --no-launch
+# Check that every interface string has Japanese, Simplified and Traditional Chinese translations
+scripts/check-localizations.py
 ```
-会先请正在运行的 FlaxEditor 正常退出（不强制结束；有未保存的文档时会停下来等你处理）；/Applications 不可写时装到 `~/Applications`。每个阶段完成后用它安装试用。
 
-## 目录
-- `FlaxEditor/App` 启动、主菜单、命令面板（纯代码，无 storyboard）
-- `FlaxEditor/Document` NSDocument 与窗口
-- `FlaxEditor/Editor` 文本视图（含多光标、片段跳转、括号高亮）、行号与折叠栏、折叠控制、状态栏、语法高亮调度、大纲视图、Shell 过滤、片段菜单
-- `FlaxEditor/Find` 查找替换栏
-- `FlaxEditor/Project` 项目窗口：侧栏文件树、快速打开、文件夹内搜索
-- `FlaxEditor/Core` 与 UI 无关的逻辑（编码、换行符、目录扫描、文件夹搜索、FSEvents 监听）
-- `FlaxEditor/Theme` 主题与设置
-- `Packages/EditorCore` 本地 Swift 包（仅 Foundation）：行操作、模糊匹配、查找正则、语法定义与分词、大纲、注释 / 缩进、行索引、Shell 命令，带单元测试
+The project uses folder-synchronized groups, so new source files need no project changes. UI strings live in the String Catalog `FlaxEditor/Localizable.xcstrings` (development language: English).
+
+### Layout
+
+| Path | Contents |
+| --- | --- |
+| `FlaxEditor/App` | App delegate, main menu, command palette (code only, no storyboards) |
+| `FlaxEditor/Document` | NSDocument and single-file windows |
+| `FlaxEditor/Editor` | Text view (multiple cursors, snippets, brackets), gutter and folding, status bar, highlighting |
+| `FlaxEditor/Find` | Find & replace bar |
+| `FlaxEditor/Project` | Project window: file tree, tabs, quick open, folder search |
+| `FlaxEditor/Settings` | Settings window and panes |
+| `Packages/EditorCore` | UI-independent Swift package (Foundation only) with unit tests: line operations, fuzzy matching, syntax definitions and tokenizer, outline, line index, snippets, completion, settings archive |
+| `design/` | Source for the app icon (`swift design/make-icon.swift`) |
+
+## Keyboard shortcuts
+
+| | |
+| --- | --- |
+| ⇧⌘P | Command Palette |
+| ⌘P | Quick Open |
+| ⇧⌘O | Open Folder |
+| ⇧⌘F | Find in Folder |
+| ⌘F / ⌥⌘F | Find / Find and Replace |
+| ⌃6 | Go to Symbol |
+| ⌘D | Select Next Occurrence |
+| ⌃⌘G | Select All Occurrences |
+| ⌃⇧↑ / ⌃⇧↓ | Add Cursor Above / Below |
+| ⇧⌘L | Split Selection into Lines |
+| ⌘/ | Toggle Comment |
+| ⌘] / ⌘[ | Indent / Outdent |
+| ⌥⌘↑ / ⌥⌘↓ | Move Lines Up / Down |
+| ⇧⌘D / ⇧⌘K | Duplicate / Delete Lines |
+| ⌃⌘J | Join Lines |
+| ⌃M | Jump to Matching Bracket |
+| ⌥⌘← / ⌥⌘→ | Fold / Unfold |
+| ⌥⌘\| | Filter Through Shell Command |
+| ⌃Tab | Switch to Recently Used Tab |
+| ⇧⌘T | Reopen Closed Tab |
+| ⌥Esc | Complete Word |
+| ⌃⌘S | Show / Hide Sidebar |
+
+Every shortcut can be changed in **Settings › Shortcuts**.
+
+## Roadmap
+
+- [x] 0.1 — Documents, line numbers, encodings and line endings, find & replace, themes
+- [x] 0.2 — Folders: file tree, quick open, find in folder
+- [x] 0.3 — Line operations and command palette
+- [x] 0.4 — Syntax highlighting for 21 languages, comments and indentation
+- [x] 0.5 — Large-file performance, shell filters, outline
+- [x] 0.6 — Multiple cursors, column selection, snippets
+- [x] 0.7 — Bracket matching, auto-closing pairs, smart indentation, code folding
+- [x] 0.8 — Tabs with preview mode and session restore
+- [x] 0.9 — Settings window, custom themes and syntaxes, invisibles, line height
+- [x] 0.10 — Word completion
+- [x] 0.11 — Indent guides, custom shortcuts, settings import/export, highlight selection instances
+- [x] 0.12 — Localization (English, Japanese, Simplified and Traditional Chinese), app icon, MIT license
+- [ ] Split editors
+- [ ] tree-sitter parsing
+
+## License
+
+FlaxEditor is released under the [MIT License](LICENSE). Bundled themes and syntax definitions are adapted from other projects; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
