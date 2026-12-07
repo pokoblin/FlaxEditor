@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         SyntaxStore.shared.start()
         ThemeStore.shared.startWatching()
         settings.observeSystemAppearance()
+        // 字体族列表在后台读好，打开设置时直接用
+        FontCatalog.shared.load()
     }
 
     private var isLaunching = true

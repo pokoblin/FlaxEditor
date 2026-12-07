@@ -1,22 +1,27 @@
 import AppKit
+import EditorCore
 
 /// 「编辑器」：字体、行高、缩进、显示、输入、保存时处理
-final class EditorSettingsPane: SettingsPane, NSFontChanging {
-    private let fontPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let fontLabel = NSTextField(labelWithString: "")
+final class EditorSettingsPane: SettingsPane {
+    private let fontPicker = FontFamilyPicker()
+    private let weightNote = NSTextField(labelWithString: "")
     private var onlyMonospaced = true
 
     override func loadView() {
         title = "编辑器"
 
-        // 字体：等宽字体族列表 + 「其他字体…」打开字体面板选任意字体
-        connect(fontPopup) { [weak self] _ in self?.fontPopupChanged() }
+        // 字体：可输入筛选的字体族下拉框；字体族列表在后台读取并缓存
+        fontPicker.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        fontPicker.onSelect = { [settings] family in settings.fontFamily = family }
         let monospacedOnly = checkbox("只列出等宽字体", get: { [weak self] in self?.onlyMonospaced ?? true },
-                                      set: { [weak self] in self?.onlyMonospaced = $0; self?.rebuildFontPopup() })
-        let otherFont = button("字体面板…") { [weak self] in self?.showFontPanel() }
-        fontLabel.textColor = .secondaryLabelColor
-        fontLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+                                      set: { [weak self] in self?.onlyMonospaced = $0; self?.updateFamilies() })
         onRefresh { [weak self] in self?.updateFontControls() }
+        FontCatalog.shared.load { [weak self] _ in self?.updateFamilies() }
+
+        let weight = popup(FontWeight.values.map { ("\($0)  \(FontWeight.name(of: $0))", $0) },
+                           get: { [settings] in settings.fontWeight }, set: { [settings] in settings.fontWeight = $0 })
+        weightNote.textColor = .secondaryLabelColor
+        weightNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 
         let sizeField = NSTextField()
         sizeField.alignment = .right
@@ -47,7 +52,8 @@ final class EditorSettingsPane: SettingsPane, NSFontChanging {
         let detect = checkbox("按文件已有的缩进自动判断", \.detectsIndentation)
 
         let grid = form([
-            ("字体", column([row([fontPopup, otherFont]), row([monospacedOnly, fontLabel], spacing: 12)], spacing: 6)),
+            ("字体", row([fontPicker, monospacedOnly], spacing: 12)),
+            ("字重", row([weight, weightNote], spacing: 8)),
             ("字号", row([sizeField, sizeStepper], spacing: 4)),
             ("行高", row([lineHeight, label("倍", secondary: true)], spacing: 4)),
             ("Tab 宽度", tabWidth),
@@ -68,68 +74,24 @@ final class EditorSettingsPane: SettingsPane, NSFontChanging {
                 label("只在 ⌘S / 另存为时处理，自动保存不改动文本", secondary: true),
             ])),
         ])
-        rebuildFontPopup()
         setContent(grid, width: 560)
     }
 
     // MARK: 字体
 
-    private static let systemFontTitle = "系统等宽字体（SF Mono）"
-
-    private func rebuildFontPopup() {
-        fontPopup.removeAllItems()
-        fontPopup.addItem(withTitle: Self.systemFontTitle)
-        fontPopup.menu?.addItem(.separator())
-        let manager = NSFontManager.shared
-        let families = manager.availableFontFamilies.filter { family in
-            guard onlyMonospaced else { return !family.hasPrefix(".") }
-            guard !family.hasPrefix("."), let font = manager.font(withFamily: family, traits: [], weight: 5, size: 12) else { return false }
-            return font.isFixedPitch || font.fontDescriptor.symbolicTraits.contains(.monoSpace)
+    private func updateFamilies() {
+        guard let families = FontCatalog.shared.families else {
+            fontPicker.field.placeholderString = "正在读取字体…"
+            return
         }
-        for family in families {
-            fontPopup.addItem(withTitle: family)
-            fontPopup.lastItem?.representedObject = family
-        }
-        updateFontControls()
+        fontPicker.families = families.filter { !onlyMonospaced || $0.isMonospaced }.map(\.name)
     }
 
     private func updateFontControls() {
-        let font = settings.font
-        if settings.fontName == nil {
-            fontPopup.selectItem(at: 0)
-        } else if let family = font.familyName, let item = fontPopup.itemArray.first(where: { ($0.representedObject as? String) == family }) {
-            fontPopup.select(item)
-        } else {
-            fontPopup.select(nil)
-        }
-        fontLabel.stringValue = "\(font.displayName ?? font.fontName) \(String(format: "%g", Double(font.pointSize)))pt"
-    }
-
-    private func fontPopupChanged() {
-        guard let item = fontPopup.selectedItem else { return }
-        guard let family = item.representedObject as? String else {
-            settings.fontName = nil
-            return
-        }
-        let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: settings.fontSize)
-        settings.fontName = font?.fontName
-    }
-
-    private func showFontPanel() {
-        let manager = NSFontManager.shared
-        manager.target = self
-        manager.setSelectedFont(settings.font, isMultiple: false)
-        manager.orderFrontFontPanel(self)
-    }
-
-    func changeFont(_ sender: NSFontManager?) {
-        guard let sender else { return }
-        let font = sender.convert(settings.font)
-        settings.fontName = font.fontName
-        settings.fontSize = font.pointSize
-    }
-
-    func validModesForFontPanel(_ fontPanel: NSFontPanel) -> NSFontPanel.ModeMask {
-        [.collection, .face, .size]
+        let family = settings.fontFamily
+        fontPicker.selection = family
+        // 族里没有所选字重时，说明实际用的是哪个
+        let actual = FontCatalog.weight(of: settings.font)
+        weightNote.stringValue = actual == settings.fontWeight ? "" : "该字体没有这个字重，实际使用 \(actual) \(FontWeight.name(of: actual))"
     }
 }

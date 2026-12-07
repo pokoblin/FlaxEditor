@@ -211,6 +211,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         ]
         textView.backgroundColor = theme.background
         textView.insertionPointColor = theme.text
+        textView.bracketHighlightColor = theme.bracketHighlight
         textView.selectedTextAttributes = [.backgroundColor: theme.selection]
         textView.currentLineColor = settings.highlightsCurrentLine ? theme.currentLine : nil
         textView.defaultParagraphStyle = paragraph

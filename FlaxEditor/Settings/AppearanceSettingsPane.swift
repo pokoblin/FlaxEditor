@@ -18,7 +18,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
 
     private static let colorTitles: [String: String] = [
         "background": "背景", "text": "文字", "selection": "选中", "currentLine": "当前行",
-        "lineNumber": "行号", "currentLineNumber": "当前行号", "findHighlight": "查找高亮", "invisibles": "不可见字符",
+        "lineNumber": "行号", "currentLineNumber": "当前行号", "findHighlight": "查找高亮", "invisibles": "不可见字符", "bracketHighlight": "匹配括号",
         "keyword": "关键字", "string": "字符串", "comment": "注释", "number": "数字", "type": "类型",
         "command": "命令", "attribute": "属性", "variable": "变量", "value": "常量", "character": "字符",
     ]
@@ -53,7 +53,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.heightAnchor.constraint(equalToConstant: 156).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: 186).isActive = true
         scroll.widthAnchor.constraint(equalToConstant: 512).isActive = true
 
         deleteButton = button("删除") { [weak self] in self?.deleteTheme() }

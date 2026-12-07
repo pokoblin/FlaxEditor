@@ -12,6 +12,7 @@
 - [x] v0.7 括号配对高亮与跳转、自动补全括号 / 引号、按语言智能缩进、代码折叠
 - [x] v0.8 打开文件标签栏（预览标签、最近使用切换、重新打开、按项目恢复会话），文件夹搜索包含未保存的改动
 - [x] v0.9 设置窗口（通用 / 编辑器 / 外观 / 语法 / 快捷键），自定义主题与语法文件夹，不可见字符、行高、保存前整理
+- [x] v0.9.1 内置 14 套常见配色，字体下拉框可输入筛选，字重 100–900
 - [ ] 之后候选：单词自动补全、分栏编辑、缩进参考线、设置导入导出、tree-sitter
 
 ## 快捷键（项目）
@@ -22,15 +23,19 @@
 - 改动即时生效，没有「应用」按钮；菜单里的开关（自动换行、行号、不可见字符、主题等）与设置窗口同步
 - 通用：启动时新建空白文档 / 恢复上次的窗口（项目文件夹和独立文件，项目里的标签按会话恢复）/ 什么都不做；
   预览标签、关闭最后一个标签时关窗口；新文档的编码和换行符；非 UTF-8 文件是否优先按 GB18030 解读
-- 编辑器：字体（等宽字体列表，或「字体面板…」选任意字体）、字号、行高倍数（1.0–2.0，文字在行内居中）、Tab 宽度、
+- 编辑器：字体（下拉框里直接输入筛选，不区分大小写、可匹配中间部分，↑↓ 回车选择；默认只列等宽字体）、
+  字重（100–900，字体族里没有所选字重时用最接近的并在旁边注明）、字号、行高倍数（1.0–2.0，文字在行内居中）、Tab 宽度、
   用空格还是制表符缩进（可按文件已有缩进自动判断；用空格时 Tab 键补到下一个制表位）、自动换行、行号、高亮当前行、
   不可见字符（空格 ·、制表符 →、换行 ¬、不换行空格 °、全角空格 □，⌥⌘I）、自动补全括号、智能缩进、
   保存时删除行尾空白 / 确保文末换行（只在 ⌘S、另存为时，一步撤销；自动保存不改文本）
+- 内置配色：Paper、Night，以及 One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox Dark、Catppuccin Mocha、
+  Solarized Dark、GitHub Dark、GitHub Light、Solarized Light、One Light、Catppuccin Latte、Classic Light
+  （放在 `Packages/EditorCore/Sources/EditorCore/Themes/*.json`，与自定义主题同格式；来源与许可见 THIRD_PARTY_NOTICES.md）
 - 外观：主题列表带配色预览，点一下即切换；「跟随系统外观」时分别指定浅色和深色主题。
   复制为新主题、导入 / 导出 JSON、删除（移到废纸篓）；自定义主题可逐项改颜色（立即写回文件）。
   主题文件放在 `~/Library/Application Support/FlaxEditor/Themes/*.json`，改动自动重新读取：
   `{"name": "…", "appearance": "dark", "colors": {"background": "#1E1F22", "keyword": "#C678DD", …}}`，
-  颜色键：background text selection currentLine lineNumber currentLineNumber findHighlight invisibles
+  颜色键：background text selection currentLine lineNumber currentLineNumber findHighlight invisibles bracketHighlight
   comment string character attribute keyword value command type variable number，缺少的取同深浅的内置主题
 - 语法：语言列表（内置 / 自定义 / 覆盖内置，读取或编译出错的标红并显示原因）、扩展名映射（如 `conf → Shell`，
   优先于定义里的扩展名，可写完整文件名）。自定义语法放在 `~/Library/Application Support/FlaxEditor/Syntaxes/*.json`，

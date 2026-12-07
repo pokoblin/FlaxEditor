@@ -40,6 +40,9 @@ final class EditorTextView: NSTextView {
     var folding: FoldingController?
 
     /// 括号配对高亮：光标旁的括号和它的配对；找不到配对时 unmatched 为 true
+    /// 匹配括号的框色（未设置时用插入点颜色）
+    var bracketHighlightColor: NSColor?
+
     var bracketHighlight: (ranges: [NSRange], unmatched: Bool)? {
         didSet {
             guard oldValue?.ranges != bracketHighlight?.ranges || oldValue?.unmatched != bracketHighlight?.unmatched else { return }
@@ -163,7 +166,7 @@ final class EditorTextView: NSTextView {
 
     private func drawBracketHighlight(in rect: NSRect) {
         guard let bracketHighlight else { return }
-        let base = bracketHighlight.unmatched ? NSColor.systemRed : (insertionPointColor ?? .textColor)
+        let base = bracketHighlight.unmatched ? NSColor.systemRed : (bracketHighlightColor ?? insertionPointColor ?? .textColor)
         for range in bracketHighlight.ranges {
             guard let box = glyphRect(for: range)?.insetBy(dx: -0.5, dy: 1), box.intersects(rect) else { continue }
             let path = NSBezierPath(roundedRect: box, xRadius: 2, yRadius: 2)

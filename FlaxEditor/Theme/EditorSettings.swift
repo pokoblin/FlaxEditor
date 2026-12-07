@@ -29,6 +29,7 @@ final class EditorSettings {
         defaults.register(defaults: [
             Key.theme: Theme.system.name,
             Key.fontSize: 12.0,
+            Key.fontWeight: FontWeight.defaultValue,
             Key.wrapsLines: true,
             Key.showsLineNumbers: true,
             Key.tabWidth: 4,
@@ -55,6 +56,7 @@ final class EditorSettings {
         static let theme = "theme"
         static let fontName = "fontName"
         static let fontSize = "fontSize"
+        static let fontWeight = "fontWeight"
         static let wrapsLines = "wrapsLines"
         static let showsLineNumbers = "showsLineNumbers"
         static let tabWidth = "tabWidth"
@@ -136,15 +138,40 @@ final class EditorSettings {
         }
     }
 
-    /// 字体的 PostScript 名称；nil 为系统等宽字体
+    /// 字体族里某个字体的 PostScript 名称（只用来确定字体族）；nil 为系统等宽字体
     var fontName: String? {
         get { defaults.string(forKey: Key.fontName) }
         set { defaults.set(newValue, forKey: Key.fontName); notify() }
     }
 
+    /// 字体族名；nil 为系统等宽字体
+    var fontFamily: String? {
+        get { fontName.flatMap { NSFont(name: $0, size: 12)?.familyName } }
+        set {
+            // 存族里最接近当前字重的字体
+            fontName = newValue.flatMap { FontCatalog.shared.font(family: $0, weight: fontWeight, size: 12)?.fontName }
+        }
+    }
+
+    /// 字重 100…900
+    var fontWeight: Int {
+        get { FontWeight.clamp(defaults.integer(forKey: Key.fontWeight)) }
+        set { defaults.set(FontWeight.clamp(newValue), forKey: Key.fontWeight); notify() }
+    }
+
+    private var fontCache: (key: String, font: NSFont)?
+
+    /// 编辑器字体：所选字体族里最接近所选字重的字体
     var font: NSFont {
-        if let fontName, let font = NSFont(name: fontName, size: fontSize) { return font }
-        return .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let key = "\(fontName ?? "")|\(fontWeight)|\(fontSize)"
+        if let fontCache, fontCache.key == key { return fontCache.font }
+        var result: NSFont?
+        if let family = fontFamily {
+            result = FontCatalog.shared.font(family: family, weight: fontWeight, size: fontSize)
+        }
+        let font = result ?? .monospacedSystemFont(ofSize: fontSize, weight: NSFont.Weight(CGFloat(FontWeight.coreTextWeight(fontWeight))))
+        fontCache = (key, font)
+        return font
     }
 
     static let lineHeightRange: ClosedRange<Double> = 1.0...2.0

@@ -277,10 +277,16 @@ final class DynamicMenus: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === themeMenu {
             menu.removeAllItems()
-            for theme in Theme.all {
-                let item = MainMenu.makeItem(theme.title, #selector(AppDelegate.selectTheme(_:)))
-                item.representedObject = theme.name
-                menu.addItem(item)
+            // 跟随系统 / 浅色 / 深色分组
+            let all = Theme.all
+            let groups = [all.filter { $0.appearance == nil }, all.filter { $0.appearance == .aqua }, all.filter { $0.appearance == .darkAqua }]
+            for group in groups where !group.isEmpty {
+                if !menu.items.isEmpty { menu.addItem(.separator()) }
+                for theme in group {
+                    let item = MainMenu.makeItem(theme.title, #selector(AppDelegate.selectTheme(_:)))
+                    item.representedObject = theme.name
+                    menu.addItem(item)
+                }
             }
             menu.addItem(.separator())
             menu.addItem(MainMenu.makeItem("跟随系统外观", #selector(AppDelegate.toggleFollowSystemAppearance(_:))))
