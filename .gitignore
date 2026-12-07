@@ -6,3 +6,8 @@ xcuserdata/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 .build/
 .swiftpm/
+
+# AI 生成的过程文档不进公开仓库
+ai_docs/
+CLAUDE.md
+.superpowers/
