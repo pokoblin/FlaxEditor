@@ -96,6 +96,28 @@ FlaxEditor es un editor pequeño y rápido para código y texto sin formato. Abr
 - Cada cambio en Ajustes se aplica al momento; reasigna cualquier comando de menú; exporta, importa o restablece todos los ajustes
 - Interfaz en inglés, japonés, chino simplificado, chino tradicional, coreano, francés, alemán, español, italiano, portugués (Brasil) y ruso, o Según el sistema (**Ajustes › General › Idioma**)
 
+## Rendimiento
+
+FlaxEditor frente a CotEditor 7.2.0 en un MacBook Pro (M4 Pro, 24 GB) con macOS 27.2.1, diciembre de 2026. Cada celda es FlaxEditor / CotEditor, la mediana de 5 ejecuciones (3 para los archivos de 50 MB). Menos es mejor.
+
+| Prueba | Ventana visible (ms) | Estable (s) | Memoria (MB) |
+| --- | ---: | ---: | ---: |
+| Abrir sin archivo | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
+| 4 KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
+| 1 MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
+| 10 MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
+| 50 MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
+| 1 MB texto plano | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
+| 10 MB texto plano | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
+| 50 MB texto plano | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+
+Tamaño de la app: 22 MB / 136 MB.
+
+- **Ventana visible** es el tiempo desde la petición de apertura hasta que la ventana del documento aparece en pantalla. **Estable** llega hasta que el uso de CPU vuelve al reposo e incluye la carga, la maquetación y el resaltado de sintaxis. **Memoria** es la huella de memoria física en ese momento, como en el Monitor de Actividad.
+- Cada prueba abre la app desde cero con los ajustes por omisión. Los archivos de código son las fuentes Swift de FlaxEditor repetidas hasta el tamaño indicado; el texto plano es prosa generada.
+- Por encima de 3 millones de caracteres, FlaxEditor resalta solo el texto alrededor de la zona visible a medida que te desplazas, y por encima de 5 millones usa expresiones regulares en lugar de tree-sitter. CotEditor resalta el archivo entero, lo que explica la mayor parte de la diferencia en los archivos de código de 10 y 50 MB.
+- Para reproducirlo, ejecuta `benchmarks/run.sh`. Mide copias de ambas apps con sus propios identificadores de paquete, así que tus ajustes y documentos abiertos no se tocan. El método está en [benchmarks/README.md](benchmarks/README.md).
+
 ## Instalación
 
 Requiere macOS 13 o posterior, y Xcode 16 o posterior para compilar.

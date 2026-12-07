@@ -96,6 +96,28 @@ O FlaxEditor é um editor pequeno e rápido para código e texto simples. Ele ab
 - Cada mudança nos Ajustes vale na hora; reatribua qualquer comando de menu; exporte, importe ou redefina todos os ajustes
 - Interface em inglês, japonês, chinês simplificado, chinês tradicional, coreano, francês, alemão, espanhol, italiano, português (Brasil) e russo, ou Igual ao Sistema (**Ajustes › Geral › Idioma**)
 
+## Desempenho
+
+FlaxEditor comparado ao CotEditor 7.2.0 em um MacBook Pro (M4 Pro, 24 GB) com macOS 27.2.1, dezembro de 2026. Cada célula mostra FlaxEditor / CotEditor, a mediana de 5 execuções (3 para os arquivos de 50 MB). Menor é melhor.
+
+| Teste | Janela visível (ms) | Estabilizado (s) | Memória (MB) |
+| --- | ---: | ---: | ---: |
+| Abrir sem arquivo | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
+| 4 KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
+| 1 MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
+| 10 MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
+| 50 MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
+| 1 MB texto simples | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
+| 10 MB texto simples | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
+| 50 MB texto simples | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+
+Tamanho do app: 22 MB / 136 MB.
+
+- **Janela visível** é o tempo entre o pedido de abertura e a janela do documento aparecer na tela. **Estabilizado** vai até o uso de CPU voltar ao repouso e inclui carregamento, layout e realce de sintaxe. **Memória** é o consumo de memória física nesse momento, como no Monitor de Atividade.
+- Cada teste abre o app do zero com os ajustes padrão. Os arquivos de código são as fontes Swift do próprio FlaxEditor repetidas até o tamanho indicado; o texto simples é prosa gerada.
+- Acima de 3 milhões de caracteres, o FlaxEditor realça só o texto em volta da área visível conforme você rola, e acima de 5 milhões usa expressões regulares em vez de tree-sitter. O CotEditor realça o arquivo inteiro, o que explica a maior parte da diferença nos arquivos de código de 10 e 50 MB.
+- Para reproduzir, execute `benchmarks/run.sh`. O script mede cópias dos dois apps com identificadores de pacote próprios, então seus ajustes e documentos abertos não são afetados. O método está em [benchmarks/README.md](benchmarks/README.md).
+
 ## Instalação
 
 Requer macOS 13 ou posterior, e Xcode 16 ou posterior para compilar.

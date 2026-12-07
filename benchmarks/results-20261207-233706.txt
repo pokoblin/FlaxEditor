@@ -1,0 +1,94 @@
+# 2026-12-07 23:37
+machine: Mac16,8, Apple M4 Pro, 24 GB
+macOS: 27.2.1 (26B131)
+FlaxEditor 1.4.0: bundle 22 MB
+CotEditor 7.2.0: bundle 136 MB
+runs per case: 5 (median) after 1 warm-up run; 50 MB files: up to 3 runs, no warm-up
+FlaxEditor run 1: {"cpu_ms":317.0395416666667,"footprint_mb":44.43852996826172,"idle_ms":331.6657500267029,"window_ms":302.1435000896454}
+FlaxEditor run 2: {"cpu_ms":326.52825,"footprint_mb":44.57915496826172,"idle_ms":356.95958399772644,"window_ms":300.44429194927216}
+FlaxEditor run 3: {"cpu_ms":329.6264583333333,"footprint_mb":44.438507080078125,"window_ms":303.2537089586258,"idle_ms":347.9224998950958}
+FlaxEditor run 4: {"cpu_ms":320.9085,"footprint_mb":43.87602996826172,"window_ms":298.7349580526352,"idle_ms":354.10025000572205}
+FlaxEditor run 5: {"cpu_ms":311.1195,"footprint_mb":43.844757080078125,"window_ms":258.294291973114,"idle_ms":314.7562919855118}
+SUMMARY {"cpu_ms":321,"file":"-","footprint_mb":44.399999999999999,"idle_ms":348,"label":"FlaxEditor","runs":5,"window_ms":300}
+CotEditor run 1: {"cpu_ms":319.0049583333333,"footprint_mb":49.98561096191406,"idle_ms":565.7825840711594,"window_ms":395.76370906829834}
+CotEditor run 2: {"window_ms":391.33491706848145,"cpu_ms":320.282125,"idle_ms":630.0437920093536,"footprint_mb":50.06373596191406}
+CotEditor run 3: {"idle_ms":633.8142920732498,"cpu_ms":329.2155,"footprint_mb":48.1729736328125,"window_ms":388.14649999141693}
+CotEditor run 4: {"idle_ms":634.4236249923706,"cpu_ms":329.9602083333333,"footprint_mb":48.610496520996094,"window_ms":385.0885000228882}
+CotEditor run 5: {"idle_ms":602.3086670637131,"cpu_ms":321.2066666666667,"footprint_mb":48.76686096191406,"window_ms":373.25}
+SUMMARY {"cpu_ms":321,"file":"-","footprint_mb":48.799999999999997,"idle_ms":630,"label":"CotEditor","runs":5,"window_ms":388}
+FlaxEditor run 1: {"window_ms":416.15625,"idle_ms":1103.241334080696,"cpu_ms":541.4488333333334,"footprint_mb":75.79806518554688}
+FlaxEditor run 2: {"window_ms":343.2117500305176,"idle_ms":1253.1138750314713,"cpu_ms":537.8170833333334,"footprint_mb":76.04806518554688}
+FlaxEditor run 3: {"window_ms":374.3325420618057,"idle_ms":857.8295840024948,"cpu_ms":527.8942083333333,"footprint_mb":75.78246307373047}
+FlaxEditor run 4: {"window_ms":359.88033306598663,"idle_ms":1010.321624994278,"cpu_ms":536.3062083333333,"footprint_mb":76.15739440917969}
+FlaxEditor run 5: {"window_ms":326.36004197597504,"idle_ms":1232.7470829486847,"cpu_ms":519.2782083333333,"footprint_mb":75.32931518554688}
+SUMMARY {"cpu_ms":536,"file":"small.swift","footprint_mb":75.799999999999997,"idle_ms":1103,"label":"FlaxEditor","runs":5,"window_ms":360}
+CotEditor run 1: {"idle_ms":2007.8112910985947,"footprint_mb":87.36079406738281,"cpu_ms":953.94475,"window_ms":990.5650410652161}
+CotEditor run 2: {"idle_ms":1975.3501250743866,"footprint_mb":98.65776062011719,"cpu_ms":960.3767083333333,"window_ms":930.6413750648499}
+CotEditor run 3: {"idle_ms":1974.799833059311,"footprint_mb":87.1889877319336,"cpu_ms":953.3495416666666,"window_ms":932.1231660842896}
+CotEditor run 4: {"idle_ms":1971.9098329544067,"footprint_mb":87.06396484375,"cpu_ms":960.5359166666666,"window_ms":938.2014169692993}
+CotEditor run 5: {"idle_ms":1976.836874961853,"footprint_mb":86.59516906738281,"cpu_ms":953.033625,"window_ms":940.6928329467773}
+SUMMARY {"cpu_ms":954,"file":"small.swift","footprint_mb":87.200000000000003,"idle_ms":1975,"label":"CotEditor","runs":5,"window_ms":938}
+FlaxEditor run 1: {"cpu_ms":1155.8707916666667,"footprint_mb":109.65748596191406,"idle_ms":1371.9822909832,"window_ms":439.20475006103516}
+FlaxEditor run 2: {"cpu_ms":1149.5573333333332,"footprint_mb":110.15746307373047,"idle_ms":1273.3622078895569,"window_ms":376.20870792865753}
+FlaxEditor run 3: {"cpu_ms":1151.92225,"footprint_mb":109.79808807373047,"idle_ms":1267.2985830307007,"window_ms":372.0349169969559}
+FlaxEditor run 4: {"cpu_ms":1157.8496666666667,"footprint_mb":109.65746307373047,"idle_ms":1306.2123329639435,"window_ms":371.3740829229355}
+FlaxEditor run 5: {"cpu_ms":1146.5479166666667,"footprint_mb":111.14186096191406,"idle_ms":911.3162499666214,"window_ms":396.29583299160004}
+SUMMARY {"cpu_ms":1152,"file":"code-1mb.swift","footprint_mb":109.8,"idle_ms":1273,"label":"FlaxEditor","runs":5,"window_ms":376}
+CotEditor run 1: {"cpu_ms":1834.1387916666667,"footprint_mb":141.40792083740234,"window_ms":1000.7054159641266,"idle_ms":1906.6022499799728}
+CotEditor run 2: {"cpu_ms":1818.7253333333333,"footprint_mb":128.20477294921875,"window_ms":947.8269580602646,"idle_ms":1818.9862079620361}
+CotEditor run 3: {"cpu_ms":1828.8332916666668,"footprint_mb":140.90787506103516,"window_ms":952.3198750019073,"idle_ms":1867.823000073433}
+CotEditor run 4: {"cpu_ms":1838.5790833333333,"footprint_mb":140.45477294921875,"window_ms":963.6891249418259,"idle_ms":1869.9228749275208}
+CotEditor run 5: {"cpu_ms":1874.5875,"footprint_mb":128.93917083740234,"window_ms":951.1762080192566,"idle_ms":1856.2224999666214}
+SUMMARY {"cpu_ms":1834,"file":"code-1mb.swift","footprint_mb":140.5,"idle_ms":1868,"label":"CotEditor","runs":5,"window_ms":952}
+FlaxEditor run 1: {"cpu_ms":1912.7402083333332,"idle_ms":1852.8618750572205,"footprint_mb":209.65748596191406,"window_ms":473.4820840358734}
+FlaxEditor run 2: {"cpu_ms":1929.913,"idle_ms":1834.5702080726624,"footprint_mb":238.28246307373047,"window_ms":447.11062502861023}
+FlaxEditor run 3: {"cpu_ms":1927.0872083333334,"idle_ms":1824.8535829782486,"footprint_mb":228.89186096191406,"window_ms":430.4629579782486}
+FlaxEditor run 4: {"cpu_ms":1942.12575,"idle_ms":1829.7676669359207,"footprint_mb":237.12619018554688,"window_ms":438.19166696071625}
+FlaxEditor run 5: {"cpu_ms":1976.1738333333333,"idle_ms":1887.4008339643478,"footprint_mb":240.67313385009766,"window_ms":464.26049995422363}
+SUMMARY {"cpu_ms":1930,"file":"code-10mb.swift","footprint_mb":237.09999999999999,"idle_ms":1835,"label":"FlaxEditor","runs":5,"window_ms":447}
+CotEditor run 1: {"cpu_ms":10567.883208333335,"footprint_mb":919.2214279174805,"idle_ms":10122.084292054176,"window_ms":1085.2467920780182}
+CotEditor run 2: {"cpu_ms":10670.008,"footprint_mb":858.5026550292969,"idle_ms":10157.739249944687,"window_ms":1045.0938749313354}
+CotEditor run 3: {"cpu_ms":10580.373041666666,"footprint_mb":614.9557571411133,"idle_ms":10095.20341694355,"window_ms":1046.3492089509964}
+CotEditor run 4: {"cpu_ms":10604.771416666666,"footprint_mb":633.1744613647461,"idle_ms":10118.631791949272,"window_ms":1050.2547090053558}
+CotEditor run 5: {"cpu_ms":10587.248916666666,"footprint_mb":618.4088821411133,"idle_ms":10102.179750084877,"window_ms":1044.2769590616226}
+SUMMARY {"cpu_ms":10587,"file":"code-10mb.swift","footprint_mb":633.20000000000005,"idle_ms":10119,"label":"CotEditor","runs":5,"window_ms":1046}
+FlaxEditor run 1: {"window_ms":785.472041964531,"cpu_ms":7507.847166666667,"idle_ms":7536.164124965668,"footprint_mb":409.7045669555664}
+FlaxEditor run 2: {"window_ms":675.2202080488205,"cpu_ms":7504.281083333333,"idle_ms":7429.157665967941,"footprint_mb":509.2201919555664}
+FlaxEditor run 3: {"window_ms":687.0832500457764,"cpu_ms":7524.504916666667,"idle_ms":7435.6034590005875,"footprint_mb":517.04833984375}
+SUMMARY {"cpu_ms":7508,"file":"code-50mb.swift","footprint_mb":509.19999999999999,"idle_ms":7436,"label":"FlaxEditor","runs":3,"window_ms":687}
+CotEditor run 1: {"cpu_ms":139993.73591666666,"window_ms":1412.0413329601288,"footprint_mb":3151.411262512207,"idle_ms":144640.6284159422}
+CotEditor run 2: {"cpu_ms":138064.556,"window_ms":1389.5560410022736,"footprint_mb":3143.270683288574,"idle_ms":141375.17887496948}
+CotEditor run 3: {"cpu_ms":41697.706125,"window_ms":1357.4660840034485,"footprint_mb":3062.411102294922,"idle_ms":65277.61166703701}
+SUMMARY {"cpu_ms":138065,"file":"code-50mb.swift","footprint_mb":3143.3000000000002,"idle_ms":141375,"label":"CotEditor","runs":3,"window_ms":1390}
+FlaxEditor run 1: {"idle_ms":981.1991659402847,"window_ms":408.01920795440674,"cpu_ms":425.2957083333333,"footprint_mb":54.57915496826172}
+FlaxEditor run 2: {"idle_ms":960.2614170312881,"window_ms":367.2255001068115,"cpu_ms":426.9275416666667,"footprint_mb":53.96980285644531}
+FlaxEditor run 3: {"idle_ms":1019.8339999914169,"window_ms":385.518541932106,"cpu_ms":437.341,"footprint_mb":54.73542785644531}
+FlaxEditor run 4: {"idle_ms":1022.9155000448227,"window_ms":380.5475000143051,"cpu_ms":440.416875,"footprint_mb":53.61040496826172}
+FlaxEditor run 5: {"idle_ms":953.0479999780655,"window_ms":362.5502920150757,"cpu_ms":422.2735,"footprint_mb":53.54790496826172}
+SUMMARY {"cpu_ms":427,"file":"text-1mb.txt","footprint_mb":54,"idle_ms":981,"label":"FlaxEditor","runs":5,"window_ms":381}
+CotEditor run 1: {"cpu_ms":438.0950833333333,"window_ms":499.82020902633667,"footprint_mb":75.79813385009766,"idle_ms":1536.8507499694824}
+CotEditor run 2: {"cpu_ms":429.86675,"window_ms":414.40725004673004,"footprint_mb":76.56369018554688,"idle_ms":1449.0364999771118}
+CotEditor run 3: {"cpu_ms":440.0217916666667,"window_ms":421.71599996089935,"footprint_mb":75.79808807373047,"idle_ms":1449.879457950592}
+CotEditor run 4: {"cpu_ms":409.1551666666667,"window_ms":433.29729199409485,"footprint_mb":75.51688385009766,"idle_ms":1141.2510839700699}
+CotEditor run 5: {"cpu_ms":430.85875,"window_ms":424.00070810317993,"footprint_mb":75.54815673828125,"idle_ms":1447.121083021164}
+SUMMARY {"cpu_ms":431,"file":"text-1mb.txt","footprint_mb":75.799999999999997,"idle_ms":1449,"label":"CotEditor","runs":5,"window_ms":424}
+FlaxEditor run 1: {"footprint_mb":75.5635757446289,"idle_ms":947.1777499914169,"window_ms":437.0193749666214,"cpu_ms":452.633375}
+FlaxEditor run 2: {"footprint_mb":75.15730285644531,"idle_ms":1000.3011250495911,"window_ms":404.5737500190735,"cpu_ms":457.2558333333333}
+FlaxEditor run 3: {"footprint_mb":74.4385757446289,"idle_ms":968.2298330068588,"window_ms":411.92729091644287,"cpu_ms":469.7348333333333}
+FlaxEditor run 4: {"footprint_mb":74.46980285644531,"idle_ms":881.253250002861,"window_ms":377.7352499961853,"cpu_ms":442.1642083333333}
+FlaxEditor run 5: {"footprint_mb":75.23540496826172,"idle_ms":1014.3948329687119,"window_ms":401.5060830116272,"cpu_ms":462.6101666666667}
+SUMMARY {"cpu_ms":457,"file":"text-10mb.txt","footprint_mb":75.200000000000003,"idle_ms":968,"label":"FlaxEditor","runs":5,"window_ms":405}
+CotEditor run 1: {"footprint_mb":185.5326919555664,"idle_ms":1537.5467499494553,"window_ms":529.4519169330597,"cpu_ms":570.7685416666666}
+CotEditor run 2: {"footprint_mb":182.3920669555664,"idle_ms":1507.944000005722,"window_ms":497.82304203510284,"cpu_ms":571.6054583333333}
+CotEditor run 3: {"footprint_mb":187.1421127319336,"idle_ms":1505.9520419836044,"window_ms":492.3460839986801,"cpu_ms":578.795125}
+CotEditor run 4: {"footprint_mb":187.2671356201172,"idle_ms":1511.0252079963684,"window_ms":493.7039579153061,"cpu_ms":574.4193333333334}
+CotEditor run 5: {"footprint_mb":187.59521484375,"idle_ms":1526.7467910051346,"window_ms":515.6699159145355,"cpu_ms":580.253875}
+SUMMARY {"cpu_ms":574,"file":"text-10mb.txt","footprint_mb":187.09999999999999,"idle_ms":1511,"label":"CotEditor","runs":5,"window_ms":498}
+FlaxEditor run 1: {"footprint_mb":180.5167465209961,"idle_ms":839.9244999885559,"window_ms":692.2875419855118,"cpu_ms":625.8335}
+FlaxEditor run 2: {"footprint_mb":180.8292465209961,"idle_ms":1116.791375041008,"window_ms":570.9815419912338,"cpu_ms":632.948875}
+FlaxEditor run 3: {"footprint_mb":181.6417694091797,"idle_ms":1068.0344579219818,"window_ms":585.229082942009,"cpu_ms":625.9441666666667}
+SUMMARY {"cpu_ms":626,"file":"text-50mb.txt","footprint_mb":180.80000000000001,"idle_ms":1068,"label":"FlaxEditor","runs":3,"window_ms":585}
+CotEditor run 1: {"idle_ms":1820.104416012764,"footprint_mb":361.39222717285156,"cpu_ms":1212.7865,"window_ms":806.5797499418259}
+CotEditor run 2: {"idle_ms":1804.15620803833,"footprint_mb":411.73602294921875,"cpu_ms":1216.9160833333333,"window_ms":772.4529160261154}
+CotEditor run 3: {"idle_ms":1816.6635839939117,"footprint_mb":410.0640563964844,"cpu_ms":1206.3157916666667,"window_ms":781.4394589662552}
+SUMMARY {"cpu_ms":1213,"file":"text-50mb.txt","footprint_mb":410.10000000000002,"idle_ms":1817,"label":"CotEditor","runs":3,"window_ms":781}

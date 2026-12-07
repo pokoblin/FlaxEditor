@@ -96,6 +96,28 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Every change in Settings applies immediately; remap any menu command; export, import or reset all settings
 - Interface in English, Japanese, Simplified Chinese, Traditional Chinese, Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian, or Match System (**Settings › General › Language**)
 
+## Performance
+
+FlaxEditor against CotEditor 7.2.0 on a MacBook Pro (M4 Pro, 24 GB) with macOS 27.2.1, December 2026. Each cell is FlaxEditor / CotEditor, the median of 5 runs (3 for the 50 MB files). Lower is better.
+
+| Test | Window shown (ms) | Settled (s) | Memory (MB) |
+| --- | ---: | ---: | ---: |
+| Launch without a file | 300 / 388 | 0.35 / 0.63 | 44 / 49 |
+| 4 KB Swift | 360 / 938 | 1.10 / 1.98 | 76 / 87 |
+| 1 MB Swift | 376 / 952 | 1.27 / 1.87 | 110 / 141 |
+| 10 MB Swift | 447 / 1046 | 1.83 / 10.12 | 237 / 633 |
+| 50 MB Swift | 687 / 1390 | 7.44 / 141.38 | 509 / 3143 |
+| 1 MB plain text | 381 / 424 | 0.98 / 1.45 | 54 / 76 |
+| 10 MB plain text | 405 / 498 | 0.97 / 1.51 | 75 / 187 |
+| 50 MB plain text | 585 / 781 | 1.07 / 1.82 | 181 / 410 |
+
+App size: 22 MB / 136 MB.
+
+- **Window shown** is the time from the launch request until the document window is on screen. **Settled** runs until CPU use drops to idle, so it includes loading, layout and syntax highlighting. **Memory** is the physical footprint at that point, as in Activity Monitor.
+- Every test starts the app fresh with default settings. The code files are FlaxEditor’s own Swift sources repeated to size; the plain text is generated prose.
+- Above 3 million characters FlaxEditor highlights the text around the visible area as you scroll, and above 5 million it uses regex instead of tree-sitter. CotEditor highlights the whole file, which explains most of the gap on the 10 MB and 50 MB code files.
+- To reproduce, run `benchmarks/run.sh`. It measures copies of both apps under their own bundle identifiers, so your settings and open documents are left alone. See [benchmarks/README.md](benchmarks/README.md) for the method.
+
 ## Install
 
 Requires macOS 13 or later, and Xcode 16 or later to build.
