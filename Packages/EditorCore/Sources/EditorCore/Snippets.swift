@@ -83,7 +83,7 @@ public struct SnippetLibrary {
                         snippets.append(snippet)
                     }
                 } catch {
-                    errors.append("\(file.lastPathComponent)：\(describe(error))")
+                    errors.append(L("%@: %@", file.lastPathComponent, describe(error)))
                 }
             }
         }
@@ -111,8 +111,8 @@ public struct SnippetLibrary {
     private static func describe(_ error: Error) -> String {
         switch error {
         case let DecodingError.dataCorrupted(context): return context.underlyingError.map { "\($0.localizedDescription)" } ?? context.debugDescription
-        case let DecodingError.keyNotFound(key, _): return "缺少 \(key.stringValue)"
-        case let DecodingError.typeMismatch(_, context): return "格式不对（\(context.codingPath.map(\.stringValue).joined(separator: "."))）"
+        case let DecodingError.keyNotFound(key, _): return L("Missing “%@”", key.stringValue)
+        case let DecodingError.typeMismatch(_, context): return L("Wrong format (%@)", context.codingPath.map(\.stringValue).joined(separator: "."))
         default: return error.localizedDescription
         }
     }

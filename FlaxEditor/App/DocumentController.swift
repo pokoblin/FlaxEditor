@@ -23,8 +23,8 @@ final class DocumentController: NSDocumentController {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "打开"
-        panel.message = "选择要作为项目打开的文件夹"
+        panel.prompt = String(localized: "Open")
+        panel.message = String(localized: "Choose a folder to open as a project")
         panel.begin { response in
             guard response == .OK else { return }
             panel.urls.forEach { ProjectWindowController.open(folder: $0) }

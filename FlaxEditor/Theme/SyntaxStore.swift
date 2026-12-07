@@ -43,10 +43,10 @@ final class SyntaxStore {
     }
 
     private static let readme = #"""
-    # FlaxEditor 自定义语法
+    # FlaxEditor Custom Syntaxes
 
-    把语法定义 `.json` 放在这个文件夹里，保存后自动重新加载。`name` 与内置语言相同时覆盖内置定义，不同时新增一种语言。
-    读取或编译出错的文件会在「设置 › 语法」里标红并显示原因。
+    Put syntax definition `.json` files in this folder; they reload automatically when saved. A file whose `name` matches a built-in language replaces it; otherwise it adds a new language.
+    Files that fail to load or compile are shown in red with the reason in Settings › Syntax.
 
     ```json
     {
@@ -65,10 +65,10 @@ final class SyntaxStore {
     }
     ```
 
-    - 规则键：comments strings characters attributes keywords values commands types variables numbers
-    - 每条规则三选一：`words`（词表）、`regex`（正则）、`begin` / `end`（配对，可带 `escape`、`multiline`），都可加 `"ignoreCase": true`
-    - 没写 comments 时由 `lineComment` / `blockComment` 生成
-    - 内置定义可作参考：在「设置 › 语法」里选中一种内置语言，点「拷贝内置定义到此文件夹」
+    - Rule keys: comments strings characters attributes keywords values commands types variables numbers
+    - Each rule uses one of `words` (a word list), `regex`, or `begin` / `end` (a pair, optionally with `escape` and `multiline`); any can add `"ignoreCase": true`
+    - Without `comments`, they are generated from `lineComment` / `blockComment`
+    - Built-in definitions make good starting points: select a built-in language in Settings › Syntax and click “Copy Built-in Definitions to Custom Folder”
 
     """#
 

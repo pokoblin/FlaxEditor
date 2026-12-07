@@ -35,8 +35,8 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     weak var project: ProjectWindowController?
 
     private let searchField = NSSearchField()
-    private let regexButton = ProjectSearchViewController.toggleButton(".*", tip: "正则表达式")
-    private let caseButton = ProjectSearchViewController.toggleButton("Aa", tip: "区分大小写")
+    private let regexButton = ProjectSearchViewController.toggleButton(".*", tip: String(localized: "Regular Expression"))
+    private let caseButton = ProjectSearchViewController.toggleButton("Aa", tip: String(localized: "Case Sensitive"))
     private let statusLabel = NSTextField(labelWithString: "")
     private let outlineView = NSOutlineView()
 
@@ -47,7 +47,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 500))
 
-        searchField.placeholderString = "在文件夹中查找"
+        searchField.placeholderString = String(localized: "Find in Folder")
         searchField.controlSize = .small
         searchField.font = .systemFont(ofSize: 12)
         searchField.sendsWholeSearchString = true
@@ -142,13 +142,13 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         do {
             regex = try TextSearch.regex(pattern: query, options: options)
         } catch {
-            statusLabel.stringValue = "正则有误"
+            statusLabel.stringValue = String(localized: "Invalid regular expression")
             return
         }
 
         let job = Job()
         self.job = job
-        statusLabel.stringValue = "搜索中…"
+        statusLabel.stringValue = String(localized: "Searching…")
         let root = project.rootURL
         let unsaved = project.unsavedTexts()
         project.fileList { [weak self] files in
@@ -198,11 +198,11 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
 
     private func updateStatus(finished: Bool, reachedLimit: Bool) {
         if finished, results.isEmpty {
-            statusLabel.stringValue = "无结果"
+            statusLabel.stringValue = String(localized: "No results")
             return
         }
-        var text = "\(totalMatches) 处 · \(results.count) 个文件"
-        if reachedLimit { text += "（已达上限）" }
+        var text = String(localized: "\(totalMatches) matches · \(results.count) files")
+        if reachedLimit { text += String(localized: " (limit reached)") }
         if !finished { text += "…" }
         statusLabel.stringValue = text
     }

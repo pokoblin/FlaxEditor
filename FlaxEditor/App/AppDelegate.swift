@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(closeTabOrWindow(_:)):
-            menuItem.title = "关闭"
+            menuItem.title = String(localized: "Close")
             return NSApp.keyWindow != nil || NSApp.mainWindow != nil
         case #selector(togglePreviewTabs(_:)):
             menuItem.state = ProjectWindowController.previewTabsEnabled ? .on : .off

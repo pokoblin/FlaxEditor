@@ -40,7 +40,7 @@ struct Theme {
     }
 
     static let system = Theme(
-        name: "system", title: "跟随系统", appearance: nil,
+        name: "system", title: String(localized: "Match System"), appearance: nil,
         background: .textBackgroundColor,
         text: .textColor,
         selection: .selectedTextBackgroundColor,
@@ -56,7 +56,7 @@ struct Theme {
     )
 
     static let paper = Theme(
-        name: "paper", title: "Paper（浅色）", appearance: .aqua,
+        name: "paper", title: String(localized: "Paper (Light)"), appearance: .aqua,
         background: NSColor(hex: 0xFAF8F2),
         text: NSColor(hex: 0x2B2B2B),
         selection: NSColor(hex: 0xD5E3F2),
@@ -74,7 +74,7 @@ struct Theme {
     )
 
     static let night = Theme(
-        name: "night", title: "Night（深色）", appearance: .darkAqua,
+        name: "night", title: String(localized: "Night (Dark)"), appearance: .darkAqua,
         background: NSColor(hex: 0x1E1F22),
         text: NSColor(hex: 0xD4D4D4),
         selection: NSColor(hex: 0x264F78),

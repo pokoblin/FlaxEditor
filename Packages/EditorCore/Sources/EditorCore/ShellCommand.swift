@@ -16,12 +16,12 @@ public final class ShellCommand: @unchecked Sendable {
 
         public var description: String {
             switch self {
-            case let .launch(message): return "无法启动：\(message)"
-            case let .timedOut(seconds): return "超过 \(Int(seconds)) 秒未结束，已停止"
-            case .cancelled: return "已取消"
-            case let .exit(status, stderr): return stderr.isEmpty ? "退出码 \(status)" : "退出码 \(status)：\(stderr)"
+            case let .launch(message): return L("Couldn’t start: %@", message)
+            case let .timedOut(seconds): return L("Didn’t finish within %lld seconds and was stopped", Int(seconds))
+            case .cancelled: return L("Cancelled")
+            case let .exit(status, stderr): return stderr.isEmpty ? L("Exit code %d", status) : L("Exit code %d: %@", status, stderr)
             case let .stderr(message): return message
-            case .invalidOutput: return "输出不是有效的 UTF-8 文本"
+            case .invalidOutput: return L("The output isn’t valid UTF-8 text")
             }
         }
     }

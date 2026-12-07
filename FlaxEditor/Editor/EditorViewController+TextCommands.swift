@@ -32,13 +32,13 @@ extension EditorViewController {
     // MARK: 排序
 
     @objc func sortLinesAscending(_ sender: Any?) {
-        apply(LineProcessing.sortLines(text, selectedRanges: selections, options: sortOptions), actionName: "升序排序")
+        apply(LineProcessing.sortLines(text, selectedRanges: selections, options: sortOptions), actionName: String(localized: "Sort Ascending"))
     }
 
     @objc func sortLinesDescending(_ sender: Any?) {
         var options = sortOptions
         options.descending = true
-        apply(LineProcessing.sortLines(text, selectedRanges: selections, options: options), actionName: "降序排序")
+        apply(LineProcessing.sortLines(text, selectedRanges: selections, options: options), actionName: String(localized: "Sort Descending"))
     }
 
     @objc func toggleSortIgnoresCase(_ sender: Any?) {
@@ -54,7 +54,7 @@ extension EditorViewController {
         let lines = LineProcessing.targetLines(text, selectedRanges: selections)
         let sheet = PatternSortSheetController(lines: lines) { [weak self] pattern in
             guard let self else { return }
-            self.apply(LineProcessing.sortLines(self.text, selectedRanges: self.selections, pattern: pattern), actionName: "按模式排序")
+            self.apply(LineProcessing.sortLines(self.text, selectedRanges: self.selections, pattern: pattern), actionName: String(localized: "Sort by Pattern"))
         }
         sheet.beginSheet(for: window)
     }
@@ -62,51 +62,51 @@ extension EditorViewController {
     // MARK: 去重 / 顺序
 
     @objc func removeDuplicateLines(_ sender: Any?) {
-        apply(LineProcessing.removeDuplicateLines(text, selectedRanges: selections), actionName: "删除重复行")
+        apply(LineProcessing.removeDuplicateLines(text, selectedRanges: selections), actionName: String(localized: "Delete Duplicate Lines"))
     }
 
     @objc func removeAdjacentDuplicateLines(_ sender: Any?) {
-        apply(LineProcessing.removeDuplicateLines(text, selectedRanges: selections, adjacentOnly: true), actionName: "删除相邻重复行")
+        apply(LineProcessing.removeDuplicateLines(text, selectedRanges: selections, adjacentOnly: true), actionName: String(localized: "Delete Adjacent Duplicate Lines"))
     }
 
     @objc func reverseLines(_ sender: Any?) {
-        apply(LineProcessing.reverseLines(text, selectedRanges: selections), actionName: "反转行序")
+        apply(LineProcessing.reverseLines(text, selectedRanges: selections), actionName: String(localized: "Reverse Lines"))
     }
 
     @objc func shuffleLines(_ sender: Any?) {
-        apply(LineProcessing.shuffleLines(text, selectedRanges: selections), actionName: "打乱行序")
+        apply(LineProcessing.shuffleLines(text, selectedRanges: selections), actionName: String(localized: "Shuffle Lines"))
     }
 
     // MARK: 行编辑
 
     @objc func moveLinesUp(_ sender: Any?) {
-        apply(LineProcessing.moveLinesUp(text, selectedRanges: selections), actionName: "上移行")
+        apply(LineProcessing.moveLinesUp(text, selectedRanges: selections), actionName: String(localized: "Move Lines Up"))
     }
 
     @objc func moveLinesDown(_ sender: Any?) {
-        apply(LineProcessing.moveLinesDown(text, selectedRanges: selections), actionName: "下移行")
+        apply(LineProcessing.moveLinesDown(text, selectedRanges: selections), actionName: String(localized: "Move Lines Down"))
     }
 
     @objc func duplicateLines(_ sender: Any?) {
-        apply(LineProcessing.duplicateLines(text, selectedRanges: selections), actionName: "复制行")
+        apply(LineProcessing.duplicateLines(text, selectedRanges: selections), actionName: String(localized: "Duplicate Lines"))
     }
 
     @objc func deleteLines(_ sender: Any?) {
-        apply(LineProcessing.deleteLines(text, selectedRanges: selections), actionName: "删除行")
+        apply(LineProcessing.deleteLines(text, selectedRanges: selections), actionName: String(localized: "Delete Lines"))
     }
 
     @objc func joinLines(_ sender: Any?) {
-        apply(LineProcessing.joinLines(text, selectedRanges: selections), actionName: "合并行")
+        apply(LineProcessing.joinLines(text, selectedRanges: selections), actionName: String(localized: "Join Lines"))
     }
 
     // MARK: 清理 / 过滤
 
     @objc func trimTrailingWhitespace(_ sender: Any?) {
-        apply(LineProcessing.trimTrailingWhitespace(text, selectedRanges: selections), actionName: "删除行尾空白")
+        apply(LineProcessing.trimTrailingWhitespace(text, selectedRanges: selections), actionName: String(localized: "Trim Trailing Whitespace"))
     }
 
     @objc func removeBlankLines(_ sender: Any?) {
-        apply(LineProcessing.removeBlankLines(text, selectedRanges: selections), actionName: "删除空行")
+        apply(LineProcessing.removeBlankLines(text, selectedRanges: selections), actionName: String(localized: "Delete Blank Lines"))
     }
 
     @objc func filterLines(_ sender: Any?) {
@@ -119,7 +119,7 @@ extension EditorViewController {
             completion: { [weak self] regex, keep in
                 guard let self else { return }
                 self.apply(LineProcessing.filterLines(self.text, selectedRanges: self.selections, regex: regex, keepMatches: keep),
-                           actionName: "过滤行")
+                           actionName: String(localized: "Filter Lines"))
             }
         )
         sheet.beginSheet(for: window)
@@ -132,15 +132,15 @@ extension EditorViewController {
         apply(CodeEditing.toggleComment(text, selectedRanges: selections,
                                         lineComment: syntax?.lineComment,
                                         blockComment: syntax?.blockComment.map { ($0.begin, $0.end) }),
-              actionName: "切换注释")
+              actionName: String(localized: "Toggle Comment"))
     }
 
     @objc func indentLines(_ sender: Any?) {
-        apply(CodeEditing.indent(text, selectedRanges: selections, unit: indentUnit), actionName: "增加缩进")
+        apply(CodeEditing.indent(text, selectedRanges: selections, unit: indentUnit), actionName: String(localized: "Indent"))
     }
 
     @objc func outdentLines(_ sender: Any?) {
-        apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: EditorSettings.shared.tabWidth), actionName: "减少缩进")
+        apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: EditorSettings.shared.tabWidth), actionName: String(localized: "Outdent"))
     }
 
     /// 缩进单位：按设置用空格或制表符；开了「自动判断」时按文件里已有的缩进
@@ -164,7 +164,7 @@ extension EditorViewController {
         let original = string.substring(with: target)
         let directory = ProjectWindowController.owner(of: document)?.rootURL
             ?? document.fileURL?.deletingLastPathComponent()
-        let sheet = ShellFilterSheetController(input: original, scope: selection.length > 0 ? "选区" : "全文",
+        let sheet = ShellFilterSheetController(input: original, scope: selection.length > 0 ? String(localized: "The selection") : String(localized: "The whole text"),
                                                directory: directory) { [weak self] output in
             guard let self else { return }
             // sheet 期间文本不会被改动，这里再核对一次以防万一
@@ -174,7 +174,7 @@ extension EditorViewController {
             let newSelection = selection.length > 0
                 ? NSRange(location: target.location, length: length)
                 : NSRange(location: min(selection.location, length), length: 0)
-            self.textView.replace(ranges: [target], with: [output], selectedRanges: [newSelection], actionName: "Shell 过滤")
+            self.textView.replace(ranges: [target], with: [output], selectedRanges: [newSelection], actionName: String(localized: "Shell Filter"))
             self.textView.scrollRangeToVisible(newSelection)
         }
         sheet.beginSheet(for: window)
@@ -182,12 +182,12 @@ extension EditorViewController {
 
     // MARK: 大小写
 
-    @objc func convertToUppercase(_ sender: Any?) { changeCase(.upper, "转为大写") }
-    @objc func convertToLowercase(_ sender: Any?) { changeCase(.lower, "转为小写") }
-    @objc func convertToCapitalized(_ sender: Any?) { changeCase(.capitalized, "首字母大写") }
-    @objc func convertToCamelCase(_ sender: Any?) { changeCase(.camel, "转为 camelCase") }
-    @objc func convertToSnakeCase(_ sender: Any?) { changeCase(.snake, "转为 snake_case") }
-    @objc func convertToKebabCase(_ sender: Any?) { changeCase(.kebab, "转为 kebab-case") }
+    @objc func convertToUppercase(_ sender: Any?) { changeCase(.upper, String(localized: "Make Uppercase")) }
+    @objc func convertToLowercase(_ sender: Any?) { changeCase(.lower, String(localized: "Make Lowercase")) }
+    @objc func convertToCapitalized(_ sender: Any?) { changeCase(.capitalized, String(localized: "Capitalize")) }
+    @objc func convertToCamelCase(_ sender: Any?) { changeCase(.camel, String(localized: "Convert to camelCase")) }
+    @objc func convertToSnakeCase(_ sender: Any?) { changeCase(.snake, String(localized: "Convert to snake_case")) }
+    @objc func convertToKebabCase(_ sender: Any?) { changeCase(.kebab, String(localized: "Convert to kebab-case")) }
 
     private func changeCase(_ textCase: TextCase, _ actionName: String) {
         apply(LineProcessing.changeCase(text, selectedRanges: selections, to: textCase), actionName: actionName)

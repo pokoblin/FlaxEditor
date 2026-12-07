@@ -263,12 +263,12 @@ final class CompletionController: NSObject {
 
     static func kindTitle(_ kind: TokenKind) -> String {
         switch kind {
-        case .keyword: return "关键字"
-        case .type: return "类型"
-        case .command: return "命令"
-        case .value: return "常量"
-        case .attribute: return "属性"
-        case .variable: return "变量"
+        case .keyword: return String(localized: "Keyword")
+        case .type: return String(localized: "Type")
+        case .command: return String(localized: "Command")
+        case .value: return String(localized: "Constant")
+        case .attribute: return String(localized: "Attribute")
+        case .variable: return String(localized: "Variable")
         default: return kind.rawValue
         }
     }
@@ -286,7 +286,7 @@ final class CompletionController: NSObject {
         }
         let edit = CompletionEdit.apply(candidate.text, in: textView.text,
                                         at: textView.cursorSelections, rule: rule)
-        textView.applyEdit(edit, actionName: "补全")
+        textView.applyEdit(edit, actionName: String(localized: "Completion"))
     }
 }
 

@@ -40,9 +40,9 @@ public struct SettingsArchive: Equatable {
 
         public var description: String {
             switch self {
-            case .notJSON: return "文件不是有效的 JSON"
-            case .wrongFormat: return "这不是 FlaxEditor 导出的设置文件"
-            case .newerVersion(let version): return "设置文件来自更新的版本（格式 \(version)），请先升级 FlaxEditor"
+            case .notJSON: return L("The file isn’t valid JSON")
+            case .wrongFormat: return L("This isn’t a settings file exported by FlaxEditor")
+            case .newerVersion(let version): return L("The settings file comes from a newer version (format %lld). Please update FlaxEditor first.", version)
             }
         }
     }

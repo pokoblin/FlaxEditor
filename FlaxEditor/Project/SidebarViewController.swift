@@ -5,7 +5,7 @@ final class SidebarViewController: NSViewController {
     let fileTree: FileTreeViewController
     let search = ProjectSearchViewController()
     let outline = OutlineViewController()
-    private let modeControl = NSSegmentedControl(labels: ["文件", "大纲", "搜索"], trackingMode: .selectOne, target: nil, action: nil)
+    private let modeControl = NSSegmentedControl(labels: [String(localized: "File"), String(localized: "Outline"), String(localized: "Search")], trackingMode: .selectOne, target: nil, action: nil)
     private enum Mode { static let files = 0, outline = 1, search = 2 }
     private let container = NSView()
 

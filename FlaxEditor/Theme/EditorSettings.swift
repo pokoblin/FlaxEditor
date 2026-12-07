@@ -11,9 +11,9 @@ enum LaunchBehavior: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .newDocument: return "新建空白文档"
-        case .restoreWindows: return "恢复上次的窗口"
-        case .nothing: return "什么都不做"
+        case .newDocument: return String(localized: "Create a new document")
+        case .restoreWindows: return String(localized: "Restore previous windows")
+        case .nothing: return String(localized: "Do nothing")
         }
     }
 }

@@ -100,7 +100,7 @@ final class Document: NSDocument {
         guard !replacements.isEmpty else { return }
         // 通过编辑器修改：可撤销，多光标、折叠等跟着调整
         if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
-            textView.replace(ranges: replacements.map(\.range), with: replacements.map(\.string), actionName: "保存前整理")
+            textView.replace(ranges: replacements.map(\.range), with: replacements.map(\.string), actionName: String(localized: "Clean Up Before Saving"))
         } else {
             textStorage.beginEditing()
             for replacement in replacements.reversed() {
@@ -114,8 +114,8 @@ final class Document: NSDocument {
         let text = textStorage.string.converting(to: lineEnding)
         guard let data = fileEncoding.encode(text) else {
             throw CocoaError(.fileWriteInapplicableStringEncoding, userInfo: [
-                NSLocalizedDescriptionKey: "无法用 \(fileEncoding.name) 编码保存",
-                NSLocalizedRecoverySuggestionErrorKey: "文本中有该编码无法表示的字符，请换一种编码（如 UTF-8）后再保存。",
+                NSLocalizedDescriptionKey: String(localized: "Couldn’t save using \(fileEncoding.name)"),
+                NSLocalizedRecoverySuggestionErrorKey: String(localized: "The text contains characters this encoding can’t represent. Choose another encoding (such as UTF-8) and save again."),
             ])
         }
         return data
@@ -177,7 +177,7 @@ final class Document: NSDocument {
         guard newValue != lineEnding else { return }
         let old = lineEnding
         undoManager?.registerUndo(withTarget: self) { $0.setLineEnding(old) }
-        undoManager?.setActionName("更改换行符")
+        undoManager?.setActionName(String(localized: "Change Line Endings"))
         lineEnding = newValue
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
     }
@@ -187,7 +187,7 @@ final class Document: NSDocument {
         guard newValue != fileEncoding else { return }
         let old = fileEncoding
         undoManager?.registerUndo(withTarget: self) { $0.setFileEncoding(old) }
-        undoManager?.setActionName("更改编码")
+        undoManager?.setActionName(String(localized: "Change Encoding"))
         fileEncoding = newValue
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
     }
@@ -198,7 +198,7 @@ final class Document: NSDocument {
         let data = try Data(contentsOf: url)
         guard let (string, fileEncoding) = FileEncoding.decode(data, as: encoding) else {
             throw CocoaError(.fileReadInapplicableStringEncoding, userInfo: [
-                NSLocalizedDescriptionKey: "无法用 \(String.localizedName(of: encoding)) 解读该文件",
+                NSLocalizedDescriptionKey: String(localized: "Couldn’t read the file as \(String.localizedName(of: encoding))"),
             ])
         }
         undoManager?.removeAllActions()

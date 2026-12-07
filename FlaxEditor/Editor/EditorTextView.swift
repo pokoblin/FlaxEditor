@@ -538,7 +538,7 @@ final class EditorTextView: NSTextView {
         let rules = EditorSettings.shared.smartIndent ? textSource?.editingRules : nil
         let edit = SmartIndent.newline(in: storage.string as NSString, at: cursorSelections, rules: rules,
                                        indentUnit: textSource?.indentUnit ?? "\t")
-        perform(edit, actionName: "输入")
+        perform(edit, actionName: String(localized: "Typing"))
     }
 
     /// 输入 / 粘贴 / 拖放进来的文本统一为 LF；多光标时在每个光标处输入
@@ -569,16 +569,16 @@ final class EditorTextView: NSTextView {
                 if selections.indices.contains(index) { selections[index] = TextSelection(range: marked) }
             }
             if !isUnmarking, let edit = typingEdit(text, selections: selections) {
-                perform(edit, actionName: "输入")
+                perform(edit, actionName: String(localized: "Typing"))
             } else {
-                perform(MultiCursor.insert(text, at: selections), actionName: "输入")
+                perform(MultiCursor.insert(text, at: selections), actionName: String(localized: "Typing"))
             }
             return
         }
         // 键盘输入的单个字符：自动补全括号、跳过右括号、减少缩进
         if !isUnmarking, !hasMarkedText(), replacementRange.location == NSNotFound,
            let edit = typingEdit(text, selections: cursorSelections) {
-            perform(edit, actionName: "输入")
+            perform(edit, actionName: String(localized: "Typing"))
             return
         }
         super.insertText(text, replacementRange: replacementRange)
@@ -649,7 +649,7 @@ final class EditorTextView: NSTextView {
         if multiSelections == nil, expandSnippetBeforeCaret() { return }
         let unit = textSource?.indentUnit ?? "\t"
         if let multiSelections {
-            perform(MultiCursor.insert(unit, at: multiSelections), actionName: "输入")
+            perform(MultiCursor.insert(unit, at: multiSelections), actionName: String(localized: "Typing"))
             return
         }
         // 用空格缩进时插到下一个制表位
@@ -695,7 +695,7 @@ final class EditorTextView: NSTextView {
         // 空的一对括号 / 引号中间退格时两边一起删
         if Self.autoPairsBrackets, !hasMarkedText(), let rules = textSource?.editingRules,
            let edit = TypingAssist.deleteBackward(in: string as NSString, at: cursorSelections, rules: rules) {
-            perform(edit, actionName: "删除")
+            perform(edit, actionName: String(localized: "Delete"))
             return
         }
         multiDelete(MultiCursor.deleteBackward) ?? super.deleteBackward(sender)
@@ -716,7 +716,7 @@ final class EditorTextView: NSTextView {
     /// 多光标时执行删除并返回 ()；单光标时返回 nil 交给原生处理
     private func multiDelete(_ compute: (NSString, [TextSelection]) -> MultiCursor.Edit?) -> Void? {
         guard let multiSelections else { return nil }
-        if let edit = compute(string as NSString, multiSelections) { perform(edit, actionName: "删除") }
+        if let edit = compute(string as NSString, multiSelections) { perform(edit, actionName: String(localized: "Delete")) }
         return ()
     }
 
@@ -735,7 +735,7 @@ final class EditorTextView: NSTextView {
         guard let multiSelections else { return super.cut(sender) }
         guard multiSelections.contains(where: { !$0.isEmpty }) else { return }
         copy(sender)
-        perform(MultiCursor.insert("", at: multiSelections), actionName: "剪切")
+        perform(MultiCursor.insert("", at: multiSelections), actionName: String(localized: "Cut"))
     }
 
     /// 多光标粘贴：剪贴板行数与光标数相同时一行对一个光标，否则每处粘贴全部
@@ -745,7 +745,7 @@ final class EditorTextView: NSTextView {
         var lines = text.components(separatedBy: "\n")
         if lines.count > 1, lines.last == "" { lines.removeLast() }
         let pieces = lines.count == multiSelections.count ? lines : Array(repeating: text, count: multiSelections.count)
-        perform(MultiCursor.insert(pieces, at: multiSelections), actionName: "粘贴")
+        perform(MultiCursor.insert(pieces, at: multiSelections), actionName: String(localized: "Paste"))
     }
 
     // MARK: - 移动
@@ -946,7 +946,7 @@ final class EditorTextView: NSTextView {
         let expanded = SnippetParser.expand(snippet.body, indent: indent,
                                             indentUnit: textSource?.indentUnit ?? "\t",
                                             variables: variables)
-        guard replace(ranges: [target], with: [expanded.text], actionName: "插入片段") else { return }
+        guard replace(ranges: [target], with: [expanded.text], actionName: String(localized: "Insert Snippet")) else { return }
         let session = SnippetSession(expanded: expanded, offset: target.location)
         if session.hasPlaceholders {
             snippetSession = session

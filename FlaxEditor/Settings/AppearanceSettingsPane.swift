@@ -17,17 +17,17 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
     private var isSelectingProgrammatically = false
 
     private static let colorTitles: [String: String] = [
-        "background": "背景", "text": "文字", "selection": "选中", "currentLine": "当前行",
-        "lineNumber": "行号", "currentLineNumber": "当前行号", "findHighlight": "查找高亮", "invisibles": "不可见字符", "bracketHighlight": "匹配括号", "selectionInstance": "相同文本",
-        "keyword": "关键字", "string": "字符串", "comment": "注释", "number": "数字", "type": "类型",
-        "command": "命令", "attribute": "属性", "variable": "变量", "value": "常量", "character": "字符",
+        "background": String(localized: "Background"), "text": String(localized: "Text Color"), "selection": String(localized: "Selection"), "currentLine": String(localized: "Current Line"),
+        "lineNumber": String(localized: "Line Numbers"), "currentLineNumber": String(localized: "Current Line Number"), "findHighlight": String(localized: "Find Highlight"), "invisibles": String(localized: "Invisibles"), "bracketHighlight": String(localized: "Matching Bracket"), "selectionInstance": String(localized: "Matching Text"),
+        "keyword": String(localized: "Keyword"), "string": String(localized: "String"), "comment": String(localized: "Comment"), "number": String(localized: "Number"), "type": String(localized: "Type"),
+        "command": String(localized: "Command"), "attribute": String(localized: "Attribute"), "variable": String(localized: "Variable"), "value": String(localized: "Constant"), "character": String(localized: "Character"),
     ]
 
     override func loadView() {
-        title = "外观"
+        title = String(localized: "Appearance")
 
         // 跟随系统
-        let follow = checkbox("跟随系统外观，浅色时用", \.followsSystemAppearance)
+        let follow = checkbox(String(localized: "Match system appearance. Light:"), \.followsSystemAppearance)
         connect(lightPopup) { [weak self] _ in self?.followPopupChanged(dark: false) }
         connect(darkPopup) { [weak self] _ in self?.followPopupChanged(dark: true) }
         onRefresh { [weak self] in
@@ -56,13 +56,13 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
         scroll.heightAnchor.constraint(equalToConstant: 186).isActive = true
         scroll.widthAnchor.constraint(equalToConstant: 512).isActive = true
 
-        deleteButton = button("删除") { [weak self] in self?.deleteTheme() }
+        deleteButton = button(String(localized: "Delete")) { [weak self] in self?.deleteTheme() }
         let buttons = row([
-            button("复制为新主题") { [weak self] in self?.duplicateTheme() },
-            button("导入…") { [weak self] in self?.importTheme() },
-            button("导出…") { [weak self] in self?.exportTheme() },
+            button(String(localized: "Duplicate as New Theme")) { [weak self] in self?.duplicateTheme() },
+            button(String(localized: "Import…")) { [weak self] in self?.importTheme() },
+            button(String(localized: "Export…")) { [weak self] in self?.exportTheme() },
             deleteButton,
-            button("打开主题文件夹") { NSWorkspace.shared.open(ThemeStore.shared.directory) },
+            button(String(localized: "Open Themes Folder")) { NSWorkspace.shared.open(ThemeStore.shared.directory) },
         ], spacing: 6)
         errorLabel.textColor = .systemRed
         errorLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -74,7 +74,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
         buildColorGrid()
 
         let content = self.column([
-            row([follow, lightPopup, label("深色时用"), darkPopup], spacing: 6),
+            row([follow, lightPopup, label(String(localized: "Dark:")), darkPopup], spacing: 6),
             scroll,
             buttons,
             errorLabel,
@@ -193,8 +193,8 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
         }
         deleteButton.isEnabled = editable
         colorNote.stringValue = editable
-            ? "「\(theme.title)」的颜色（改动立即保存到主题文件）"
-            : "「\(theme.title)」是内置主题，不能修改；点「复制为新主题」后可以编辑颜色"
+            ? String(localized: "Colors of “\(theme.title)” (changes are saved to the theme file right away)")
+            : String(localized: "“\(theme.title)” is a built-in theme and can’t be changed. Click “Duplicate as New Theme” to edit its colors.")
     }
 
     private func colorChanged(key: String, color: NSColor) {
@@ -211,7 +211,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
     private func duplicateTheme() {
         guard let theme = selectedTheme else { return }
         do {
-            let name = try ThemeStore.shared.add(theme.file(named: theme.title + " 副本"))
+            let name = try ThemeStore.shared.add(theme.file(named: theme.title + String(localized: " Copy")))
             use(name)
         } catch {
             presentError(error)
@@ -231,8 +231,8 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
                     last = try ThemeStore.shared.add(ThemeFile.decode(Data(contentsOf: url)))
                 } catch {
                     self?.presentError(NSError(domain: "FlaxEditor", code: 1, userInfo: [
-                        NSLocalizedDescriptionKey: "无法导入“\(url.lastPathComponent)”",
-                        NSLocalizedRecoverySuggestionErrorKey: "主题文件格式：{\"name\": \"…\", \"appearance\": \"dark\", \"colors\": {\"background\": \"#1E1F22\", …}}",
+                        NSLocalizedDescriptionKey: String(localized: "Couldn’t import “\(url.lastPathComponent)”"),
+                        NSLocalizedRecoverySuggestionErrorKey: String(localized: "Theme file format: {\"name\": \"…\", \"appearance\": \"dark\", \"colors\": {\"background\": \"#1E1F22\", …}}"),
                     ]))
                 }
             }
@@ -258,10 +258,10 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
     private func deleteTheme() {
         guard let theme = selectedTheme, !theme.isBuiltIn, let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "删除主题“\(theme.title)”？"
-        alert.informativeText = "主题文件会移到废纸篓。"
-        alert.addButton(withTitle: "删除")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = String(localized: "Delete the theme “\(theme.title)”?")
+        alert.informativeText = String(localized: "The theme file will be moved to the Trash.")
+        alert.addButton(withTitle: String(localized: "Delete"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.buttons[0].hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
@@ -326,7 +326,7 @@ private final class ThemeRowView: NSTableCellView {
         swatch.theme = theme
         title.stringValue = theme.title
         title.font = isCurrent ? .boldSystemFont(ofSize: NSFont.systemFontSize) : .systemFont(ofSize: NSFont.systemFontSize)
-        detail.stringValue = theme.isBuiltIn ? "内置" : "自定义"
+        detail.stringValue = theme.isBuiltIn ? String(localized: "Built-in") : String(localized: "Custom")
     }
 }
 

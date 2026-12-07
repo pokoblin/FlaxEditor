@@ -25,7 +25,7 @@ final class ShellFilterSheetController: CompactSheetController, NSComboBoxDelega
 
         commandBox.controlSize = .small
         commandBox.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
-        commandBox.placeholderString = "sort -u　jq .　awk '{print $2}'　column -t"
+        commandBox.placeholderString = "sort -u   jq .   awk '{print $2}'   column -t"
         commandBox.completes = true
         commandBox.numberOfVisibleItems = Self.historyLimit
         let history = UserDefaults.standard.stringArray(forKey: Self.historyKey) ?? []
@@ -33,7 +33,7 @@ final class ShellFilterSheetController: CompactSheetController, NSComboBoxDelega
         commandBox.stringValue = history.first ?? ""
         commandBox.widthAnchor.constraint(greaterThanOrEqualToConstant: 420).isActive = true
 
-        let hint = NSTextField(labelWithString: "\(scope)作为 stdin，交给 zsh 执行，输出替换原文。目录：\(directory.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "~")")
+        let hint = NSTextField(labelWithString: String(localized: "\(scope) is passed to zsh as stdin, and the output replaces it. Directory: \(directory.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? "~")"))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
         hint.lineBreakMode = .byTruncatingMiddle
@@ -60,7 +60,7 @@ final class ShellFilterSheetController: CompactSheetController, NSComboBoxDelega
             view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
         }
 
-        super.init(title: "Shell 过滤", confirmTitle: "运行", content: content, width: 520)
+        super.init(title: String(localized: "Shell Filter"), confirmTitle: String(localized: "Run"), content: content, width: 520)
         commandBox.delegate = self
     }
 
@@ -90,7 +90,7 @@ final class ShellFilterSheetController: CompactSheetController, NSComboBoxDelega
                     self.completion(ShellCommand.replacement(for: output, original: self.input))
                     self.end()
                 case .failure(.cancelled):
-                    self.showMessage("已取消")
+                    self.showMessage(String(localized: "Cancelled"))
                 case let .failure(failure):
                     self.showMessage(failure.description)
                 }

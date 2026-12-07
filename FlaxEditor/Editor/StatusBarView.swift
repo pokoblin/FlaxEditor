@@ -28,9 +28,9 @@ final class StatusBarView: NSView {
             (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
             popup.setContentHuggingPriority(.required, for: .horizontal)
         }
-        syntaxPopup.toolTip = "语法高亮"
-        lineEndingPopup.toolTip = "换行符"
-        encodingPopup.toolTip = "文件编码"
+        syntaxPopup.toolTip = String(localized: "Syntax Highlighting")
+        lineEndingPopup.toolTip = String(localized: "Line Endings")
+        encodingPopup.toolTip = String(localized: "File Encoding")
 
         rebuildSyntaxItems()
 
@@ -92,7 +92,7 @@ final class StatusBarView: NSView {
         }
     }
 
-    static let plainTextTitle = "纯文本"
+    static let plainTextTitle = String(localized: "Plain Text")
 
     /// 语言列表（语法定义重新加载后重建）
     func rebuildSyntaxItems() {

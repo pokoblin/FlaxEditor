@@ -49,7 +49,7 @@ final class ThemeStore {
                 let file = try ThemeFile.decode(Data(contentsOf: url))
                 themes.append(Theme(file: file, name: Self.userPrefix + url.lastPathComponent))
             } catch {
-                errors.append("\(url.lastPathComponent)：无法读取（\(error.localizedDescription)）")
+                errors.append(String(localized: "\(url.lastPathComponent): couldn’t be read (\(error.localizedDescription))"))
             }
         }
         userThemes = themes

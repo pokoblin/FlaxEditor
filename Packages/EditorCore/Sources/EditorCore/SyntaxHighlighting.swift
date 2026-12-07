@@ -80,7 +80,7 @@ public final class SyntaxDefinition: @unchecked Sendable {
         var failure: String?
         for rule in rules {
             guard let single = try? NSRegularExpression(pattern: rule.pattern) else {
-                failure = "\(rule.kind.jsonKey) 规则无效：\(rule.pattern)"
+                failure = L("Invalid %@ rule: %@", rule.kind.jsonKey, rule.pattern)
                 break
             }
             indices.append(group)
@@ -90,12 +90,12 @@ public final class SyntaxDefinition: @unchecked Sendable {
         var compiled: NSRegularExpression?
         if failure == nil {
             if parts.isEmpty {
-                failure = "没有规则"
+                failure = L("No rules")
             } else {
                 do {
                     compiled = try NSRegularExpression(pattern: parts.joined(separator: "|"), options: [.anchorsMatchLines])
                 } catch {
-                    failure = "合并正则无效：\(error.localizedDescription)"
+                    failure = L("Invalid combined regular expression: %@", error.localizedDescription)
                 }
             }
         }
@@ -254,7 +254,7 @@ public struct SyntaxFile: Decodable {
         }
         let outlineRules = try outline.map { spec -> OutlineRule in
             guard let regex = try? NSRegularExpression(pattern: spec.regex, options: [.anchorsMatchLines]) else {
-                throw InvalidRule(description: "\(name)：outline 正则无效：\(spec.regex)")
+                throw InvalidRule(description: L("%@: invalid outline regular expression: %@", name, spec.regex))
             }
             return OutlineRule(regex: regex, nameGroup: spec.name ?? 1, kind: spec.kind,
                                levelGroup: spec.level, matchesInComments: spec.inComments ?? false)
@@ -267,7 +267,7 @@ public struct SyntaxFile: Decodable {
         func compile(_ pattern: String?, _ key: String) throws -> NSRegularExpression? {
             guard let pattern, !pattern.isEmpty else { return nil }
             guard let regex = try? NSRegularExpression(pattern: pattern) else {
-                throw InvalidRule(description: "\(name)：indent.\(key) 正则无效：\(pattern)")
+                throw InvalidRule(description: L("%@: invalid indent.%@ regular expression: %@", name, key, pattern))
             }
             return regex
         }
@@ -301,7 +301,7 @@ public struct SyntaxFile: Decodable {
         } else if let begin = rule.begin {
             pattern = pairPattern(begin: begin, end: rule.end ?? begin, escape: rule.escape, multiline: rule.multiline ?? false)
         } else {
-            throw InvalidRule(description: "\(name)：规则缺少 words / regex / begin")
+            throw InvalidRule(description: L("%@: a rule needs words, regex or begin", name))
         }
         if rule.ignoreCase == true { pattern = "(?i:" + pattern + ")" }
         return pattern
@@ -392,7 +392,7 @@ public enum SyntaxDefinitions {
 
     private static let builtIn: [SyntaxEntry] = {
         guard let directory = builtInDirectory else {
-            return [SyntaxEntry(name: "Syntaxes", source: .builtIn, definition: nil, error: "找不到 Syntaxes 目录")]
+            return [SyntaxEntry(name: "Syntaxes", source: .builtIn, definition: nil, error: L("The Syntaxes folder is missing"))]
         }
         return load(directory: directory, source: { _ in .builtIn })
     }()
@@ -423,11 +423,11 @@ public enum SyntaxDefinitions {
                 let file = try JSONDecoder().decode(SyntaxFile.self, from: Data(contentsOf: url))
                 let definition = try file.makeDefinition()
                 // 正则编译失败的定义不可用，只在列表里报错
-                let error = definition.error.map { "\(url.lastPathComponent)：\($0)" }
+                let error = definition.error.map { L("%@: %@", url.lastPathComponent, $0) }
                 entry = SyntaxEntry(name: definition.name, source: source(url), definition: error == nil ? definition : nil, error: error)
             } catch {
                 entry = SyntaxEntry(name: url.lastPathComponent, source: source(url), definition: nil,
-                                    error: "\(url.lastPathComponent)：\(describe(error))")
+                                    error: L("%@: %@", url.lastPathComponent, describe(error)))
             }
             entries.removeAll { $0.definition != nil && $0.name == entry.name && entry.definition != nil }
             entries.append(entry)
@@ -438,11 +438,14 @@ public enum SyntaxDefinitions {
     private static func describe(_ error: Error) -> String {
         switch error {
         case DecodingError.dataCorrupted(let context):
-            return "JSON 格式有误" + ((context.underlyingError as NSError?).flatMap { $0.userInfo[NSDebugDescriptionErrorKey] as? String }.map { "（\($0)）" } ?? "")
+            if let detail = (context.underlyingError as NSError?)?.userInfo[NSDebugDescriptionErrorKey] as? String {
+                return L("Invalid JSON (%@)", detail)
+            }
+            return L("Invalid JSON")
         case DecodingError.keyNotFound(let key, _):
-            return "缺少 \(key.stringValue)"
+            return L("Missing “%@”", key.stringValue)
         case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
-            return "\(context.codingPath.map(\.stringValue).joined(separator: ".")) 类型不对"
+            return L("Wrong type for “%@”", context.codingPath.map(\.stringValue).joined(separator: "."))
         default:
             return "\(error)"
         }

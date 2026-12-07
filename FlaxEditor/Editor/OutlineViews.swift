@@ -41,7 +41,7 @@ final class OutlinePaletteController {
         let indices: Set<Int>
     }
 
-    private let palette = PalettePanelController(placeholder: "跳转到符号")
+    private let palette = PalettePanelController(placeholder: String(localized: "Go to symbol"))
     private var items: [OutlineItem] = []
     private var matches: [Match] = []
     private var lineNumber: (Int) -> Int = { _ in 0 }
@@ -60,10 +60,10 @@ final class OutlinePaletteController {
                     title.append(NSAttributedString(string: " "))
                 }
                 title.append(PalettePanelController.highlighted(item.title, indices: match.indices))
-                return PaletteRow(title: title, detail: "行 \(self.lineNumber(item.range.location))")
+                return PaletteRow(title: title, detail: String(localized: "Line \(self.lineNumber(item.range.location))"))
             }
         }
-        palette.statusProvider = { [unowned self] in "\(self.items.count) 项" }
+        palette.statusProvider = { [unowned self] in String(localized: "\(self.items.count) items") }
         palette.onChoose = { [unowned self] row in onChoose(self.items[self.matches[row].index]) }
     }
 
@@ -164,11 +164,11 @@ final class OutlineViewController: NSViewController, NSTableViewDataSource, NSTa
         items = editor?.outline ?? []
         tableView.reloadData()
         if editor == nil {
-            emptyLabel.stringValue = "没有打开的文件"
+            emptyLabel.stringValue = String(localized: "No open file")
         } else if editor?.document.syntax == nil {
-            emptyLabel.stringValue = "纯文本没有大纲"
+            emptyLabel.stringValue = String(localized: "Plain text has no outline")
         } else {
-            emptyLabel.stringValue = "没有大纲项"
+            emptyLabel.stringValue = String(localized: "No outline items")
         }
         emptyLabel.isHidden = !items.isEmpty
         syncSelection()

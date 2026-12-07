@@ -10,7 +10,7 @@ final class QuickOpenPanelController {
 
     private static let maxResults = 200
 
-    private let palette = PalettePanelController(placeholder: "按文件名查找")
+    private let palette = PalettePanelController(placeholder: String(localized: "Search by file name"))
     private var items: [Item] = []
 
     /// 项目文件（相对路径）；nil 表示仍在扫描
@@ -24,7 +24,7 @@ final class QuickOpenPanelController {
             return self.items.map { PaletteRow(title: Self.title(for: $0), detail: nil) }
         }
         palette.statusProvider = { [unowned self] in
-            self.files.map { "\($0.count) 个文件" } ?? "正在扫描文件…"
+            self.files.map { String(localized: "\($0.count) files") } ?? String(localized: "Scanning files…")
         }
         palette.onChoose = { [unowned self] index in onOpen(self.items[index].path) }
     }

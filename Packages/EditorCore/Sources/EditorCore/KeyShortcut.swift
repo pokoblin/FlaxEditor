@@ -128,7 +128,7 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
         let container = try decoder.singleValueContainer()
         let string = try container.decode(String.self)
         guard let shortcut = KeyShortcut(string: string) else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "无法识别的快捷键：\(string)")
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unrecognized shortcut: \(string)")
         }
         self = shortcut
     }

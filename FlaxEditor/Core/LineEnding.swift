@@ -16,9 +16,9 @@ enum LineEnding: String, CaseIterable {
 
     var menuTitle: String {
         switch self {
-        case .lf: return "LF（macOS / Unix）"
-        case .crlf: return "CRLF（Windows）"
-        case .cr: return "CR（经典 Mac OS）"
+        case .lf: return String(localized: "LF (macOS / Unix)")
+        case .crlf: return String(localized: "CRLF (Windows)")
+        case .cr: return String(localized: "CR (Classic Mac OS)")
         }
     }
 

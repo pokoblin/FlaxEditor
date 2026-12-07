@@ -17,7 +17,7 @@ class CompactSheetController: NSWindowController, NSTextFieldDelegate {
         let titleLabel = NSTextField(labelWithString: title)
         titleLabel.font = .boldSystemFont(ofSize: 12)
 
-        let cancel = NSButton(title: "取消", target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         confirmButton.target = self
         confirmButton.action = #selector(confirm(_:))
@@ -124,7 +124,7 @@ final class PatternSortSheetController: CompactSheetController {
     private let lines: [String]
     private let completion: (LinePatternSort) -> Void
 
-    private let mode = NSSegmentedControl(labels: ["按列", "按正则"], trackingMode: .selectOne, target: nil, action: nil)
+    private let mode = NSSegmentedControl(labels: [String(localized: "By Column"), String(localized: "By Regex")], trackingMode: .selectOne, target: nil, action: nil)
     private var separatorField: NSTextField!
     private var columnField: NSTextField!
     private var regexField: NSTextField!
@@ -139,15 +139,15 @@ final class PatternSortSheetController: CompactSheetController {
         self.lines = lines
         self.completion = completion
         let content = NSStackView()
-        super.init(title: "按模式排序", confirmTitle: "排序", content: content, width: 420)
+        super.init(title: String(localized: "Sort by Pattern"), confirmTitle: String(localized: "Sort"), content: content, width: 420)
 
-        separatorField = field(",", placeholder: "分隔符，\\t 为制表符", width: 70)
+        separatorField = field(",", placeholder: String(localized: "Separator (\\t for tab)"), width: 70)
         columnField = field("1", width: 40)
-        regexField = field("", placeholder: "例如 id=(\\d+)")
+        regexField = field("", placeholder: String(localized: "e.g. id=(\\d+)"))
         groupField = field("1", width: 40)
-        numericBox = checkbox("按数值比较")
-        caseBox = checkbox("忽略大小写")
-        descendingBox = checkbox("降序")
+        numericBox = checkbox(String(localized: "Compare Numerically"))
+        caseBox = checkbox(String(localized: "Ignore Case"))
+        descendingBox = checkbox(String(localized: "Descending"))
 
         mode.controlSize = .small
         mode.font = .systemFont(ofSize: 11)
@@ -155,9 +155,9 @@ final class PatternSortSheetController: CompactSheetController {
         mode.target = self
         mode.action = #selector(optionChanged(_:))
 
-        let columnRow = NSStackView(views: [separatorField, label("第"), columnField, label("列")])
+        let columnRow = NSStackView(views: [separatorField, label(String(localized: "sortSheet.columnPrefix", defaultValue: "Column", comment: "Before the column number field in Sort by Pattern")), columnField, label(String(localized: "sortSheet.columnSuffix", defaultValue: "", comment: "After the column number field in Sort by Pattern"))])
         columnRow.spacing = 4
-        let regexRow = NSStackView(views: [regexField, label("捕获组"), groupField])
+        let regexRow = NSStackView(views: [regexField, label(String(localized: "Capture group")), groupField])
         regexRow.spacing = 4
         let options = NSStackView(views: [numericBox, caseBox, descendingBox])
         options.spacing = 12
@@ -170,11 +170,11 @@ final class PatternSortSheetController: CompactSheetController {
         message.textColor = .secondaryLabelColor
 
         let form = grid([
-            [label("方式"), mode],
-            [label("分隔符"), columnRow],
-            [label("正则"), regexRow],
-            [label("选项"), options],
-            [label("预览"), preview],
+            [label(String(localized: "Method")), mode],
+            [label(String(localized: "Separator")), columnRow],
+            [label(String(localized: "Regex")), regexRow],
+            [label(String(localized: "Options")), options],
+            [label(String(localized: "Preview")), preview],
             [NSGridCell.emptyContentView, message],
         ])
         content.orientation = .vertical
@@ -205,7 +205,7 @@ final class PatternSortSheetController: CompactSheetController {
 
         guard let pattern else {
             preview.stringValue = ""
-            message.stringValue = byColumn ? "请填写分隔符和列号" : "正则无效或捕获组不存在"
+            message.stringValue = byColumn ? String(localized: "Enter a separator and a column number") : String(localized: "Invalid regular expression or missing capture group")
             confirmButton.isEnabled = false
             return
         }
@@ -213,7 +213,7 @@ final class PatternSortSheetController: CompactSheetController {
         let sample = Array(lines.prefix(2000))
         preview.stringValue = pattern.sorted(sample).prefix(8).joined(separator: "\n")
         let missing = sample.filter { pattern.sortKey(for: $0) == nil }.count
-        message.stringValue = "共 \(lines.count) 行" + (missing > 0 ? "，\(missing) 行取不到排序键，排在最后" : "")
+        message.stringValue = String(localized: "\(lines.count) lines") + (missing > 0 ? String(localized: "; \(missing) lines have no sort key and go last") : "")
     }
 
     override func performConfirm() -> Bool {
@@ -230,7 +230,7 @@ final class FilterLinesSheetController: CompactSheetController {
     private let preview: (NSRegularExpression) -> (total: Int, matched: Int)
     private let completion: (NSRegularExpression, Bool) -> Void
 
-    private let action = NSSegmentedControl(labels: ["保留匹配行", "删除匹配行"], trackingMode: .selectOne, target: nil, action: nil)
+    private let action = NSSegmentedControl(labels: [String(localized: "Keep Matching Lines"), String(localized: "Delete Matching Lines")], trackingMode: .selectOne, target: nil, action: nil)
     private var queryField: NSTextField!
     private var regexBox: NSButton!
     private var caseBox: NSButton!
@@ -241,11 +241,11 @@ final class FilterLinesSheetController: CompactSheetController {
         self.preview = preview
         self.completion = completion
         let content = NSStackView()
-        super.init(title: "过滤行", confirmTitle: "过滤", content: content, width: 400)
+        super.init(title: String(localized: "Filter Lines"), confirmTitle: String(localized: "Filter"), content: content, width: 400)
 
-        queryField = field("", placeholder: "要匹配的文本")
-        regexBox = checkbox("正则表达式")
-        caseBox = checkbox("区分大小写")
+        queryField = field("", placeholder: String(localized: "Text to match"))
+        regexBox = checkbox(String(localized: "Regular Expression"))
+        caseBox = checkbox(String(localized: "Case Sensitive"))
         action.controlSize = .small
         action.font = .systemFont(ofSize: 11)
         action.selectedSegment = 0
@@ -257,9 +257,9 @@ final class FilterLinesSheetController: CompactSheetController {
         let options = NSStackView(views: [regexBox, caseBox])
         options.spacing = 12
         let form = grid([
-            [label("匹配"), queryField],
-            [label("选项"), options],
-            [label("操作"), action],
+            [label(String(localized: "Match")), queryField],
+            [label(String(localized: "Options")), options],
+            [label(String(localized: "Action")), action],
             [NSGridCell.emptyContentView, message],
         ])
         content.orientation = .vertical
@@ -277,14 +277,14 @@ final class FilterLinesSheetController: CompactSheetController {
 
     override func updatePreview() {
         guard let regex else {
-            message.stringValue = queryField.stringValue.isEmpty ? "" : "正则有误"
+            message.stringValue = queryField.stringValue.isEmpty ? "" : String(localized: "Invalid regular expression")
             confirmButton.isEnabled = false
             return
         }
         let result = preview(regex)
         let keep = action.selectedSegment == 0
         let remaining = keep ? result.matched : result.total - result.matched
-        message.stringValue = "共 \(result.total) 行，匹配 \(result.matched) 行，过滤后剩 \(remaining) 行"
+        message.stringValue = String(localized: "\(result.total) lines, \(result.matched) matching, \(remaining) left after filtering")
         confirmButton.isEnabled = true
     }
 

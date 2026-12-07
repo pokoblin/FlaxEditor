@@ -202,8 +202,8 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         guard outlineView.clickedRow >= 0 else { return }
-        menu.addItem(withTitle: "在 Finder 中显示", action: #selector(revealInFinder(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "拷贝路径", action: #selector(copyPath(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Show in Finder"), action: #selector(revealInFinder(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Copy Path"), action: #selector(copyPath(_:)), keyEquivalent: "").target = self
     }
 
     private var clickedNode: FileNode? {

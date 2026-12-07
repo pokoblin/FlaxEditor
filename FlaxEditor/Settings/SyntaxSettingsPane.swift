@@ -13,34 +13,34 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
     private var removeMappingButton: NSButton!
 
     override func loadView() {
-        title = "语法"
+        title = String(localized: "Syntax")
 
-        let languageScroll = makeTable(languageTable, columns: [("语言", 130), ("扩展名 / 文件名", 260), ("来源", 90)], height: 190)
+        let languageScroll = makeTable(languageTable, columns: [(String(localized: "Language"), 130), (String(localized: "Extensions / File Names"), 260), (String(localized: "Source"), 90)], height: 190)
         languageTable.usesAlternatingRowBackgroundColors = true
 
-        copyButton = button("拷贝内置定义到自定义文件夹") { [weak self] in self?.copyBuiltIn() }
+        copyButton = button(String(localized: "Copy Built-in Definitions to Custom Folder")) { [weak self] in self?.copyBuiltIn() }
         let folderButtons = row([
-            button("打开自定义语法文件夹") { [weak self] in self?.openFolder() },
+            button(String(localized: "Open Custom Syntax Folder")) { [weak self] in self?.openFolder() },
             copyButton,
-            button("重新加载") { SyntaxStore.shared.reload() },
+            button(String(localized: "Reload")) { SyntaxStore.shared.reload() },
         ], spacing: 6)
-        let note = label("文件夹里的 JSON 与内置语言同名时覆盖它，不同名时新增；保存后自动重新加载。格式见文件夹里的 README.md", secondary: true)
+        let note = label(String(localized: "A JSON file in the folder replaces the built-in language with the same name, or adds a new one. Changes reload automatically when saved. See README.md in the folder for the format."), secondary: true)
         note.lineBreakMode = .byWordWrapping
         note.preferredMaxLayoutWidth = 512
 
         // 扩展名映射
-        let mappingScroll = makeTable(mappingTable, columns: [("扩展名或文件名", 200), ("语言", 280)], height: 92)
-        extensionField.placeholderString = "如 conf、*.h、Jenkinsfile"
+        let mappingScroll = makeTable(mappingTable, columns: [(String(localized: "Extension or File Name"), 200), (String(localized: "Language"), 280)], height: 92)
+        extensionField.placeholderString = String(localized: "e.g. conf, *.h, Jenkinsfile")
         extensionField.widthAnchor.constraint(equalToConstant: 170).isActive = true
         connect(extensionField) { [weak self] _ in self?.addMapping() }
-        removeMappingButton = button("移除") { [weak self] in self?.removeMapping() }
-        let mappingControls = row([extensionField, label("→"), languagePopup, button("添加") { [weak self] in self?.addMapping() }, removeMappingButton], spacing: 6)
+        removeMappingButton = button(String(localized: "Remove")) { [weak self] in self?.removeMapping() }
+        let mappingControls = row([extensionField, label("→"), languagePopup, button(String(localized: "Add")) { [weak self] in self?.addMapping() }, removeMappingButton], spacing: 6)
 
         let content = column([
             languageScroll,
             folderButtons,
             note,
-            label("扩展名映射（优先于语言定义里的扩展名）"),
+            label(String(localized: "Extension mappings (take priority over the extensions in language definitions)")),
             mappingScroll,
             mappingControls,
         ], spacing: 8)
@@ -110,7 +110,7 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
             let mapping = mappings[row]
             field.stringValue = column == 0 ? mapping.key : mapping.language
             if column == 1, SyntaxDefinitions.named(mapping.language) == nil {
-                field.stringValue += "（找不到这种语言）"
+                field.stringValue += String(localized: " (language not found)")
                 field.textColor = .systemRed
             }
             return field
@@ -130,7 +130,7 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
                 field.toolTip = field.stringValue
             }
         default:
-            field.stringValue = entry.isUser ? (entry.overridesBuiltIn ? "自定义（覆盖内置）" : "自定义") : "内置"
+            field.stringValue = entry.isUser ? (entry.overridesBuiltIn ? String(localized: "Custom (overrides built-in)") : String(localized: "Custom")) : String(localized: "Built-in")
             field.textColor = .secondaryLabelColor
         }
         if entry.error != nil { field.textColor = .systemRed }

@@ -64,10 +64,10 @@ enum SettingsTransfer {
 
     static func export(from window: NSWindow?) {
         let panel = NSSavePanel()
-        panel.title = "导出设置"
-        panel.nameFieldStringValue = "FlaxEditor 设置.json"
+        panel.title = String(localized: "Export Settings")
+        panel.nameFieldStringValue = String(localized: "FlaxEditor Settings.json")
         panel.allowedContentTypes = [.json]
-        let include = NSButton(checkboxWithTitle: "一并导出自定义主题、语法和片段文件", target: nil, action: nil)
+        let include = NSButton(checkboxWithTitle: String(localized: "Include custom theme, syntax and snippet files"), target: nil, action: nil)
         include.state = .on
         let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 36))
         include.frame.origin = NSPoint(x: 16, y: 9)
@@ -80,7 +80,7 @@ enum SettingsTransfer {
                 let data = try makeArchive(includingFiles: include.state == .on).encoded()
                 try data.write(to: url, options: .atomic)
             } catch {
-                showAlert("导出失败", error.localizedDescription, in: window)
+                showAlert(String(localized: "Couldn’t Export"), error.localizedDescription, in: window)
             }
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: completion) } else { completion(panel.runModal()) }
@@ -90,7 +90,7 @@ enum SettingsTransfer {
 
     static func importSettings(into window: NSWindow?) {
         let panel = NSOpenPanel()
-        panel.title = "导入设置"
+        panel.title = String(localized: "Import Settings")
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         let completion: (NSApplication.ModalResponse) -> Void = { response in
@@ -104,11 +104,11 @@ enum SettingsTransfer {
     static func importFile(_ url: URL, window: NSWindow?) {
         do {
             let summary = try apply(Data(contentsOf: url))
-            showAlert("已导入设置", summary, in: window)
+            showAlert(String(localized: "Settings Imported"), summary, in: window)
         } catch let error as SettingsArchive.ImportError {
-            showAlert("无法导入", error.description, in: window)
+            showAlert(String(localized: "Couldn’t Import"), error.description, in: window)
         } catch {
-            showAlert("无法导入", error.localizedDescription, in: window)
+            showAlert(String(localized: "Couldn’t Import"), error.localizedDescription, in: window)
         }
     }
 
@@ -153,14 +153,18 @@ enum SettingsTransfer {
         ShortcutManager.shared.replace(with: archive.shortcuts)
         EditorSettings.shared.reloadFromDefaults()
 
-        var lines = ["偏好 \(archive.preferences.count) 项，自定义快捷键 \(archive.shortcuts.count) 个"]
-        if written > 0 { lines.append("写入主题 / 语法 / 片段文件 \(written) 个（同名文件已覆盖）") }
-        if !failed.isEmpty { lines.append("写入失败：\(failed.joined(separator: "、"))") }
-        if !result.skipped.isEmpty {
-            let shown = result.skipped.prefix(8).joined(separator: "、")
-            lines.append("跳过不认识或格式不对的 \(result.skipped.count) 项：\(shown)\(result.skipped.count > 8 ? " 等" : "")")
+        var lines = [String(localized: "\(archive.preferences.count) preferences, \(archive.shortcuts.count) custom shortcuts")]
+        if written > 0 { lines.append(String(localized: "Wrote \(written) theme / syntax / snippet files (files with the same name were replaced)")) }
+        if !failed.isEmpty {
+            let names = ListFormatter.localizedString(byJoining: failed)
+            lines.append(String(localized: "Couldn’t write: \(names)"))
         }
-        if let version = archive.appVersion { lines.append("导出自 FlaxEditor \(version)") }
+        if !result.skipped.isEmpty {
+            let shown = ListFormatter.localizedString(byJoining: Array(result.skipped.prefix(8)))
+            let count = result.skipped.count
+            lines.append(count > 8 ? String(localized: "Skipped \(count) unknown or invalid items: \(shown), and more") : String(localized: "Skipped \(count) unknown or invalid items: \(shown)"))
+        }
+        if let version = archive.appVersion { lines.append(String(localized: "Exported from FlaxEditor \(version)")) }
         return lines.joined(separator: "\n")
     }
 
@@ -168,10 +172,10 @@ enum SettingsTransfer {
 
     static func confirmResetToDefaults(in window: NSWindow?) {
         let alert = NSAlert()
-        alert.messageText = "把全部设置恢复为默认？"
-        alert.informativeText = "字体、主题、编辑选项和自定义快捷键都会还原。你的自定义主题、语法和片段文件不会删除。"
-        alert.addButton(withTitle: "恢复默认")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = String(localized: "Restore all settings to their defaults?")
+        alert.informativeText = String(localized: "Fonts, themes, editing options and custom shortcuts will be reset. Your custom theme, syntax and snippet files won’t be deleted.")
+        alert.addButton(withTitle: String(localized: "Restore Defaults"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         let handler: (NSApplication.ModalResponse) -> Void = { response in
             if response == .alertFirstButtonReturn { resetToDefaults() }
         }

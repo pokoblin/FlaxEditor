@@ -16,9 +16,9 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     let findField = NSTextField()
     let replaceField = NSTextField()
     private let countLabel = NSTextField(labelWithString: "")
-    private let regexButton = FindBarView.toggleButton(".*", tip: "正则表达式")
-    private let caseButton = FindBarView.toggleButton("Aa", tip: "区分大小写")
-    private let wordButton = FindBarView.toggleButton("\\b", tip: "全词匹配")
+    private let regexButton = FindBarView.toggleButton(".*", tip: String(localized: "Regular Expression"))
+    private let caseButton = FindBarView.toggleButton("Aa", tip: String(localized: "Case Sensitive"))
+    private let wordButton = FindBarView.toggleButton("\\b", tip: String(localized: "Whole Words"))
     private var replaceRow: NSStackView!
 
     private static let defaultsKey = "findOptions"
@@ -55,8 +55,8 @@ final class FindBarView: NSView, NSTextFieldDelegate {
             field.delegate = self
             field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         }
-        findField.placeholderString = "查找"
-        replaceField.placeholderString = "替换为（正则下可用 $1、\\n）"
+        findField.placeholderString = String(localized: "Find")
+        replaceField.placeholderString = String(localized: "Replace with ($1, \\n with regex)")
 
         countLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         countLabel.textColor = .secondaryLabelColor
@@ -72,15 +72,15 @@ final class FindBarView: NSView, NSTextFieldDelegate {
             button.action = #selector(optionChanged(_:))
         }
 
-        let previous = Self.iconButton("chevron.up", tip: "上一个（⇧⌘G）", target: self, action: #selector(findPrevious(_:)))
-        let next = Self.iconButton("chevron.down", tip: "下一个（⌘G）", target: self, action: #selector(findNext(_:)))
-        let close = Self.iconButton("xmark", tip: "关闭（Esc）", target: self, action: #selector(close(_:)))
+        let previous = Self.iconButton("chevron.up", tip: String(localized: "Previous (⇧⌘G)"), target: self, action: #selector(findPrevious(_:)))
+        let next = Self.iconButton("chevron.down", tip: String(localized: "Next (⌘G)"), target: self, action: #selector(findNext(_:)))
+        let close = Self.iconButton("xmark", tip: String(localized: "Close (Esc)"), target: self, action: #selector(close(_:)))
 
         let findRow = NSStackView(views: [findField, countLabel, regexButton, caseButton, wordButton, previous, next, close])
         findRow.spacing = 4
 
-        let replaceOne = Self.textButton("替换", target: self, action: #selector(replace(_:)))
-        let replaceAll = Self.textButton("全部替换", target: self, action: #selector(replaceAll(_:)))
+        let replaceOne = Self.textButton(String(localized: "Replace"), target: self, action: #selector(replace(_:)))
+        let replaceAll = Self.textButton(String(localized: "Replace All"), target: self, action: #selector(replaceAll(_:)))
         replaceRow = NSStackView(views: [replaceField, replaceOne, replaceAll])
         replaceRow.spacing = 4
 

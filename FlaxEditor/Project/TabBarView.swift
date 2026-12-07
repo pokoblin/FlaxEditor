@@ -40,10 +40,10 @@ final class TabBarView: NSView {
 
         overflowButton.bezelStyle = .accessoryBarAction
         overflowButton.isBordered = false
-        overflowButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "全部标签")?
+        overflowButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: "All Tabs"))?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
         overflowButton.contentTintColor = .secondaryLabelColor
-        overflowButton.toolTip = "全部标签"
+        overflowButton.toolTip = String(localized: "All Tabs")
         overflowButton.target = self
         overflowButton.action = #selector(showOverflowMenu(_:))
         addSubview(overflowButton)
@@ -128,13 +128,13 @@ final class TabBarView: NSView {
             menu.addItem(item)
         }
         let index = items.firstIndex { $0.id == id } ?? 0
-        add("关闭", #selector(closeFromMenu(_:)))
-        add("关闭其他", #selector(closeOthersFromMenu(_:)), enabled: items.count > 1)
-        add("关闭右侧", #selector(closeRightFromMenu(_:)), enabled: index < items.count - 1)
+        add(String(localized: "Close"), #selector(closeFromMenu(_:)))
+        add(String(localized: "Close Others"), #selector(closeOthersFromMenu(_:)), enabled: items.count > 1)
+        add(String(localized: "Close Tabs to the Right"), #selector(closeRightFromMenu(_:)), enabled: index < items.count - 1)
         menu.addItem(.separator())
         let isFile = id.hasPrefix("/")
-        add("在 Finder 中显示", #selector(revealInFinder(_:)), enabled: isFile)
-        add("拷贝路径", #selector(copyPath(_:)), enabled: isFile)
+        add(String(localized: "Show in Finder"), #selector(revealInFinder(_:)), enabled: isFile)
+        add(String(localized: "Copy Path"), #selector(copyPath(_:)), enabled: isFile)
         return menu
     }
 

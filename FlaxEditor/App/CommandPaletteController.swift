@@ -16,9 +16,9 @@ final class CommandPaletteController {
     }
 
     /// 不收集的子菜单
-    private static let skippedMenus: Set<String> = ["服务", "窗口", "打开最近使用"]
+    private static let skippedMenus: Set<String> = [String(localized: "Services"), String(localized: "Window"), String(localized: "Open Recent")]
 
-    private let palette = PalettePanelController(placeholder: "输入命令")
+    private let palette = PalettePanelController(placeholder: String(localized: "Type a command"))
     private var commands: [Command] = []
     private var matches: [Match] = []
     private weak var targetWindow: NSWindow?
@@ -36,7 +36,7 @@ final class CommandPaletteController {
                 return PaletteRow(title: title, detail: match.command.shortcut)
             }
         }
-        palette.statusProvider = { [unowned self] in "\(self.commands.count) 个命令" }
+        palette.statusProvider = { [unowned self] in String(localized: "\(self.commands.count) commands") }
         palette.onChoose = { [unowned self] index in self.perform(self.matches[index].command) }
     }
 

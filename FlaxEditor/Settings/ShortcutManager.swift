@@ -39,7 +39,7 @@ final class ShortcutManager {
         for (index, item) in menu.items.enumerated() where !item.isSeparatorItem {
             if let submenu = item.submenu {
                 // 内容在运行时生成的子菜单（主题、语法、片段、最近使用）不收
-                guard submenu.delegate == nil, item.title != "打开最近使用", item.title != "服务" else { continue }
+                guard submenu.delegate == nil, item.title != String(localized: "Open Recent"), item.title != String(localized: "Services") else { continue }
                 collect(submenu, path: isMainMenu ? [index == 0 ? ProcessInfo.processInfo.processName : item.title] : path + [item.title])
             } else if let id = item.identifier?.rawValue, item.action != nil {
                 commands.append(Command(id: id, title: item.title, path: path.joined(separator: " › "),

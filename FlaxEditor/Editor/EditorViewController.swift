@@ -363,19 +363,19 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let lineStart = lineIndex.start(ofLine: line)
         let column = text.substring(with: NSRange(location: lineStart, length: location - lineStart)).count + 1
 
-        var status = "行 \(line + 1)  列 \(column)"
+        var status = String(localized: "Line \(line + 1)  Column \(column)")
         if let cursors = textView.multiSelections {
             let selected = cursors.reduce(0) { $0 + $1.range.length }
-            status += "  ·  \(cursors.count) 个光标" + (selected > 0 ? "，已选 \(selected) 字符" : "")
+            status += String(localized: "  ·  \(cursors.count) cursors") + (selected > 0 ? String(localized: ", \(selected) characters selected") : "")
         } else if selection.length > 0 {
             let lastLine = lineIndex.line(at: max(selection.location, NSMaxRange(selection) - 1))
             let lines = lastLine - line + 1
-            status += "  ·  已选 \(selection.length) 字符" + (lines > 1 ? "，\(lines) 行" : "")
+            status += String(localized: "  ·  \(selection.length) characters selected") + (lines > 1 ? String(localized: ", \(lines) lines") : "")
         }
         if let count = selectionInstanceCount {
-            status += "  ·  \(count.truncated ? "\(SelectionInstanceHighlighter.limit)+" : "\(count.value)") 处相同"
+            status += String(localized: "  ·  \(count.truncated ? "\(SelectionInstanceHighlighter.limit)+" : "\(count.value)") matches")
         }
-        status += "  ·  共 \(lineIndex.count) 行"
+        status += String(localized: "  ·  \(lineIndex.count) lines")
         statusBar.positionLabel.stringValue = status
         statusBar.update(lineEnding: document.lineEnding, encoding: document.fileEncoding)
     }
@@ -435,11 +435,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if document.fileURL != nil, !document.isDocumentEdited, target.encoding != document.fileEncoding.encoding,
            let window = view.window {
             let alert = NSAlert()
-            alert.messageText = "切换为 \(target.name)"
-            alert.informativeText = "「重新解读」：用 \(target.name) 重新读取文件（用于修正乱码）。\n「转换」：保持文本内容，保存时使用 \(target.name)。"
-            alert.addButton(withTitle: "重新解读")
-            alert.addButton(withTitle: "转换")
-            alert.addButton(withTitle: "取消")
+            alert.messageText = String(localized: "Switch to \(target.name)")
+            alert.informativeText = String(localized: "“Reinterpret” reads the file again as \(target.name) (to fix garbled text).\n“Convert” keeps the text and saves it as \(target.name).")
+            alert.addButton(withTitle: String(localized: "Reinterpret"))
+            alert.addButton(withTitle: String(localized: "Convert"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
             alert.beginSheetModal(for: window) { [weak self] response in
                 guard let self else { return }
                 switch response {
@@ -460,10 +460,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private func convertEncoding(to target: FileEncoding) {
         if target.encode(document.textStorage.string) == nil {
             let alert = NSAlert()
-            alert.messageText = "部分字符无法用 \(target.name) 表示"
-            alert.informativeText = "仍然切换的话，保存时会失败。建议使用 UTF-8。"
-            alert.addButton(withTitle: "取消")
-            alert.addButton(withTitle: "仍然切换")
+            alert.messageText = String(localized: "Some characters can’t be represented in \(target.name)")
+            alert.informativeText = String(localized: "If you switch anyway, saving will fail. UTF-8 is recommended.")
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Switch Anyway"))
             if let window = view.window {
                 alert.beginSheetModal(for: window) { [weak self] response in
                     if response == .alertSecondButtonReturn { self?.document.setFileEncoding(target) }
@@ -592,7 +592,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         do {
             findRegex = try TextSearch.regex(pattern: query, options: findBar.options)
         } catch {
-            findBar.setStatus("正则有误", isError: true)
+            findBar.setStatus(String(localized: "Invalid regular expression"), isError: true)
             return
         }
 
@@ -606,14 +606,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private func updateFindStatus() {
         let total = findMatches.count
         guard total > 0 else {
-            findBar.setStatus(findBar.query.isEmpty ? "" : "无结果", isError: !findBar.query.isEmpty)
+            findBar.setStatus(findBar.query.isEmpty ? "" : String(localized: "No results"), isError: !findBar.query.isEmpty)
             return
         }
         let selection = textView.selectedRange()
         if let index = findMatches.firstIndex(where: { $0.range == selection }) {
             findBar.setStatus("\(index + 1)/\(total)")
         } else {
-            findBar.setStatus("\(total) 个")
+            findBar.setStatus(String(localized: "\(total) matches"))
         }
     }
 
@@ -669,7 +669,7 @@ extension EditorViewController: FindBarViewDelegate {
         if let match = findMatches.first(where: { $0.range == selection }) {
             let replacement = replacementString(for: match, in: string)
             let caret = NSRange(location: selection.location + (replacement as NSString).length, length: 0)
-            textView.replace(ranges: [selection], with: [replacement], selectedRanges: [caret], actionName: "替换")
+            textView.replace(ranges: [selection], with: [replacement], selectedRanges: [caret], actionName: String(localized: "Replace"))
             refreshFindMatches()
         }
         selectMatch(forward: true)
@@ -682,9 +682,9 @@ extension EditorViewController: FindBarViewDelegate {
         let ranges = findMatches.map(\.range)
         let replacements = findMatches.map { replacementString(for: $0, in: string) }
         let count = ranges.count
-        textView.replace(ranges: ranges, with: replacements, actionName: "全部替换")
+        textView.replace(ranges: ranges, with: replacements, actionName: String(localized: "Replace All"))
         refreshFindMatches()
-        findBar.setStatus("已替换 \(count) 处")
+        findBar.setStatus(String(localized: "Replaced \(count)"))
     }
 
     func findBarClose(_ findBar: FindBarView) {

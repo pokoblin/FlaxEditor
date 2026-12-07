@@ -272,10 +272,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         let alert = NSAlert()
         let name = tabDocuments[id]?.displayName ?? (id as NSString).lastPathComponent
-        alert.messageText = "“\(name)” 未能保存"
-        alert.informativeText = error?.localizedDescription ?? "这个文件还没有保存位置。不保存就关闭的话，改动会丢失。"
-        alert.addButton(withTitle: "取消")
-        alert.addButton(withTitle: "不保存并关闭")
+        alert.messageText = String(localized: "“\(name)” couldn’t be saved")
+        alert.informativeText = error?.localizedDescription ?? String(localized: "This file doesn’t have a location yet. If you close it without saving, your changes will be lost.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Close Without Saving"))
         alert.buttons[1].hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertSecondButtonReturn { self?.finishClose(id, discard: true) }
@@ -572,9 +572,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(toggleProjectSidebar(_:)):
-            menuItem.title = sidebarItem.isCollapsed ? "显示侧栏" : "隐藏侧栏"
+            menuItem.title = sidebarItem.isCollapsed ? String(localized: "Show Sidebar") : String(localized: "Hide Sidebar")
         case #selector(closeTabOrWindow(_:)):
-            menuItem.title = tabs.current == nil ? "关闭" : "关闭标签"
+            menuItem.title = tabs.current == nil ? String(localized: "Close") : String(localized: "Close Tab")
         case #selector(reopenClosedTab(_:)):
             return !tabs.closed.isEmpty
         case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)), #selector(selectRecentTab(_:)):
@@ -623,7 +623,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
 final class EditorContainerViewController: NSViewController {
     let tabBar = TabBarView()
     private let content = NSView()
-    private let placeholder = NSTextField(labelWithString: "⌘P 快速打开")
+    private let placeholder = NSTextField(labelWithString: String(localized: "⌘P Quick Open"))
     private var current: NSViewController?
 
     override func loadView() {

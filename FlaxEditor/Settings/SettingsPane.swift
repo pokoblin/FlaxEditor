@@ -88,6 +88,10 @@ class SettingsPane: NSViewController {
         if secondary {
             label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             label.textColor = .secondaryLabelColor
+            // 说明文字较长时换行，不把窗口撑宽
+            label.lineBreakMode = .byWordWrapping
+            label.maximumNumberOfLines = 0
+            label.preferredMaxLayoutWidth = 440
         }
         return label
     }
@@ -117,7 +121,7 @@ class SettingsPane: NSViewController {
 
     /// 左列右对齐的标签 + 右列控件
     func form(_ rows: [(String, NSView)]) -> NSGridView {
-        let grid = NSGridView(views: rows.map { [label($0.0.isEmpty ? "" : $0.0 + "："), $0.1] })
+        let grid = NSGridView(views: rows.map { [label($0.0.isEmpty ? "" : String(localized: "\($0.0):", comment: "Settings form row label")), $0.1] })
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .leading
         grid.rowAlignment = .firstBaseline
@@ -136,7 +140,8 @@ class SettingsPane: NSViewController {
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
             content.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -24),
             content.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20),
-            root.widthAnchor.constraint(equalToConstant: width),
+            // 至少这么宽；译文较长的语言按内容放宽
+            root.widthAnchor.constraint(greaterThanOrEqualToConstant: width),
         ])
         view = root
     }

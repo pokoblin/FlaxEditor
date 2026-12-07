@@ -3,7 +3,7 @@ import EditorCore
 
 /// 字体选择按钮：显示当前字体族（用该字体本身渲染），点击弹出带搜索框的字体列表
 final class FontFamilyPicker: NSButton {
-    static let systemTitle = "系统等宽字体（SF Mono）"
+    static let systemTitle = String(localized: "System Monospaced (SF Mono)")
 
     /// 选中后回调；nil 表示系统等宽字体
     var onSelect: ((String?) -> Void)?
@@ -81,7 +81,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
     private let searchField = NSSearchField()
     private let table = NSTableView()
     private let statusLabel = NSTextField(labelWithString: "")
-    private let monospacedOnly = NSButton(checkboxWithTitle: "只列出等宽字体", target: nil, action: nil)
+    private let monospacedOnly = NSButton(checkboxWithTitle: String(localized: "Monospaced fonts only"), target: nil, action: nil)
     private var candidates: [String?] = []
     private(set) var shown: [String?] = []
 
@@ -101,7 +101,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
     }
 
     override func loadView() {
-        searchField.placeholderString = "搜索字体…"
+        searchField.placeholderString = String(localized: "Search Fonts…")
         searchField.delegate = self
         searchField.sendsSearchStringImmediately = true
         searchField.translatesAutoresizingMaskIntoConstraints = false
@@ -177,7 +177,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
             candidates = []
             shown = []
             table.reloadData()
-            statusLabel.stringValue = "加载中…"
+            statusLabel.stringValue = String(localized: "Loading…")
             statusLabel.isHidden = false
             return
         }
@@ -208,7 +208,7 @@ final class FontListViewController: NSViewController, NSSearchFieldDelegate, NST
             shown = matched
         }
         table.reloadData()
-        statusLabel.stringValue = "没有匹配的字体"
+        statusLabel.stringValue = String(localized: "No matching fonts")
         statusLabel.isHidden = !shown.isEmpty
         select(keepCurrent ? (shown.firstIndex(of: current) ?? 0) : 0)
     }

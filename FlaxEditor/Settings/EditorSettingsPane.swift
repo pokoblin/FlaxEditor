@@ -7,7 +7,7 @@ final class EditorSettingsPane: SettingsPane {
     private let weightNote = NSTextField(labelWithString: "")
 
     override func loadView() {
-        title = "编辑器"
+        title = String(localized: "Editor")
 
         // 字体：按钮显示当前字体，点击弹出带搜索的字体列表（字体族列表在后台读取并缓存）
         fontPicker.widthAnchor.constraint(equalToConstant: 220).isActive = true
@@ -44,9 +44,9 @@ final class EditorSettingsPane: SettingsPane {
 
         let tabWidth = popup([2, 3, 4, 6, 8].map { ("\($0)", $0) }, get: { [settings] in settings.tabWidth },
                              set: { [settings] in settings.tabWidth = $0 })
-        let indentKind = popup([("空格", true), ("制表符", false)], get: { [settings] in settings.insertsSpaces },
+        let indentKind = popup([(String(localized: "Spaces"), true), (String(localized: "Tabs"), false)], get: { [settings] in settings.insertsSpaces },
                                set: { [settings] in settings.insertsSpaces = $0 })
-        let detect = checkbox("按文件已有的缩进自动判断", \.detectsIndentation)
+        let detect = checkbox(String(localized: "Detect from the file’s existing indentation"), \.detectsIndentation)
 
         let minPrefix = popup(EditorSettings.completionMinPrefixRange.map { ("\($0)", $0) },
                               get: { [settings] in settings.completionMinPrefix }, set: { [settings] in settings.completionMinPrefix = $0 })
@@ -60,39 +60,39 @@ final class EditorSettingsPane: SettingsPane {
         let instanceDelay = popup(delays, get: { [settings] in (settings.selectionInstanceDelay * 100).rounded() / 100 },
                                   set: { [settings] in settings.selectionInstanceDelay = $0 })
         let grid = form([
-            ("字体", fontPicker),
-            ("字重", row([weight, weightNote], spacing: 8)),
-            ("字号", row([sizeField, sizeStepper], spacing: 4)),
-            ("行高", row([lineHeight, label("倍", secondary: true)], spacing: 4)),
-            ("Tab 宽度", tabWidth),
-            ("缩进使用", row([indentKind, detect], spacing: 12)),
-            ("显示", column([
-                checkbox("自动换行", \.wrapsLines),
-                checkbox("显示行号", \.showsLineNumbers),
-                checkbox("高亮当前行", \.highlightsCurrentLine),
-                checkbox("显示不可见字符（空格 ·、制表符 →、换行 ¬）", \.showsInvisibles),
-                checkbox("显示缩进参考线", \.showsIndentGuides),
+            (String(localized: "Font"), fontPicker),
+            (String(localized: "Weight"), row([weight, weightNote], spacing: 8)),
+            (String(localized: "Size"), row([sizeField, sizeStepper], spacing: 4)),
+            (String(localized: "Line Height"), row([lineHeight, label(String(localized: "×"), secondary: true)], spacing: 4)),
+            (String(localized: "Tab Width"), tabWidth),
+            (String(localized: "Indent Using"), row([indentKind, detect], spacing: 12)),
+            (String(localized: "Display"), column([
+                checkbox(String(localized: "Wrap Lines"), \.wrapsLines),
+                checkbox(String(localized: "Show Line Numbers"), \.showsLineNumbers),
+                checkbox(String(localized: "Highlight Current Line"), \.highlightsCurrentLine),
+                checkbox(String(localized: "Show invisibles (space ·, tab →, line break ¬)"), \.showsInvisibles),
+                checkbox(String(localized: "Show Indent Guides"), \.showsIndentGuides),
             ])),
-            ("相同文本", column([
-                checkbox("高亮选中文本的其他实例", \.highlightsSelectionInstances),
-                row([checkbox("只选中单词的一部分也高亮，至少", \.selectionInstancePartial), instanceMinLength, label("个字符")], spacing: 4),
-                checkbox("区分大小写", \.selectionInstanceCaseSensitive),
-                row([label("选区停下"), instanceDelay, label("秒后开始高亮")], spacing: 4),
+            (String(localized: "Matching Text"), column([
+                checkbox(String(localized: "Highlight Other Instances of Selected Text"), \.highlightsSelectionInstances),
+                row([checkbox(String(localized: "Also for partial words, at least"), \.selectionInstancePartial), instanceMinLength, label(String(localized: "characters"))], spacing: 4),
+                checkbox(String(localized: "Case Sensitive"), \.selectionInstanceCaseSensitive),
+                row([label(String(localized: "Start highlighting")), instanceDelay, label(String(localized: "seconds after the selection stops"))], spacing: 4),
             ])),
-            ("输入", column([
-                checkbox("自动补全括号和引号", \.autoPairsBrackets),
-                checkbox("智能缩进（按语言在回车和输入右括号时加减缩进）", \.smartIndent),
+            (String(localized: "Typing"), column([
+                checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
+                checkbox(String(localized: "Smart indent (by language, on Return and closing brackets)"), \.smartIndent),
             ])),
-            ("单词补全", column([
-                row([checkbox("输入时自动弹出，从第", \.completionEnabled), minPrefix, label("个字符起")], spacing: 4),
-                checkbox("回车也能确认（关掉后只用 Tab）", \.completionAcceptsReturn),
-                checkbox("在字符串和注释里也弹出", \.completionInStringsAndComments),
-                label("⌥Esc 随时手动弹出", secondary: true),
+            (String(localized: "Word Completion"), column([
+                row([checkbox(String(localized: "Show while typing, after"), \.completionEnabled), minPrefix, label(String(localized: "characters typed"))], spacing: 4),
+                checkbox(String(localized: "Return also accepts (otherwise only Tab)"), \.completionAcceptsReturn),
+                checkbox(String(localized: "Also in strings and comments"), \.completionInStringsAndComments),
+                label(String(localized: "Press ⌥Esc to show it at any time"), secondary: true),
             ])),
-            ("保存时", column([
-                checkbox("删除行尾空白", \.trimsTrailingWhitespaceOnSave),
-                checkbox("确保文末有换行", \.ensuresFinalNewlineOnSave),
-                label("只在 ⌘S / 另存为时处理，自动保存不改动文本", secondary: true),
+            (String(localized: "On Save"), column([
+                checkbox(String(localized: "Trim Trailing Whitespace"), \.trimsTrailingWhitespaceOnSave),
+                checkbox(String(localized: "Ensure a final newline"), \.ensuresFinalNewlineOnSave),
+                label(String(localized: "Applied only on ⌘S and Save As; autosave doesn’t change the text"), secondary: true),
             ])),
         ])
         setContent(grid, width: 560)
@@ -105,6 +105,6 @@ final class EditorSettingsPane: SettingsPane {
         fontPicker.selection = family
         // 族里没有所选字重时，说明实际用的是哪个
         let actual = FontCatalog.weight(of: settings.font)
-        weightNote.stringValue = actual == settings.fontWeight ? "" : "该字体没有这个字重，实际使用 \(actual) \(FontWeight.name(of: actual))"
+        weightNote.stringValue = actual == settings.fontWeight ? "" : String(localized: "This font doesn’t have that weight; using \(actual) \(FontWeight.name(of: actual))")
     }
 }

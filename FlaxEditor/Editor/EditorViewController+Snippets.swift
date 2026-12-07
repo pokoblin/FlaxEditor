@@ -27,7 +27,7 @@ final class SnippetStore {
     func prepareUserDirectory() throws -> URL {
         let directory = userDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let readme = directory.appendingPathComponent("说明.md")
+        let readme = directory.appendingPathComponent("README.md")
         if !FileManager.default.fileExists(atPath: readme.path) {
             try Self.readme.write(to: readme, atomically: true, encoding: .utf8)
         }
@@ -35,9 +35,9 @@ final class SnippetStore {
     }
 
     private static let readme = """
-    # FlaxEditor 代码片段
+    # FlaxEditor Snippets
 
-    把 `.json` 文件放在这个文件夹里即可，改完立即生效。前缀和语言都相同时，这里的片段覆盖内置片段。
+    Put `.json` files in this folder; changes take effect immediately. A snippet here replaces the built-in one with the same prefix and language.
 
     ```json
     {
@@ -52,12 +52,12 @@ final class SnippetStore {
     }
     ```
 
-    - `scope`：语言名，与「格式 › 语法」里的名称一致；可以写在文件上，也可以写在单个片段上（字符串或数组），省略表示所有语言
-    - `prefix`：在编辑器里输入前缀后按 Tab 展开
-    - `body`：字符串或按行的字符串数组；`\\t` 会换成文档的缩进，续行自动补上当前行的缩进
-    - `$1`、`${1:默认文本}`：Tab / ⇧Tab 依次跳转，编号相同的几处同步编辑；`$0` 是最后停留的位置；Esc 结束跳转
-    - 变量：`${SELECTION}`（选中的文本）、`${CLIPBOARD}`、`${DATE}`、`${TIME}`、`${FILENAME}`，可写默认值 `${SELECTION:默认}`
-    - `\\$`、`\\}` 表示字面字符
+    - `scope`: the language name as shown in Format › Syntax. Set it on the file or on a single snippet (string or array); omit it for all languages
+    - `prefix`: type the prefix in the editor and press Tab to expand
+    - `body`: a string or an array of lines; `\\t` becomes the document’s indentation, and continuation lines get the current line’s indentation
+    - `$1`, `${1:default text}`: Tab / ⇧Tab move between them, fields with the same number are edited together; `$0` is the final position; Esc ends
+    - Variables: `${SELECTION}` (the selected text), `${CLIPBOARD}`, `${DATE}`, `${TIME}`, `${FILENAME}`, with optional defaults like `${SELECTION:default}`
+    - `\\$` and `\\}` insert the literal characters
 
     """
 }
@@ -117,16 +117,16 @@ final class SnippetMenuDelegate: NSObject, NSMenuDelegate {
         let snippets = library.snippets(for: editor?.document.syntax?.name)
 
         if editor == nil {
-            menu.addItem(withTitle: "没有打开的文件", action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: String(localized: "No open file"), action: nil, keyEquivalent: "")
         } else if snippets.isEmpty {
-            menu.addItem(withTitle: "当前语言没有片段", action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: String(localized: "No snippets for this language"), action: nil, keyEquivalent: "")
         }
         if editor != nil {
             for snippet in snippets {
-                let title = snippet.name == snippet.prefix ? snippet.name : "\(snippet.name)　\(snippet.prefix)"
+                let title = snippet.name == snippet.prefix ? snippet.name : "\(snippet.name)  \(snippet.prefix)"
                 let item = NSMenuItem(title: title, action: #selector(EditorViewController.insertSnippetFromMenu(_:)), keyEquivalent: "")
                 item.representedObject = snippet
-                item.toolTip = "输入 \(snippet.prefix) 后按 Tab 也能展开"
+                item.toolTip = String(localized: "You can also type \(snippet.prefix) and press Tab")
                 menu.addItem(item)
             }
         }
@@ -136,7 +136,7 @@ final class SnippetMenuDelegate: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "打开片段文件夹", action: #selector(EditorViewController.openSnippetsFolder(_:)), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Open Snippets Folder"), action: #selector(EditorViewController.openSnippetsFolder(_:)), keyEquivalent: ""))
     }
 
     /// 沿响应链找到当前的编辑器（视图控制器在其视图的响应链上）

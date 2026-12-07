@@ -87,8 +87,8 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
     private enum Column: String { case command, menu, keys }
 
     override func loadView() {
-        title = "快捷键"
-        for (column, title, width) in [(Column.command, "命令", 210.0), (.menu, "菜单", 150.0), (.keys, "快捷键", 120.0)] {
+        title = String(localized: "Shortcuts")
+        for (column, title, width) in [(Column.command, String(localized: "Command"), 210.0), (.menu, String(localized: "Menu"), 150.0), (.keys, String(localized: "Shortcuts"), 120.0)] {
             let tableColumn = NSTableColumn(identifier: .init(column.rawValue))
             tableColumn.title = title
             tableColumn.width = width
@@ -112,14 +112,14 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
         scroll.heightAnchor.constraint(equalToConstant: 340).isActive = true
         scroll.widthAnchor.constraint(equalToConstant: 512).isActive = true
 
-        searchField.placeholderString = "搜索命令或按键"
+        searchField.placeholderString = String(localized: "Search commands or keys")
         searchField.widthAnchor.constraint(equalToConstant: 220).isActive = true
         searchField.delegate = self
         connect(searchField) { [weak self] _ in self?.reload() }  // 点搜索框里的 ⓧ 清空时
 
-        clearButton = button("清除") { [weak self] in self?.clearSelected() }
-        resetButton = button("恢复默认") { [weak self] in self?.resetSelected() }
-        let resetAll = button("全部恢复默认…") { [weak self] in self?.confirmResetAll() }
+        clearButton = button(String(localized: "Clear")) { [weak self] in self?.clearSelected() }
+        resetButton = button(String(localized: "Restore Defaults")) { [weak self] in self?.resetSelected() }
+        let resetAll = button(String(localized: "Restore All Defaults…")) { [weak self] in self?.confirmResetAll() }
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
         let buttons = NSStackView(views: [clearButton, resetButton, spacer, resetAll])
@@ -161,8 +161,8 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
 
     private func showHint() {
         statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = "点按快捷键一栏（或选中后按 ↩）开始录制，按下新的组合键即可；录制时 Esc 取消，⌫ 清除。"
-            + "另有：⌃Tab / ⌃⇧Tab 按最近使用切换标签，Tab / ⇧Tab 在片段占位符间跳转，⌥ 拖动列选择，⌥⌘ 点击加减光标（这些不能改）"
+        statusLabel.stringValue = String(localized: "Click the Shortcut column (or select a row and press ↩) to start recording, then press the new key combination. While recording, Esc cancels and ⌫ clears.")
+            + String(localized: "Also: ⌃Tab / ⌃⇧Tab switch tabs in recently used order, Tab / ⇧Tab move between snippet placeholders, ⌥-drag makes a column selection, ⌥⌘-click adds or removes a cursor (these can’t be changed).")
     }
 
     private func reload() {
@@ -276,7 +276,7 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
         guard let shortcut = ShortcutManager.shortcut(from: event), shortcut.isValid else {
             NSSound.beep()
             statusLabel.textColor = .systemOrange
-            statusLabel.stringValue = "快捷键要包含 ⌘、⌃ 或 ⌥ 之一（F1–F19 可以单独用）。Esc 取消录制。"
+            statusLabel.stringValue = String(localized: "A shortcut needs ⌘, ⌃ or ⌥ (F1–F19 can be used alone). Press Esc to cancel recording.")
             return
         }
         stopRecording()
@@ -289,18 +289,22 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
             manager.set(shortcut, for: id)
             return showHint()
         }
-        let names = conflicts.map { "「\($0.path.isEmpty ? "" : $0.path + " › ")\($0.title)」" }.joined(separator: "、")
+        let names = ListFormatter.localizedString(byJoining: conflicts.map { command in
+            let name = command.path.isEmpty ? command.title : command.path + " › " + command.title
+            return String(localized: "“\(name)”")
+        })
         let alert = NSAlert()
-        alert.messageText = "\(shortcut.display) 已经用于\(names)"
-        alert.informativeText = "替换后，原来的命令就没有快捷键了（可以随时恢复默认）。"
-        alert.addButton(withTitle: "替换")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = String(localized: "\(shortcut.display) is already used by \(names)")
+        alert.informativeText = String(localized: "If you replace it, the other command will no longer have a shortcut (you can restore the defaults at any time).")
+        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
             for command in conflicts { self.manager.set(nil, for: command.id) }
             self.manager.set(shortcut, for: id)
             self.statusLabel.textColor = .secondaryLabelColor
-            self.statusLabel.stringValue = "已把 \(shortcut.display) 改给「\(self.manager.command(id)?.title ?? "")」，\(names)的快捷键已清除。"
+            let title = self.manager.command(id)?.title ?? ""
+            self.statusLabel.stringValue = String(localized: "\(shortcut.display) now runs “\(title)”. The shortcut for \(names) was cleared.")
         }
     }
 
@@ -331,10 +335,10 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
         stopRecording()
         guard let window = view.window else { return }
         let alert = NSAlert()
-        alert.messageText = "把全部快捷键恢复为默认？"
-        alert.informativeText = "你改过的 \(manager.overrides.values.count) 个快捷键都会还原。"
-        alert.addButton(withTitle: "全部恢复")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = String(localized: "Restore all shortcuts to their defaults?")
+        alert.informativeText = String(localized: "The \(manager.overrides.values.count) shortcuts you changed will be reset.")
+        alert.addButton(withTitle: String(localized: "Restore All"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { self?.manager.resetAll() }
         }
@@ -367,15 +371,16 @@ final class ShortcutsSettingsPane: SettingsPane, NSTableViewDataSource, NSTableV
             let customized = manager.isCustomized(command.id)
             if recordingID == command.id {
                 let held = ShortcutManager.modifiers(recordingModifiers)
-                field.stringValue = held.isEmpty ? "按下快捷键…" : KeyShortcut(key: "", modifiers: held).display + "…"
+                field.stringValue = held.isEmpty ? String(localized: "Press shortcut…") : KeyShortcut(key: "", modifiers: held).display + "…"
                 field.font = .systemFont(ofSize: 12, weight: .medium)
                 color = .controlAccentColor
             } else {
-                field.stringValue = manager.shortcut(for: command.id)?.display ?? (customized ? "（已清除）" : "")
+                field.stringValue = manager.shortcut(for: command.id)?.display ?? (customized ? String(localized: "(Cleared)") : "")
                 field.font = customized ? .monospacedSystemFont(ofSize: 12, weight: .semibold) : .monospacedSystemFont(ofSize: 12, weight: .regular)
                 if customized { color = .controlAccentColor }
             }
-            cell.toolTip = customized ? "已修改，默认：\(command.defaultShortcut?.display ?? "无")" : nil
+            let defaultKeys = command.defaultShortcut?.display ?? String(localized: "None")
+            cell.toolTip = customized ? String(localized: "Changed. Default: \(defaultKeys)") : nil
         }
         cell.baseColor = color
         return cell
