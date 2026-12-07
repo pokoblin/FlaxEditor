@@ -89,6 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.showsIndentGuides.toggle()
     }
 
+    @objc func toggleStatistics(_ sender: Any?) {
+        settings.showsStatistics.toggle()
+    }
+
     @objc func toggleSelectionInstances(_ sender: Any?) {
         settings.highlightsSelectionInstances.toggle()
     }
@@ -159,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             menuItem.state = settings.showsInvisibles ? .on : .off
         case #selector(toggleIndentGuides(_:)):
             menuItem.state = settings.showsIndentGuides ? .on : .off
+        case #selector(toggleStatistics(_:)):
+            menuItem.state = settings.showsStatistics ? .on : .off
         case #selector(toggleSelectionInstances(_:)):
             menuItem.state = settings.highlightsSelectionInstances ? .on : .off
         case #selector(increaseFontSize(_:)):

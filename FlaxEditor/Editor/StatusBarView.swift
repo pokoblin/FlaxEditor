@@ -6,6 +6,9 @@ final class StatusBarView: NSView {
     static let height: CGFloat = 22
 
     let positionLabel = NSTextField(labelWithString: "")
+    /// 字数统计（点击切换字符 / 单词 / 行 / 字节）
+    let statisticsButton = NSButton(title: "", target: nil, action: nil)
+    private var statisticsSeparator: NSView!
     let syntaxPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let lineEndingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     let encodingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -43,7 +46,17 @@ final class StatusBarView: NSView {
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
 
-        let stack = NSStackView(views: [positionLabel, spacer, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        statisticsButton.isBordered = false
+        statisticsButton.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        statisticsButton.contentTintColor = .secondaryLabelColor
+        statisticsButton.toolTip = String(localized: "Click to switch between characters, words, lines and bytes")
+        statisticsButton.setContentHuggingPriority(.required, for: .horizontal)
+        statisticsButton.isHidden = true
+        statisticsSeparator = separator()
+        statisticsSeparator.isHidden = true
+
+        let stack = NSStackView(views: [positionLabel, spacer, statisticsButton, statisticsSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        stack.detachesHiddenViews = true
         stack.orientation = .horizontal
         stack.spacing = 6
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 4)
@@ -89,6 +102,18 @@ final class StatusBarView: NSView {
             let item = NSMenuItem(title: current.name, action: nil, keyEquivalent: "")
             item.tag = -1
             encodingPopup.menu?.insertItem(item, at: 0)
+        }
+    }
+
+    /// 显示统计文字；nil 时隐藏
+    func setStatistics(_ text: String?) {
+        statisticsButton.isHidden = text == nil
+        statisticsSeparator.isHidden = text == nil
+        if let text {
+            statisticsButton.attributedTitle = NSAttributedString(string: text, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
+                .foregroundColor: NSColor.secondaryLabelColor,
+            ])
         }
     }
 

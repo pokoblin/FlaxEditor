@@ -39,6 +39,8 @@ final class EditorSettings {
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
             Key.showsIndentGuides: true,
+            Key.showsStatistics: false,
+            Key.statisticsMetric: "words",
             Key.highlightsSelectionInstances: true,
             Key.usesTreeSitter: true,
             Key.selectionInstancePartial: false,
@@ -81,6 +83,8 @@ final class EditorSettings {
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
         static let showsIndentGuides = "showsIndentGuides"
+        static let showsStatistics = "showsStatistics"
+        static let statisticsMetric = "statisticsMetric"
         static let highlightsSelectionInstances = "highlightsSelectionInstances"
         static let usesTreeSitter = "usesTreeSitter"
         static let selectionInstancePartial = "selectionInstancePartial"
@@ -272,6 +276,18 @@ final class EditorSettings {
     }
 
     /// 在每一级缩进处画竖线
+    /// 状态栏显示字数统计
+    var showsStatistics: Bool {
+        get { defaults.bool(forKey: Key.showsStatistics) }
+        set { defaults.set(newValue, forKey: Key.showsStatistics); notify() }
+    }
+
+    /// 状态栏统计显示哪一项：characters、words、lines、bytes
+    var statisticsMetric: String {
+        get { defaults.string(forKey: Key.statisticsMetric) ?? "words" }
+        set { defaults.set(newValue, forKey: Key.statisticsMetric); notify() }
+    }
+
     var showsIndentGuides: Bool {
         get { defaults.bool(forKey: Key.showsIndentGuides) }
         set { defaults.set(newValue, forKey: Key.showsIndentGuides); notify() }

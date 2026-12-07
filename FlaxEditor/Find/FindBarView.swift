@@ -7,6 +7,9 @@ protocol FindBarViewDelegate: AnyObject {
     func findBarReplace(_ findBar: FindBarView)
     func findBarReplaceAll(_ findBar: FindBarView)
     func findBarClose(_ findBar: FindBarView)
+    func findBarFindAll(_ findBar: FindBarView)
+    func findBarSelectAll(_ findBar: FindBarView)
+    func findBarScopeDidChange(_ findBar: FindBarView)
 }
 
 /// 编辑区顶部的紧凑查找替换栏
@@ -19,6 +22,7 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     private let regexButton = FindBarView.toggleButton(".*", tip: String(localized: "Regular Expression"))
     private let caseButton = FindBarView.toggleButton("Aa", tip: String(localized: "Case Sensitive"))
     private let wordButton = FindBarView.toggleButton("\\b", tip: String(localized: "Whole Words"))
+    private let selectionButton = FindBarView.toggleButton("⬚", tip: String(localized: "In Selection"))
     private var replaceRow: NSStackView!
 
     private static let defaultsKey = "findOptions"
@@ -30,6 +34,12 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         FindOptions(usesRegex: regexButton.state == .on,
                     ignoresCase: caseButton.state == .off,
                     wholeWord: wordButton.state == .on)
+    }
+
+    /// 只在选区内查找
+    var inSelection: Bool {
+        get { selectionButton.state == .on }
+        set { selectionButton.state = newValue ? .on : .off }
     }
 
     var isReplaceVisible: Bool {
@@ -76,7 +86,13 @@ final class FindBarView: NSView, NSTextFieldDelegate {
         let next = Self.iconButton("chevron.down", tip: String(localized: "Next (⌘G)"), target: self, action: #selector(findNext(_:)))
         let close = Self.iconButton("xmark", tip: String(localized: "Close (Esc)"), target: self, action: #selector(close(_:)))
 
-        let findRow = NSStackView(views: [findField, countLabel, regexButton, caseButton, wordButton, previous, next, close])
+        selectionButton.target = self
+        selectionButton.action = #selector(scopeChanged(_:))
+        let findAll = Self.textButton(String(localized: "Find All"), target: self, action: #selector(findAll(_:)))
+        findAll.toolTip = String(localized: "List all matches below the text")
+        let selectAll = Self.textButton(String(localized: "Select All"), target: self, action: #selector(selectAllMatches(_:)))
+        selectAll.toolTip = String(localized: "Select all matches with multiple cursors")
+        let findRow = NSStackView(views: [findField, countLabel, regexButton, caseButton, wordButton, selectionButton, findAll, selectAll, previous, next, close])
         findRow.spacing = 4
 
         let replaceOne = Self.textButton(String(localized: "Replace"), target: self, action: #selector(replace(_:)))
@@ -143,6 +159,9 @@ final class FindBarView: NSView, NSTextFieldDelegate {
     @objc private func replace(_ sender: Any?) { delegate?.findBarReplace(self) }
     @objc private func replaceAll(_ sender: Any?) { delegate?.findBarReplaceAll(self) }
     @objc private func close(_ sender: Any?) { delegate?.findBarClose(self) }
+    @objc private func findAll(_ sender: Any?) { delegate?.findBarFindAll(self) }
+    @objc private func selectAllMatches(_ sender: Any?) { delegate?.findBarSelectAll(self) }
+    @objc private func scopeChanged(_ sender: Any?) { delegate?.findBarScopeDidChange(self) }
 
     // MARK: NSTextFieldDelegate
 

@@ -87,6 +87,10 @@ enum MainMenu {
         find.addItem(item(String(localized: "Find Previous"), #selector(EditorViewController.findPreviousMatch(_:)), "g", [.command, .shift]))
         find.addItem(item(String(localized: "Use Selection for Find"), #selector(EditorViewController.useSelectionForFind(_:)), "e"))
         find.addItem(.separator())
+        find.addItem(item(String(localized: "Find All"), #selector(EditorViewController.findAllMatches(_:)), "g", [.command, .option]))
+        find.addItem(item(String(localized: "Select All Matches"), #selector(EditorViewController.selectAllFindMatches(_:)), "g", [.command, .option, .shift]))
+        find.addItem(item(String(localized: "Multiple Replace…"), #selector(EditorViewController.showMultipleReplace(_:)), "f", [.command, .option, .shift]))
+        find.addItem(.separator())
         find.addItem(item(String(localized: "Find in Folder…"), #selector(ProjectWindowController.showProjectSearch(_:)), "f", [.command, .shift]))
         menu.addItem(submenuItem(find))
 
@@ -129,6 +133,8 @@ enum MainMenu {
         let sort = NSMenu(title: String(localized: "Sort"))
         sort.addItem(item(String(localized: "Sort Ascending"), #selector(vc.sortLinesAscending(_:))))
         sort.addItem(item(String(localized: "Sort Descending"), #selector(vc.sortLinesDescending(_:))))
+        sort.addItem(item(String(localized: "Sort by Length"), #selector(vc.sortLinesByLength(_:))))
+        sort.addItem(item(String(localized: "Sort by Length, Longest First"), #selector(vc.sortLinesByLengthDescending(_:))))
         sort.addItem(.separator())
         sort.addItem(item(String(localized: "Ignore Case"), #selector(vc.toggleSortIgnoresCase(_:))))
         sort.addItem(item(String(localized: "Sort Numbers Numerically"), #selector(vc.toggleSortNumeric(_:))))
@@ -166,6 +172,62 @@ enum MainMenu {
         caseMenu.addItem(item("snake_case", #selector(vc.convertToSnakeCase(_:))))
         caseMenu.addItem(item("kebab-case", #selector(vc.convertToKebabCase(_:))))
         menu.addItem(submenuItem(caseMenu))
+        menu.addItem(submenuItem(transformMenu()))
+        menu.addItem(submenuItem(wrapMenu()))
+        return menu
+    }
+
+    /// 「文本 › 变换」
+    private static func transformMenu() -> NSMenu {
+        let vc = EditorViewController.self
+        let menu = NSMenu(title: String(localized: "Transform"))
+        func transform(_ title: String, _ kind: TextTransform) -> NSMenuItem {
+            let menuItem = item(title, #selector(vc.transformText(_:)))
+            menuItem.tag = TextTransform.allCases.firstIndex(of: kind)!
+            return menuItem
+        }
+        menu.addItem(transform(String(localized: "To Fullwidth"), .toFullwidth))
+        menu.addItem(transform(String(localized: "To Halfwidth"), .toHalfwidth))
+        menu.addItem(transform(String(localized: "Letters and Digits to Fullwidth"), .toFullwidthAlphanumerics))
+        menu.addItem(transform(String(localized: "Letters and Digits to Halfwidth"), .toHalfwidthAlphanumerics))
+        menu.addItem(.separator())
+        let normalization = NSMenu(title: String(localized: "Unicode Normalization"))
+        normalization.addItem(transform("NFC", .nfc))
+        normalization.addItem(transform("NFD", .nfd))
+        normalization.addItem(transform("NFKC", .nfkc))
+        normalization.addItem(transform("NFKD", .nfkd))
+        normalization.addItem(transform("NFKC Casefold", .nfkcCasefold))
+        menu.addItem(submenuItem(normalization))
+        menu.addItem(.separator())
+        menu.addItem(transform(String(localized: "URL Encode"), .urlEncode))
+        menu.addItem(transform(String(localized: "URL Decode"), .urlDecode))
+        menu.addItem(transform(String(localized: "Base64 Encode"), .base64Encode))
+        menu.addItem(transform(String(localized: "Base64 Decode"), .base64Decode))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Format JSON"), #selector(vc.formatJSON(_:))))
+        menu.addItem(item(String(localized: "Minify JSON"), #selector(vc.minifyJSON(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Convert Indentation to Spaces"), #selector(vc.convertIndentationToSpaces(_:))))
+        menu.addItem(item(String(localized: "Convert Indentation to Tabs"), #selector(vc.convertIndentationToTabs(_:))))
+        menu.addItem(item(String(localized: "Merge Blank Lines"), #selector(vc.mergeBlankLines(_:))))
+        menu.addItem(item(String(localized: "Add Prefix / Suffix…"), #selector(vc.addLinePrefixSuffix(_:))))
+        menu.addItem(item(String(localized: "Number Lines…"), #selector(vc.numberLines(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Count Duplicate Lines"), #selector(vc.countDuplicateLines(_:))))
+        return menu
+    }
+
+    /// 「文本 › 包裹选区」
+    private static func wrapMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Wrap Selection"))
+        for (index, opening) in ["\"", "'", "`", "(", "[", "{"].enumerated() {
+            let menuItem = item("\(opening) … \(TextTransforms.closing(for: opening))", #selector(EditorViewController.wrapSelection(_:)))
+            menuItem.representedObject = opening
+            menuItem.tag = index
+            menu.addItem(menuItem)
+        }
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Custom…"), #selector(EditorViewController.wrapSelectionCustom(_:))))
         return menu
     }
 
@@ -201,6 +263,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Command Palette…"), #selector(AppDelegate.showCommandPalette(_:)), "p", [.command, .shift]))
         menu.addItem(item(String(localized: "Hide Sidebar"), #selector(ProjectWindowController.toggleProjectSidebar(_:)), "s", [.command, .control]))
         menu.addItem(item(String(localized: "Go to Symbol…"), #selector(EditorViewController.showOutlinePalette(_:)), "6", [.control]))
+        menu.addItem(item(String(localized: "Go to Line…"), #selector(EditorViewController.goToLine(_:)), "l"))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Use Preview Tabs"), #selector(AppDelegate.togglePreviewTabs(_:))))
         menu.addItem(.separator())
@@ -209,6 +272,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Show Invisibles"), #selector(AppDelegate.toggleInvisibles(_:)), "i", [.command, .option]))
         menu.addItem(item(String(localized: "Show Indent Guides"), #selector(AppDelegate.toggleIndentGuides(_:))))
         menu.addItem(item(String(localized: "Highlight Other Instances of Selected Text"), #selector(AppDelegate.toggleSelectionInstances(_:))))
+        menu.addItem(item(String(localized: "Show Text Statistics"), #selector(AppDelegate.toggleStatistics(_:))))
 
         let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
         let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))

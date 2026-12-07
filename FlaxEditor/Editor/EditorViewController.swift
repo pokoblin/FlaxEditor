@@ -16,7 +16,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private var scrollView: NSScrollView!
     private var lineNumberView: LineNumberRulerView!
     private let findBar = FindBarView()
-    private let statusBar = StatusBarView()
+    let statusBar = StatusBarView()
+    let findResultsView = FindResultsView()
     private let settings = EditorSettings.shared
 
     private(set) var highlighter: SyntaxHighlighter!
@@ -35,6 +36,17 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private var findRegex: NSRegularExpression?
     private var needsFindRefresh = false
     private var findRefreshWork: DispatchWorkItem?
+    /// 「仅在选区内」查找的范围（打开选项时的选区，随编辑平移）
+    private var findScopes: [NSRange]?
+    /// 多重替换「高亮」的范围（编辑后清除）
+    var batchHighlights: [NSRange] = [] {
+        didSet {
+            if batchHighlights.isEmpty, !oldValue.isEmpty { clearFindHighlights(); applyFindHighlights() } else { applyFindHighlights() }
+        }
+    }
+    /// 字数统计（后台计算）
+    var statisticsWork: DispatchWorkItem?
+    let statisticsCounter = AtomicCounter()
 
     init(document: Document) {
         self.document = document
@@ -119,10 +131,16 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         statusBar.lineEndingPopup.action = #selector(changeLineEnding(_:))
         statusBar.encodingPopup.target = self
         statusBar.encodingPopup.action = #selector(changeEncoding(_:))
+        statusBar.statisticsButton.target = self
+        statusBar.statisticsButton.action = #selector(cycleStatisticsMetric(_:))
 
-        // 根视图：查找栏（可隐藏）/ 编辑区 / 状态栏，手动约束便于切换查找栏
+        findResultsView.isHidden = true
+        findResultsView.onSelect = { [weak self] result in self?.select(range: result.range) }
+        findResultsView.onClose = { [weak self] in self?.setFindResultsVisible(false) }
+
+        // 根视图：查找栏（可隐藏）/ 编辑区 /「全部查找」结果（可隐藏）/ 状态栏，手动约束便于切换
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
-        for subview in [findBar, scrollView, statusBar] as [NSView] {
+        for subview in [findBar, scrollView, findResultsView, statusBar] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
             NSLayoutConstraint.activate([
@@ -132,10 +150,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         }
         scrollTopToFindBar = scrollView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
         scrollTopToRoot = scrollView.topAnchor.constraint(equalTo: root.topAnchor)
+        scrollBottomToStatus = scrollView.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
+        scrollBottomToResults = scrollView.bottomAnchor.constraint(equalTo: findResultsView.topAnchor)
         NSLayoutConstraint.activate([
             findBar.topAnchor.constraint(equalTo: root.topAnchor),
             scrollTopToRoot,
-            scrollView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            scrollBottomToStatus,
+            findResultsView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             statusBar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
         ])
@@ -144,6 +165,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     private var scrollTopToFindBar: NSLayoutConstraint!
     private var scrollTopToRoot: NSLayoutConstraint!
+    private var scrollBottomToStatus: NSLayoutConstraint!
+    private var scrollBottomToResults: NSLayoutConstraint!
+
+    func setFindResultsVisible(_ visible: Bool) {
+        findResultsView.isHidden = !visible
+        scrollBottomToStatus.isActive = !visible
+        scrollBottomToResults.isActive = visible
+    }
 
     private func setFindBarVisible(_ visible: Bool) {
         findBar.isHidden = !visible
@@ -181,6 +210,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         rebuildLineIndex()
         applySettings()
         updateStatus()
+        scheduleStatistics()
     }
 
     override func viewWillAppear() {
@@ -280,6 +310,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         applySettings()
         selectionInstances.settingsDidChange()
         highlighter.treeSitterSettingDidChange()
+        scheduleStatistics()
     }
 
     // MARK: 文本变化
@@ -320,7 +351,22 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
             DispatchQueue.main.async { [weak self] in self?.document.detectSyntax() }
         }
+        if var scopes = findScopes {
+            // 范围随编辑平移：编辑在前面的整体移动，落在范围里的跟着伸缩
+            let edited = storage.editedRange, change = storage.changeInLength
+            let oldEnd = NSMaxRange(edited) - change
+            scopes = scopes.compactMap { scope in
+                if oldEnd <= scope.location { return NSRange(location: scope.location + change, length: scope.length) }
+                if edited.location >= NSMaxRange(scope) { return scope }
+                let start = min(scope.location, edited.location)
+                let end = max(NSMaxRange(scope) + change, NSMaxRange(edited))
+                return end > start ? NSRange(location: start, length: end - start) : nil
+            }
+            findScopes = scopes
+        }
+        if !batchHighlights.isEmpty { batchHighlights = [] }
         if !findBar.isHidden { scheduleFindRefresh() }
+        scheduleStatistics()
         // storage 处理编辑期间布局尚未更新，状态栏放到下一轮刷新
         DispatchQueue.main.async { [weak self] in self?.updateStatus() }
     }
@@ -330,7 +376,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter?.visibleRangeDidChange()
         completion?.editorDidScroll()
         selectionInstances?.visibleRangeDidChange()
-        if !findBar.isHidden, !needsFindRefresh { applyFindHighlights() }
+        if (!findBar.isHidden && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
@@ -346,6 +392,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         selectionInstances.selectionDidChange()
         lineNumberView.needsDisplay = true
         updateStatus()
+        if settings.showsStatistics { scheduleStatistics() }
         NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)
     }
 
@@ -519,6 +566,19 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         refreshFindMatches()
     }
 
+
+    @objc func findAllMatches(_ sender: Any?) {
+        if findBar.query.isEmpty || findBar.isHidden { openFindBar(replace: false) }
+        guard !findBar.query.isEmpty else { return }
+        findBarFindAll(findBar)
+    }
+
+    @objc func selectAllFindMatches(_ sender: Any?) {
+        if findBar.query.isEmpty || findBar.isHidden { openFindBar(replace: false) }
+        guard !findBar.query.isEmpty else { return }
+        findBarSelectAll(findBar)
+    }
+
     private func openFindBar(replace: Bool) {
         let selection = textView.selectedRange()
         if selection.length > 0, selection.length < 500 {
@@ -548,20 +608,21 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private static let largeTextLength = 300_000
 
     /// 给可见区附近的匹配加背景色；全部匹配可能有上万处，只在滚动到时才上色
-    private func applyFindHighlights() {
-        guard !findMatches.isEmpty, let layoutManager = textView.layoutManager,
+    func applyFindHighlights() {
+        let ranges = batchHighlights.isEmpty ? findMatches.map(\.range) : batchHighlights
+        guard !ranges.isEmpty, let layoutManager = textView.layoutManager,
               let range = textView.visibleCharacterRange(margin: 4_000) else { return }
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
         let color = settings.theme.findHighlight
-        var low = 0, high = findMatches.count
+        var low = 0, high = ranges.count
         while low < high {
             let mid = (low + high) / 2
-            if NSMaxRange(findMatches[mid].range) <= range.location { low = mid + 1 } else { high = mid }
+            if NSMaxRange(ranges[mid]) <= range.location { low = mid + 1 } else { high = mid }
         }
         let end = NSMaxRange(range)
         var index = low
-        while index < findMatches.count, findMatches[index].range.location < end {
-            let match = findMatches[index].range
+        while index < ranges.count, ranges[index].location < end {
+            let match = ranges[index]
             if match.length > 0 {
                 layoutManager.addTemporaryAttribute(.backgroundColor, value: color, forCharacterRange: NSIntersectionRange(match, range))
             }
@@ -573,7 +634,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if needsFindRefresh { refreshFindMatches() }
     }
 
-    private func clearFindHighlights() {
+    func clearFindHighlights() {
         guard let layoutManager = textView.layoutManager else { return }
         let fullRange = NSRange(location: 0, length: document.textStorage.length)
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: fullRange)
@@ -600,7 +661,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         }
 
         let string = document.textStorage.string
-        findMatches = findRegex!.matches(in: string, range: NSRange(location: 0, length: (string as NSString).length))
+        let length = (string as NSString).length
+        let scopes = findBar.inSelection ? (findScopes ?? []) : [NSRange(location: 0, length: length)]
+        findMatches = scopes.flatMap { scope in
+            findRegex!.matches(in: string, range: NSIntersectionRange(scope, NSRange(location: 0, length: length)))
+        }
 
         applyFindHighlights()
         updateFindStatus()
@@ -634,10 +699,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     private func select(range: NSRange) {
+        folding.reveal(range)
         textView.setSelectedRange(range)
         textView.scrollRangeToVisible(range)
         textView.showFindIndicator(for: range)
         updateFindStatus()
+        if !findResultsView.isHidden { findResultsView.highlight(range: range) }
     }
 
     private func replacementString(for match: NSTextCheckingResult, in string: String) -> String {
@@ -690,6 +757,40 @@ extension EditorViewController: FindBarViewDelegate {
         findBar.setStatus(String(localized: "Replaced \(count)"))
     }
 
+    func findBarFindAll(_ findBar: FindBarView) {
+        refreshFindMatches()
+        guard let regex = findRegex else { NSSound.beep(); return }
+        let string = document.textStorage.string
+        let scopes = findBar.inSelection ? findScopes : nil
+        let (results, truncated) = FindAll.results(in: string, regex: regex, scopes: scopes)
+        findResultsView.show(results, query: findBar.query, truncated: truncated,
+                             accent: NSColor.findHighlightColor.withAlphaComponent(0.45))
+        setFindResultsVisible(true)
+    }
+
+    func findBarSelectAll(_ findBar: FindBarView) {
+        refreshFindMatches()
+        let ranges = findMatches.map(\.range).filter { $0.length > 0 }
+        guard !ranges.isEmpty else { NSSound.beep(); return }
+        view.window?.makeFirstResponder(textView)
+        textView.setCursorSelections(ranges.map { TextSelection(range: $0) })
+    }
+
+    func findBarScopeDidChange(_ findBar: FindBarView) {
+        if findBar.inSelection {
+            let selected = textView.cursorSelections.map(\.range).filter { $0.length > 0 }
+            if selected.isEmpty {
+                // 没有选区就没法限定范围
+                findBar.inSelection = false
+                NSSound.beep()
+            }
+            findScopes = selected.isEmpty ? nil : selected
+        } else {
+            findScopes = nil
+        }
+        refreshFindMatches()
+    }
+
     func findBarClose(_ findBar: FindBarView) {
         setFindBarVisible(false)
         clearFindHighlights()
@@ -715,6 +816,7 @@ extension EditorViewController {
             return textView.selectedRange().length > 0
         default:
             if let valid = validateTextCommand(menuItem) { return valid }
+            if let valid = validateBatchCommand(menuItem) { return valid }
             if let valid = validateFoldingCommand(menuItem) { return valid }
         }
         return true
