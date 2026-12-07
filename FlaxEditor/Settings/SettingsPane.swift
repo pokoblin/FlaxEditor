@@ -8,7 +8,9 @@ final class ClosureTarget: NSObject {
         self.action = action
     }
 
-    @objc func perform(_ sender: Any?) {
+    /// 注意不能叫 perform(_:)：会和 NSObject 的 perform(_:)（performSelector:）撞名，
+    /// #selector 取到的是 performSelector:，控件点了没反应
+    @objc(runWithSender:) func run(_ sender: Any?) {
         action(sender)
     }
 }
@@ -41,14 +43,14 @@ class SettingsPane: NSViewController {
         let target = ClosureTarget(action)
         targets.append(target)
         control.target = target
-        control.action = #selector(ClosureTarget.perform(_:))
+        control.action = #selector(ClosureTarget.run(_:))
     }
 
     func connect(_ item: NSMenuItem, _ action: @escaping (Any?) -> Void) {
         let target = ClosureTarget(action)
         targets.append(target)
         item.target = target
-        item.action = #selector(ClosureTarget.perform(_:))
+        item.action = #selector(ClosureTarget.run(_:))
     }
 
     // MARK: 控件
