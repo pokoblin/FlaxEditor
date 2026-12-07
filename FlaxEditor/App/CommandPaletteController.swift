@@ -99,25 +99,6 @@ final class CommandPaletteController {
 
     /// 菜单快捷键的显示文字，如 ⇧⌘D
     static func shortcut(of item: NSMenuItem) -> String {
-        let key = item.keyEquivalent
-        guard !key.isEmpty else { return "" }
-        let flags = item.keyEquivalentModifierMask
-        var text = ""
-        if flags.contains(.control) { text += "⌃" }
-        if flags.contains(.option) { text += "⌥" }
-        if flags.contains(.shift) || (key.count == 1 && key != key.lowercased()) { text += "⇧" }
-        if flags.contains(.command) { text += "⌘" }
-        let symbols: [Int: String] = [
-            NSUpArrowFunctionKey: "↑", NSDownArrowFunctionKey: "↓",
-            NSLeftArrowFunctionKey: "←", NSRightArrowFunctionKey: "→",
-        ]
-        if let scalar = key.unicodeScalars.first, let symbol = symbols[Int(scalar.value)] {
-            text += symbol
-        } else if key == "\r" {
-            text += "↩"
-        } else {
-            text += key.uppercased()
-        }
-        return text
+        ShortcutManager.shortcut(of: item)?.display ?? ""
     }
 }

@@ -16,6 +16,7 @@ enum MainMenu {
         let window = submenuItem(windowMenu())
         window.tag = windowMenuTag
         main.addItem(window)
+        assignTaggedIdentifiers(main)
         return main
     }
 
@@ -206,6 +207,7 @@ enum MainMenu {
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
         menu.addItem(item("显示不可见字符", #selector(AppDelegate.toggleInvisibles(_:)), "i", [.command, .option]))
+        menu.addItem(item("显示缩进参考线", #selector(AppDelegate.toggleIndentGuides(_:))))
 
         let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
         let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
@@ -260,7 +262,30 @@ enum MainMenu {
                              _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
         let menuItem = NSMenuItem(title: title, action: action, keyEquivalent: key)
         if !key.isEmpty { menuItem.keyEquivalentModifierMask = modifiers }
+        // 稳定标识（自定义快捷键用）：action 名，同一 action 的多个菜单项再加 tag
+        if let action { menuItem.identifier = NSUserInterfaceItemIdentifier(NSStringFromSelector(action)) }
         return menuItem
+    }
+
+    /// 给需要靠 tag 区分的菜单项补上带 tag 的标识（建好整个菜单后调用）
+    private static func assignTaggedIdentifiers(_ menu: NSMenu) {
+        var counts: [String: Int] = [:]
+        func count(_ menu: NSMenu) {
+            for item in menu.items {
+                if let submenu = item.submenu { count(submenu) }
+                if let id = item.identifier?.rawValue { counts[id, default: 0] += 1 }
+            }
+        }
+        func assign(_ menu: NSMenu) {
+            for item in menu.items {
+                if let submenu = item.submenu { assign(submenu) }
+                if let id = item.identifier?.rawValue, counts[id, default: 0] > 1 {
+                    item.identifier = NSUserInterfaceItemIdentifier("\(id)#\(item.tag)")
+                }
+            }
+        }
+        count(menu)
+        assign(menu)
     }
 
     private static func submenuItem(_ menu: NSMenu) -> NSMenuItem {

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         NSApp.windowsMenu = NSApp.mainMenu?.item(withTag: MainMenu.windowMenuTag)?.submenu
+        if let menu = NSApp.mainMenu { ShortcutManager.shared.install(on: menu) }
         // 自定义语法、主题要在打开文件前加载
         SyntaxStore.shared.start()
         ThemeStore.shared.startWatching()
@@ -84,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.showsInvisibles.toggle()
     }
 
+    @objc func toggleIndentGuides(_ sender: Any?) {
+        settings.showsIndentGuides.toggle()
+    }
+
     @objc func toggleFollowSystemAppearance(_ sender: Any?) {
         settings.followsSystemAppearance.toggle()
     }
@@ -148,6 +153,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             menuItem.state = settings.followsSystemAppearance ? .on : .off
         case #selector(toggleInvisibles(_:)):
             menuItem.state = settings.showsInvisibles ? .on : .off
+        case #selector(toggleIndentGuides(_:)):
+            menuItem.state = settings.showsIndentGuides ? .on : .off
         case #selector(increaseFontSize(_:)):
             return settings.fontSize < EditorSettings.fontSizeRange.upperBound
         case #selector(decreaseFontSize(_:)):

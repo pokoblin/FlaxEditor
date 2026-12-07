@@ -62,6 +62,7 @@ final class EditorSettingsPane: SettingsPane {
                 checkbox("显示行号", \.showsLineNumbers),
                 checkbox("高亮当前行", \.highlightsCurrentLine),
                 checkbox("显示不可见字符（空格 ·、制表符 →、换行 ¬）", \.showsInvisibles),
+                checkbox("显示缩进参考线", \.showsIndentGuides),
             ])),
             ("输入", column([
                 checkbox("自动补全括号和引号", \.autoPairsBrackets),

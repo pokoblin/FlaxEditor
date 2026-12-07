@@ -122,7 +122,7 @@ final class EditorTextView: NSTextView {
                 updateCaretMode()
             }
         }
-        if currentLineColor != nil || multiSelections != nil { setNeedsDisplay(visibleRect) }
+        if currentLineColor != nil || indentGuideColors != nil || multiSelections != nil { setNeedsDisplay(visibleRect) }
         if snippetSession != nil {
             // 输入时选区先于 didChangeText 更新，等占位符位置调整完再判断
             DispatchQueue.main.async { [weak self] in self?.endSnippetSessionIfSelectionLeft() }
@@ -152,9 +152,79 @@ final class EditorTextView: NSTextView {
                 NSBezierPath(rect: lineRect.intersection(rect)).fill()
             }
         }
+        drawIndentGuides(in: rect)
         drawSnippetPlaceholders(in: rect)
         drawBracketHighlight(in: rect)
         drawFoldPlaceholders(in: rect)
+    }
+
+    // MARK: 缩进参考线
+
+    /// 参考线颜色（普通 / 光标所在块）；nil 时不画
+    var indentGuideColors: (normal: NSColor, active: NSColor)? {
+        didSet { setNeedsDisplay(visibleRect) }
+    }
+
+    /// 最近一次画参考线的耗时（毫秒）和行数
+    private(set) var lastIndentGuideDraw: (milliseconds: Double, lines: Int) = (0, 0)
+
+    private func drawIndentGuides(in rect: NSRect) {
+        guard let colors = indentGuideColors, let layoutManager, let textContainer, let storage = textStorage,
+              storage.length > 0 else { return }
+        let start = CFAbsoluteTimeGetCurrent()
+        let text = storage.mutableString as NSString
+        let origin = textContainerOrigin
+        let area = rect.intersection(visibleRect).offsetBy(dx: -origin.x, dy: -origin.y)
+        guard !area.isEmpty else { return }
+        let glyphs = layoutManager.glyphRange(forBoundingRect: area, in: textContainer)
+        guard glyphs.length > 0 else { return }
+        let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+
+        // 涉及的各行（折叠藏起来的行跳过：它们的字形并在折叠头那一行里）
+        var lines: [NSRange] = []
+        var location = text.lineRange(for: NSRange(location: characters.location, length: 0)).location
+        let end = min(NSMaxRange(characters) + 1, text.length)
+        while location < end {
+            let line = text.lineRange(for: NSRange(location: location, length: 0))
+            lines.append(line)
+            location = NSMaxRange(line)
+        }
+        guard !lines.isEmpty else { return }
+
+        let unit = textSource?.indentUnit ?? "\t"
+        let indentWidth = unit == "\t" ? tabWidth : max(1, unit.count)
+        let levels = IndentGuides.levels(in: text, lines: lines, indentWidth: indentWidth, tabWidth: tabWidth)
+
+        // 光标所在块的那条线（只有一个空光标时）
+        var active: (guide: Int, lines: ClosedRange<Int>)?
+        let selection = selectedRange()
+        if multiSelections == nil, selection.length == 0,
+           let caretLine = lines.firstIndex(where: { NSLocationInRange(selection.location, $0) || NSMaxRange($0) == selection.location && $0 == lines.last }) {
+            active = IndentGuides.activeGuide(levels: levels, caretLine: caretLine)
+        }
+
+        let spaceWidth = (" " as NSString).size(withAttributes: [.font: font ?? NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)]).width
+        let columnWidth = spaceWidth * CGFloat(indentWidth)
+        let scale = window?.backingScaleFactor ?? 2
+        let lineWidth = 1 / scale
+        let padding = textContainer.lineFragmentPadding
+        for (index, line) in lines.enumerated() where levels[index] > 0 {
+            if folding?.isHidden(line.location) == true { continue }
+            // 只画在这一行的第一个行片段：自动换行的续行从行首开始排，线会压在字上
+            let glyph = layoutManager.glyphIndexForCharacter(at: line.location)
+            guard glyph < layoutManager.numberOfGlyphs else { continue }
+            let first = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let top = first.minY + origin.y
+            let bottom = first.maxY + origin.y
+            guard bottom > rect.minY, top < rect.maxY else { continue }
+            for guide in 0..<levels[index] {
+                let x = (first.minX + origin.x + padding + CGFloat(guide) * columnWidth) * scale
+                let isActive = active.map { $0.guide == guide && $0.lines.contains(index) } ?? false
+                (isActive ? colors.active : colors.normal).setFill()
+                NSRect(x: floor(x) / scale, y: top, width: lineWidth, height: bottom - top).fill()
+            }
+        }
+        lastIndentGuideDraw = ((CFAbsoluteTimeGetCurrent() - start) * 1000, lines.count)
     }
 
     /// 字符区间的矩形（视图坐标）

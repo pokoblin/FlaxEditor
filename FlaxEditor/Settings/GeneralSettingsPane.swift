@@ -26,6 +26,14 @@ final class GeneralSettingsPane: SettingsPane {
             ("新文档编码", encoding),
             ("新文档换行符", lineEnding),
             ("打开文件", column([gb, gbNote], spacing: 3)),
+            ("设置", column([
+                row([
+                    button("导出设置…") { [weak self] in SettingsTransfer.export(from: self?.view.window) },
+                    button("导入设置…") { [weak self] in SettingsTransfer.importSettings(into: self?.view.window) },
+                    button("恢复默认设置…") { [weak self] in SettingsTransfer.confirmResetToDefaults(in: self?.view.window) },
+                ], spacing: 6),
+                label("导出为 JSON：全部偏好、自定义快捷键、当前主题，可附带自定义主题 / 语法 / 片段", secondary: true),
+            ], spacing: 4)),
         ])
         setContent(grid, width: 560)
     }

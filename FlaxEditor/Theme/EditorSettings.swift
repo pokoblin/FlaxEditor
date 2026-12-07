@@ -38,6 +38,7 @@ final class EditorSettings {
             Key.detectsIndentation: true,
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
+            Key.showsIndentGuides: true,
             Key.smartIndent: true,
             Key.trimsTrailingWhitespace: false,
             Key.ensuresFinalNewline: false,
@@ -73,6 +74,7 @@ final class EditorSettings {
         static let detectsIndentation = "detectsIndentation"
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
+        static let showsIndentGuides = "showsIndentGuides"
         static let smartIndent = "smartIndent"
         static let autoPairBrackets = "autoPairBrackets"
         static let trimsTrailingWhitespace = "trimsTrailingWhitespaceOnSave"
@@ -257,6 +259,12 @@ final class EditorSettings {
         set { defaults.set(newValue, forKey: Key.showsInvisibles); notify() }
     }
 
+    /// 在每一级缩进处画竖线
+    var showsIndentGuides: Bool {
+        get { defaults.bool(forKey: Key.showsIndentGuides) }
+        set { defaults.set(newValue, forKey: Key.showsIndentGuides); notify() }
+    }
+
     /// 回车时按语言规则加减缩进（关闭时只沿用当前行缩进）
     var smartIndent: Bool {
         get { defaults.bool(forKey: Key.smartIndent) }
@@ -316,6 +324,12 @@ final class EditorSettings {
     var extensionOverrides: [String: String] {
         get { defaults.dictionary(forKey: Key.extensionOverrides) as? [String: String] ?? [:] }
         set { defaults.set(newValue, forKey: Key.extensionOverrides); SyntaxStore.shared.reload() }
+    }
+
+    /// 偏好被整体改写后（导入、恢复默认）通知各处刷新
+    func reloadFromDefaults() {
+        fontCache = nil
+        notify()
     }
 
     private func notify() {

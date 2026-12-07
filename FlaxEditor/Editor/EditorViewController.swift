@@ -217,6 +217,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.bracketHighlightColor = theme.bracketHighlight
         textView.selectedTextAttributes = [.backgroundColor: theme.selection]
         textView.currentLineColor = settings.highlightsCurrentLine ? theme.currentLine : nil
+        textView.indentGuideColors = settings.showsIndentGuides ? Self.indentGuideColors(theme) : nil
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = attributes
         scrollView.backgroundColor = theme.background
@@ -456,6 +457,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             return
         }
         document.setFileEncoding(target)
+    }
+
+    /// 缩进参考线：普通的用不可见字符色再淡一些，光标所在块的用行号色
+    static func indentGuideColors(_ theme: Theme) -> (normal: NSColor, active: NSColor) {
+        (theme.invisibles.withAlphaComponent(0.45), theme.lineNumber.withAlphaComponent(0.75))
     }
 
     private static func tag(of sender: Any?) -> Int? {
