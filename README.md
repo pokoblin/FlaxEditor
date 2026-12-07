@@ -153,6 +153,10 @@ The project uses folder-synchronized groups, so new source files need no project
 
 Every shortcut can be changed in **Settings › Shortcuts**.
 
+## 1.0.0
+
+FlaxEditor 1.0.0 is the first stable release. It brings together everything built since 0.1: single files and project folders with a file tree, tabs and quick open; regex and tree-sitter highlighting for 21 languages; multiple cursors, snippets, folding and word completion; find in folder, Find All and Multiple Replace; line operations and text transforms from the command palette; themes, custom syntaxes and shortcuts; a UI in four languages; and full session restore on quit.
+
 ## Roadmap
 
 - [x] 0.1 — Documents, line numbers, encodings and line endings, find & replace, themes
@@ -171,6 +175,7 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - [x] 0.14 — Multiple Replace, Find All, text transforms, Go to Line, word count
 - [x] 0.14.1 — Quit without prompts and restore everything on the next launch
 - [x] 0.14.2 — New app icon (A2 Graphite)
+- [x] 1.0.0 — First stable release
 - [ ] Split editors
 
 ## License
