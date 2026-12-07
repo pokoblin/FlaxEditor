@@ -173,6 +173,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             NotificationCenter.default.post(name: .editorOutlineDidChange, object: self)
         }
         highlighter.onFoldRegionsChange = { [weak self] regions in self?.folding.setRegions(regions) }
+        highlighter.fileExtension = document.fileURL?.pathExtension
         highlighter.definition = document.syntax
         highlighter.textDidReload()
         statusBar.update(syntax: document.syntax)
@@ -278,6 +279,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     @objc private func settingsDidChange(_ notification: Notification) {
         applySettings()
         selectionInstances.settingsDidChange()
+        highlighter.treeSitterSettingDidChange()
     }
 
     // MARK: 文本变化
@@ -290,6 +292,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     @objc private func documentSyntaxDidChange(_ notification: Notification) {
+        highlighter.fileExtension = document.fileURL?.pathExtension
         highlighter.definition = document.syntax
         statusBar.update(syntax: document.syntax)
     }
@@ -309,7 +312,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let storage = document.textStorage
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.string as NSString)
         lineNumberView.lineIndex = lineIndex
-        highlighter.textDidChange()
+        highlighter.textDidChange(editedRange: storage.editedRange, changeInLength: storage.changeInLength)
         completion.textDidChange()
         selectionInstances.textDidChange()
         // 改到首行（如新文档里写下 #!）时重新识别语言

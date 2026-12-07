@@ -20,7 +20,9 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
         "background": String(localized: "Background"), "text": String(localized: "Text Color"), "selection": String(localized: "Selection"), "currentLine": String(localized: "Current Line"),
         "lineNumber": String(localized: "Line Numbers"), "currentLineNumber": String(localized: "Current Line Number"), "findHighlight": String(localized: "Find Highlight"), "invisibles": String(localized: "Invisibles"), "bracketHighlight": String(localized: "Matching Bracket"), "selectionInstance": String(localized: "Matching Text"),
         "keyword": String(localized: "Keyword"), "string": String(localized: "String"), "comment": String(localized: "Comment"), "number": String(localized: "Number"), "type": String(localized: "Type"),
-        "command": String(localized: "Command"), "attribute": String(localized: "Attribute"), "variable": String(localized: "Variable"), "value": String(localized: "Constant"), "character": String(localized: "Character"),
+        "command": String(localized: "Command"), "attribute": String(localized: "Attribute"), "variable": String(localized: "Variable"), "value": String(localized: "Literal"), "character": String(localized: "Character"),
+        "function": String(localized: "Function"), "property": String(localized: "Property"), "constant": String(localized: "Constant"),
+        "operator": String(localized: "Operator"), "punctuation": String(localized: "Punctuation"),
     ]
 
     override func loadView() {

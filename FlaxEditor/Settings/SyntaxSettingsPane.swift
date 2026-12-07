@@ -1,7 +1,7 @@
 import AppKit
 import EditorCore
 
-/// 「语法」：语言列表（内置 + 自定义，出错的标红）、扩展名映射、自定义语法文件夹
+/// 「语法」：tree-sitter 开关、语言列表（内置 + 自定义，出错的标红，显示高亮引擎）、扩展名映射、自定义语法文件夹
 final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableViewDelegate {
     private let languageTable = NSTableView()
     private let mappingTable = NSTableView()
@@ -15,7 +15,11 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
     override func loadView() {
         title = String(localized: "Syntax")
 
-        let languageScroll = makeTable(languageTable, columns: [(String(localized: "Language"), 130), (String(localized: "Extensions / File Names"), 260), (String(localized: "Source"), 90)], height: 190)
+        let treeSitter = checkbox(String(localized: "Use tree-sitter highlighting when available"), get: { [weak self] in self?.settings.usesTreeSitter ?? true }, set: { [weak self] in
+            self?.settings.usesTreeSitter = $0
+            self?.languageTable.reloadData()
+        })
+        let languageScroll = makeTable(languageTable, columns: [(String(localized: "Language"), 120), (String(localized: "Extensions / File Names"), 200), (String(localized: "Highlighting"), 80), (String(localized: "Source"), 90)], height: 190)
         languageTable.usesAlternatingRowBackgroundColors = true
 
         copyButton = button(String(localized: "Copy Built-in Definitions to Custom Folder")) { [weak self] in self?.copyBuiltIn() }
@@ -37,6 +41,7 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
         let mappingControls = row([extensionField, label("→"), languagePopup, button(String(localized: "Add")) { [weak self] in self?.addMapping() }, removeMappingButton], spacing: 6)
 
         let content = column([
+            treeSitter,
             languageScroll,
             folderButtons,
             note,
@@ -128,6 +133,24 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
                 let mapped = mappings.filter { $0.language == definition.name }.map { "+" + $0.key }
                 field.stringValue = (items + mapped).joined(separator: "  ")
                 field.toolTip = field.stringValue
+            }
+        case 2:
+            field.textColor = .secondaryLabelColor
+            guard let definition = entry.definition else { break }
+            let grammars = definition.treeSitter.map { spec in
+                Set([spec.grammar] + spec.extensions.values.filter { !$0.isEmpty })
+            } ?? []
+            let failures = grammars.compactMap(TreeSitterGrammars.failure(for:))
+            if settings.usesTreeSitter, !grammars.isEmpty, grammars.allSatisfy(TreeSitterGrammars.names.contains), failures.isEmpty {
+                field.stringValue = "tree-sitter"
+                field.textColor = .labelColor
+                let skipped = definition.treeSitter!.extensions.filter { $0.value.isEmpty }.keys.sorted().map { "." + $0 }
+                if !skipped.isEmpty {
+                    field.toolTip = String(localized: "Regex is used for \(skipped.joined(separator: " "))")
+                }
+            } else {
+                field.stringValue = String(localized: "Regex")
+                if let failure = failures.first { field.toolTip = failure }
             }
         default:
             field.stringValue = entry.isUser ? (entry.overridesBuiltIn ? String(localized: "Custom (overrides built-in)") : String(localized: "Custom")) : String(localized: "Built-in")

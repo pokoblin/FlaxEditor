@@ -6,8 +6,14 @@ import EditorCore
 ///
 /// 超大文件（UTF-16 长度超过 fullParseLimit）只解析可见区前后一段，滚动出范围再补解析；
 /// 跨越这段边界的块注释、多行字符串可能着色不准，换来打字和滚动不卡。
+///
+/// 语法定义带 tree-sitter 语法、设置里开着时，上色改用 tree-sitter：每次编辑增量解析，
+/// 只查询可见区附近的高亮；正则分词照旧在后台跑，给大纲、折叠和括号匹配用。
+/// 语法加载失败或文件超过 treeSitterLimit 时退回正则上色。
 final class SyntaxHighlighter {
     static let fullParseLimit = 3_000_000
+    static let treeSitterLimit = 5_000_000
+    private static let treeSitterMargin = 20_000
     private static let windowMargin = 60_000
     private static let applyMargin = 4_000
     private static let editDelay: TimeInterval = 0.15
@@ -25,8 +31,22 @@ final class SyntaxHighlighter {
             if definition == nil { onOutlineChange?([]) }
             protectedCache = nil
             invalidate(delay: 0)
+            scheduleReconfigure()
         }
     }
+
+    /// 文件扩展名（同一种语言按扩展名选 tree-sitter 语法，如 .tsx）
+    var fileExtension: String? {
+        didSet { if fileExtension != oldValue { scheduleReconfigure() } }
+    }
+
+    /// 设置开关变化时调用
+    func treeSitterSettingDidChange() {
+        if desiredGrammar() != tsGrammar { scheduleReconfigure() }
+    }
+
+    /// 当前上色用的是不是 tree-sitter
+    var usesTreeSitter: Bool { tsGrammar != nil }
 
     /// 大纲更新（主线程回调）
     var onOutlineChange: (([OutlineItem]) -> Void)?
@@ -54,6 +74,24 @@ final class SyntaxHighlighter {
     private var parsedRange = NSRange(location: 0, length: 0)
     private var pending: DispatchWorkItem?
 
+    // tree-sitter：会话只在 tsQueue 上使用；其余状态都在主线程
+    private let tsQueue = DispatchQueue(label: "FlaxEditor.TreeSitter", qos: .userInitiated)
+    private let tsBox = SessionBox()
+    private var tsGrammar: String?
+    /// 每次重新配置加一，旧会话的结果回来时丢弃
+    private var tsGeneration = 0
+    /// 会话里的文本长度（已排队的编辑都算上）
+    private var tsBaseLength = 0
+    /// 尚未交给会话的编辑：前后未改动的长度（相对 tsBaseLength 的文本与当前文本）
+    private var tsPendingPrefix = Int.max
+    private var tsPendingSuffix = Int.max
+    private var tsFlushScheduled = false
+    private var tsTokens: [SyntaxToken] = []
+    private var tsTokensVersion = -1
+    private var tsRange = NSRange(location: 0, length: 0)
+    private var tsQuerying = false
+    private var tsReconfigurePending = false
+
     init(textView: NSTextView, storage: NSTextStorage) {
         self.textView = textView
         self.storage = storage
@@ -62,18 +100,34 @@ final class SyntaxHighlighter {
     // MARK: 触发
 
     /// 文本被编辑
-    func textDidChange() {
+    func textDidChange(editedRange: NSRange, changeInLength: Int) {
         invalidate(delay: Self.editDelay)
+        guard tsGrammar != nil, !tsReconfigurePending else { return }
+        let length = storage.length
+        if length > Self.treeSitterLimit { return scheduleReconfigure() }
+        // 合并成一次编辑：前后两段没改过的文字取最短
+        tsPendingPrefix = min(tsPendingPrefix, editedRange.location)
+        tsPendingSuffix = min(tsPendingSuffix, length - NSMaxRange(editedRange))
+        if !tsFlushScheduled {
+            tsFlushScheduled = true
+            DispatchQueue.main.async { [weak self] in self?.flushTreeSitterEdits() }
+        }
     }
 
     /// 文本被整体替换
     func textDidReload() {
         clearAll()
         invalidate(delay: 0)
+        scheduleReconfigure()
     }
 
     /// 滚动或尺寸变化
     func visibleRangeDidChange() {
+        if tsGrammar != nil, tsTokensVersion == version.value, !tsQuerying,
+           let visible = textView?.visibleCharacterRange(margin: Self.applyMargin),
+           NSIntersectionRange(visible, tsRange).length < visible.length {
+            queryTreeSitter()
+        }
         if storage.length > Self.fullParseLimit, tokensVersion == version.value,
            let visible = textView?.visibleCharacterRange(margin: 0),
            NSIntersectionRange(visible, parsedRange).length < visible.length {
@@ -147,6 +201,123 @@ final class SyntaxHighlighter {
         }
     }
 
+    // MARK: tree-sitter
+
+    private func desiredGrammar() -> String? {
+        guard EditorSettings.shared.usesTreeSitter, storage.length <= Self.treeSitterLimit else { return nil }
+        return definition?.treeSitter?.grammar(forExtension: fileExtension)
+    }
+
+    /// 合并同一轮里的多次重新配置（打开文档时语法、扩展名、文本会接连设置）
+    private func scheduleReconfigure() {
+        guard !tsReconfigurePending else { return }
+        tsReconfigurePending = true
+        DispatchQueue.main.async { [weak self] in self?.reconfigureTreeSitter() }
+    }
+
+    private func reconfigureTreeSitter() {
+        tsReconfigurePending = false
+        tsGeneration += 1
+        tsTokens = []
+        tsTokensVersion = -1
+        tsRange = NSRange(location: 0, length: 0)
+        tsPendingPrefix = .max
+        tsPendingSuffix = .max
+        tsQuerying = false
+        let grammar = desiredGrammar()
+        let box = tsBox
+        guard let grammar else {
+            if tsGrammar != nil {
+                tsGrammar = nil
+                tsQueue.async { box.session = nil }
+                applyVisible()
+            }
+            return
+        }
+        tsGrammar = grammar
+        let text = (storage.string as NSString).copy() as! NSString
+        tsBaseLength = text.length
+        let generation = tsGeneration
+        let current = version.value
+        let window = queryWindow()
+        tsQuerying = true
+        tsQueue.async { [weak self] in
+            if box.session?.grammar != grammar { box.session = TreeSitterHighlightSession(grammar: grammar) }
+            guard let session = box.session else {
+                DispatchQueue.main.async {
+                    guard let self, self.tsGeneration == generation else { return }
+                    // 语法加载失败：退回正则
+                    self.tsGrammar = nil
+                    self.tsQuerying = false
+                    self.applyVisible()
+                }
+                return
+            }
+            session.replace(with: text)
+            let tokens = session.tokens(in: window)
+            DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
+        }
+    }
+
+    private func flushTreeSitterEdits() {
+        tsFlushScheduled = false
+        guard tsGrammar != nil, !tsReconfigurePending, tsPendingPrefix != .max else { return }
+        let text = (storage.string as NSString).copy() as! NSString
+        let length = text.length
+        let prefix = min(tsPendingPrefix, length)
+        let suffix = min(tsPendingSuffix, length - prefix, tsBaseLength - prefix)
+        let edited = NSRange(location: prefix, length: length - suffix - prefix)
+        let change = length - tsBaseLength
+        tsPendingPrefix = .max
+        tsPendingSuffix = .max
+        tsBaseLength = length
+        let generation = tsGeneration
+        let current = version.value
+        let window = queryWindow()
+        let box = tsBox
+        tsQuerying = true
+        tsQueue.async { [weak self] in
+            guard let session = box.session else { return }
+            session.edit(newText: text, editedRange: edited, changeInLength: change)
+            let tokens = session.tokens(in: window)
+            DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
+        }
+    }
+
+    /// 只查询高亮（树已是最新）
+    private func queryTreeSitter() {
+        let generation = tsGeneration
+        let current = version.value
+        let window = queryWindow()
+        let box = tsBox
+        tsQuerying = true
+        tsQueue.async { [weak self] in
+            guard let session = box.session else { return }
+            let tokens = session.tokens(in: window)
+            DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
+        }
+    }
+
+    private func acceptTreeSitter(_ tokens: [SyntaxToken], range: NSRange, generation: Int, version current: Int) {
+        guard generation == tsGeneration else { return }
+        tsQuerying = false
+        // 结果回来之前又编辑过：等下一次结果
+        guard current == version.value else { return }
+        tsTokens = tokens
+        tsTokensVersion = current
+        tsRange = range
+        applyVisible()
+        // 查询期间滚出了查询范围
+        if let visible = textView?.visibleCharacterRange(margin: 0),
+           NSIntersectionRange(visible, range).length < visible.length {
+            queryTreeSitter()
+        }
+    }
+
+    private func queryWindow() -> NSRange {
+        textView?.visibleCharacterRange(margin: Self.treeSitterMargin) ?? NSRange(location: 0, length: storage.length)
+    }
+
     // MARK: 上色
 
     private func clearAll() {
@@ -156,9 +327,15 @@ final class SyntaxHighlighter {
 
     /// 给可见区附近重新上色（只在分词结果与当前文本一致时）
     private func applyVisible() {
-        guard definition != nil, tokensVersion == version.value,
+        let usesTS = tsGrammar != nil
+        guard definition != nil, usesTS ? tsTokensVersion == version.value : tokensVersion == version.value,
               let layoutManager = textView?.layoutManager,
-              let range = textView?.visibleCharacterRange(margin: Self.applyMargin) else { return }
+              var range = textView?.visibleCharacterRange(margin: Self.applyMargin) else { return }
+        let tokens = usesTS ? tsTokens : self.tokens
+        if usesTS {
+            range = NSIntersectionRange(range, tsRange)
+            guard range.length > 0 else { return }
+        }
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
 
         // 二分找到第一个结束位置在 range 之后的记号
@@ -178,6 +355,11 @@ final class SyntaxHighlighter {
             index += 1
         }
     }
+}
+
+/// 持有 tree-sitter 会话（只在 tsQueue 上读写）
+private final class SessionBox: @unchecked Sendable {
+    var session: TreeSitterHighlightSession?
 }
 
 /// 跨线程读取的计数器

@@ -32,11 +32,18 @@ struct Theme {
     let variable: NSColor
     let value: NSColor
     let character: NSColor
+    // tree-sitter 高亮另外用到的几种
+    let function: NSColor
+    let property: NSColor
+    let constant: NSColor
+    let `operator`: NSColor
+    let punctuation: NSColor
 
     /// 各记号种类的颜色
     var syntaxColors: [TokenKind: NSColor] {
         [.keyword: keyword, .string: string, .comment: comment, .number: number, .type: type,
-         .command: command, .attribute: attribute, .variable: variable, .value: value, .character: character]
+         .command: command, .attribute: attribute, .variable: variable, .value: value, .character: character,
+         .function: function, .property: property, .constant: constant, .operator: `operator`, .punctuation: punctuation]
     }
 
     static let system = Theme(
@@ -52,7 +59,8 @@ struct Theme {
         bracketHighlight: .textColor,
         selectionInstance: .selectedTextBackgroundColor,
         keyword: .systemPink, string: .systemRed, comment: .systemGray, number: .systemBlue, type: .systemPurple,
-        command: .systemTeal, attribute: .systemBrown, variable: .systemIndigo, value: .systemOrange, character: .systemRed
+        command: .systemTeal, attribute: .systemBrown, variable: .systemIndigo, value: .systemOrange, character: .systemRed,
+        function: .systemBlue, property: .systemCyan, constant: .systemOrange, operator: .textColor, punctuation: .textColor
     )
 
     static let paper = Theme(
@@ -70,7 +78,9 @@ struct Theme {
         keyword: NSColor(hex: 0xA626A4), string: NSColor(hex: 0x50A14F), comment: NSColor(hex: 0xA0A1A7),
         number: NSColor(hex: 0x986801), type: NSColor(hex: 0x4078F2),
         command: NSColor(hex: 0x0184BC), attribute: NSColor(hex: 0xC18401), variable: NSColor(hex: 0xE45649),
-        value: NSColor(hex: 0x986801), character: NSColor(hex: 0x50A14F)
+        value: NSColor(hex: 0x986801), character: NSColor(hex: 0x50A14F),
+        function: NSColor(hex: 0x4078F2), property: NSColor(hex: 0xE45649), constant: NSColor(hex: 0x986801),
+        operator: NSColor(hex: 0x0184BC), punctuation: NSColor(hex: 0x2B2B2B)
     )
 
     static let night = Theme(
@@ -88,7 +98,9 @@ struct Theme {
         keyword: NSColor(hex: 0xC678DD), string: NSColor(hex: 0x98C379), comment: NSColor(hex: 0x7F848E),
         number: NSColor(hex: 0xD19A66), type: NSColor(hex: 0x61AFEF),
         command: NSColor(hex: 0x56B6C2), attribute: NSColor(hex: 0xE5C07B), variable: NSColor(hex: 0xE06C75),
-        value: NSColor(hex: 0xD19A66), character: NSColor(hex: 0x98C379)
+        value: NSColor(hex: 0xD19A66), character: NSColor(hex: 0x98C379),
+        function: NSColor(hex: 0x61AFEF), property: NSColor(hex: 0xE06C75), constant: NSColor(hex: 0xD19A66),
+        operator: NSColor(hex: 0x56B6C2), punctuation: NSColor(hex: 0xD4D4D4)
     )
 
     /// 随应用附带的配色（EditorCore 的 Themes/*.json），标识为文件名
@@ -156,7 +168,13 @@ extension Theme {
             keyword: color("keyword", base.keyword), string: color("string", base.string), comment: color("comment", base.comment),
             number: color("number", base.number), type: color("type", base.type), command: color("command", base.command),
             attribute: color("attribute", base.attribute), variable: color("variable", base.variable),
-            value: color("value", base.value), character: color("character", base.character)
+            value: color("value", base.value), character: color("character", base.character),
+            // 旧主题文件没有这几种：取相近种类的颜色
+            function: color("function", color("command", base.function)),
+            property: color("property", color("variable", base.property)),
+            constant: color("constant", color("value", base.constant)),
+            operator: color("operator", color("text", base.operator)),
+            punctuation: color("punctuation", color("text", base.punctuation))
         )
     }
 }

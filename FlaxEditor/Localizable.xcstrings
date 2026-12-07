@@ -3485,6 +3485,28 @@
         }
       }
     },
+    "Function": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関数"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "函数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "函式"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "zh-Hans": {
@@ -3679,6 +3701,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "標示所選文字的其他相同處"
+          }
+        }
+      }
+    },
+    "Highlighting": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ハイライト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高亮"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "突顯"
           }
         }
       }
@@ -4343,6 +4387,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "行號"
+          }
+        }
+      }
+    },
+    "Literal": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リテラル"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字面量"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字面值"
           }
         }
       }
@@ -5273,6 +5339,28 @@
         }
       }
     },
+    "Operator": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "演算子"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运算符"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "運算子"
+          }
+        }
+      }
+    },
     "Options": {
       "localizations": {
         "zh-Hans": {
@@ -5537,6 +5625,50 @@
         }
       }
     },
+    "Property": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロパティ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "属性"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屬性"
+          }
+        }
+      }
+    },
+    "Punctuation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "句読点"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标点"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標點"
+          }
+        }
+      }
+    },
     "Quick Open…": {
       "localizations": {
         "zh-Hans": {
@@ -5665,6 +5797,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正規表示式"
+          }
+        }
+      }
+    },
+    "Regex is used for %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ には正規表現を使用"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 使用正则表达式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 使用正規表示式"
           }
         }
       }
@@ -8090,6 +8244,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用預覽標籤頁（按一下預覽，編輯或按兩下後固定）"
+          }
+        }
+      }
+    },
+    "Use tree-sitter highlighting when available": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用可能な場合は tree-sitter でハイライト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时使用 tree-sitter 高亮"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用時使用 tree-sitter 突顯"
           }
         }
       }

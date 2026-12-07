@@ -21,7 +21,7 @@ enum SettingsTransfer {
         Key.completionInStringsAndComments: .bool,
         Key.highlightsSelectionInstances: .bool, Key.selectionInstancePartial: .bool,
         Key.selectionInstanceMinLength: .integer, Key.selectionInstanceDelay: .number,
-        Key.selectionInstanceCaseSensitive: .bool,
+        Key.selectionInstanceCaseSensitive: .bool, Key.usesTreeSitter: .bool,
         ProjectWindowController.previewTabsKey: .bool, "fontPickerMonospacedOnly": .bool,
     ]
 

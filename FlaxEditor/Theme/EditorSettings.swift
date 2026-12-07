@@ -40,6 +40,7 @@ final class EditorSettings {
             Key.showsInvisibles: false,
             Key.showsIndentGuides: true,
             Key.highlightsSelectionInstances: true,
+            Key.usesTreeSitter: true,
             Key.selectionInstancePartial: false,
             Key.selectionInstanceMinLength: 2,
             Key.selectionInstanceDelay: 0.25,
@@ -81,6 +82,7 @@ final class EditorSettings {
         static let showsInvisibles = "showsInvisibles"
         static let showsIndentGuides = "showsIndentGuides"
         static let highlightsSelectionInstances = "highlightsSelectionInstances"
+        static let usesTreeSitter = "usesTreeSitter"
         static let selectionInstancePartial = "selectionInstancePartial"
         static let selectionInstanceMinLength = "selectionInstanceMinLength"
         static let selectionInstanceDelay = "selectionInstanceDelay"
@@ -276,6 +278,12 @@ final class EditorSettings {
     }
 
     /// 选中文本后高亮文档里的其他相同文本
+    /// 有 tree-sitter 语法的语言用它高亮
+    var usesTreeSitter: Bool {
+        get { defaults.bool(forKey: Key.usesTreeSitter) }
+        set { defaults.set(newValue, forKey: Key.usesTreeSitter); notify() }
+    }
+
     var highlightsSelectionInstances: Bool {
         get { defaults.bool(forKey: Key.highlightsSelectionInstances) }
         set { defaults.set(newValue, forKey: Key.highlightsSelectionInstances); notify() }
