@@ -20,7 +20,10 @@ final class FileNode {
 
 /// 侧栏文件树
 final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+    /// 单击或键盘浏览选中文件（以预览标签打开）
     var onOpenFile: ((URL) -> Void)?
+    /// 双击文件（固定标签）
+    var onPinFile: ((URL) -> Void)?
 
     private let root: FileNode
     /// 已加载子项的目录：路径 → 节点（文件变化时按路径定位）
@@ -56,6 +59,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         outlineView.delegate = self
         outlineView.target = self
         outlineView.action = #selector(rowClicked(_:))
+        outlineView.doubleAction = #selector(rowDoubleClicked(_:))
         outlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
 
         let menu = NSMenu()
@@ -181,6 +185,11 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         } else {
             outlineView.expandItem(node)
         }
+    }
+
+    @objc private func rowDoubleClicked(_ sender: Any?) {
+        guard let node = outlineView.item(atRow: outlineView.clickedRow) as? FileNode, !node.isDirectory else { return }
+        onPinFile?(node.url)
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {

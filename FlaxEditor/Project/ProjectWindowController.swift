@@ -1,10 +1,18 @@
 import AppKit
+import EditorCore
 
-/// 项目窗口：左侧栏（文件树 / 搜索）+ 右侧编辑区。
-/// 窗口不属于某个文档；切换文件时把本窗口控制器挂到当前文档上，
+/// 项目窗口：左侧栏（文件树 / 搜索）+ 右侧编辑区（顶部是打开文件的标签栏）。
+/// 窗口不属于某个文档；切换标签时把本窗口控制器挂到当前文档上，
 /// 让标题、修改状态、保存、撤销都跟随当前文档。
-final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
+final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, TabBarViewDelegate {
     private static var all: [ProjectWindowController] = []
+
+    /// 「显示 › 使用预览标签」
+    static let previewTabsKey = "previewTabs"
+    static var previewTabsEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: previewTabsKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: previewTabsKey) }
+    }
 
     let rootURL: URL
     private let splitViewController = NSSplitViewController()
@@ -12,10 +20,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     private let sidebar: SidebarViewController
     private let editorContainer = EditorContainerViewController()
 
-    /// 在本窗口打开过的文档及其编辑器（关闭窗口时一并关闭）
-    private var documents: [Document] = []
+    /// 打开的标签（id 为文件的规范化绝对路径）及对应的文档、编辑器
+    private var tabs = TabList()
+    private var tabDocuments: [String: Document] = [:]
     private var editors: [ObjectIdentifier: EditorViewController] = [:]
     private(set) var currentDocument: Document?
+    /// 还没建编辑器的标签要恢复的光标位置（会话恢复、重新打开关闭的标签）
+    private var pendingSelections: [String: Int] = [:]
+    private var closedSelections: [String: Int] = [:]
+    private var isRestoring = false
+    private var editedStates: [String: Bool] = [:]
+
+    /// ⌃Tab 按最近使用顺序切换：按住 ⌃ 期间连续切换，松开 ⌃ 才记入最近使用
+    private var cycle: (order: [String], index: Int)?
+    private var keyMonitor: Any?
+    private var flagsMonitor: Any?
 
     private var watcher: FileWatcher?
     private var fileListCache: [String]?
@@ -37,12 +56,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         let controller = ProjectWindowController(root: root)
         all.append(controller)
         controller.showWindow(nil)
+        controller.restoreSession()
         NSDocumentController.shared.noteNewRecentDocumentURL(root)
     }
 
     /// 已接管该文档的项目窗口
     static func owner(of document: Document) -> ProjectWindowController? {
-        all.first { $0.documents.contains { $0 === document } }
+        all.first { $0.tabDocuments.values.contains { $0 === document } }
     }
 
     /// 根目录包含该文件的项目窗口（嵌套时取最深的根）
@@ -50,6 +70,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         let path = ProjectFiles.canonicalURL(url).path
         return all.filter { ProjectFiles.path(path, isInside: $0.rootURL.path) }
             .max { $0.rootURL.path.count < $1.rootURL.path.count }
+    }
+
+    /// 退出前保存所有项目窗口的标签会话
+    static func saveAllSessions() {
+        all.forEach { $0.saveSession() }
     }
 
     // MARK: 初始化
@@ -86,9 +111,23 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         splitViewController.splitView.setPosition(220, ofDividerAt: 0)
         window.center()
         updateTitle()
+        editorContainer.tabBar.delegate = self
 
-        sidebar.fileTree.onOpenFile = { [weak self] url in self?.openFile(url) }
+        sidebar.fileTree.onOpenFile = { [weak self] url in self?.openFile(url, preview: true) }
+        sidebar.fileTree.onPinFile = { [weak self] url in self?.openFile(url) }
         sidebar.search.project = self
+
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(documentEditedDidChange(_:)), name: .documentEditedDidChange, object: nil)
+        center.addObserver(self, selector: #selector(documentFileURLDidChange(_:)), name: .documentFileURLDidChange, object: nil)
+
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.window === self.window, event.keyCode == 48 else { return event }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.shift, .capsLock, .function])
+            guard flags == .control else { return event }
+            self.cycleRecentTabs(backward: event.modifierFlags.contains(.shift))
+            return nil
+        }
 
         watcher = FileWatcher(path: root.path) { [weak self] directories, needsRescan in
             self?.filesDidChange(directories: directories, needsRescan: needsRescan)
@@ -98,10 +137,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    // MARK: 文档切换
+    // MARK: 打开文件
 
-    /// 打开项目中的文件，可选地选中某个范围
-    func openFile(_ url: URL, select range: NSRange? = nil) {
+    /// 打开项目中的文件，可选地选中某个范围。preview：以预览标签打开（替换已有的预览标签）
+    func openFile(_ url: URL, select range: NSRange? = nil, preview: Bool = false) {
         // 已在独立窗口中打开：直接前置那个窗口
         if let document = NSDocumentController.shared.document(for: url) as? Document,
            let other = document.windowControllers.first(where: { !($0 is ProjectWindowController) }) {
@@ -114,38 +153,349 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         NSDocumentController.shared.openDocument(withContentsOf: url, display: false) { [weak self] document, _, error in
             guard let self else { return }
             if let document = document as? Document {
-                self.show(document, select: range)
+                self.show(document, select: range, preview: preview)
             } else if let error, (error as? CocoaError)?.code != .userCancelled {
                 self.presentError(error)
             }
         }
     }
 
-    /// 在编辑区显示文档
-    func show(_ document: Document, select range: NSRange? = nil) {
+    /// 在标签中显示文档（已有标签则切过去）
+    func show(_ document: Document, select range: NSRange? = nil, preview: Bool = false) {
         if let other = Self.owner(of: document), other !== self {
-            return other.show(document, select: range)
+            return other.show(document, select: range, preview: preview)
+        }
+        let id = tabID(of: document) ?? newTabID(for: document)
+        tabDocuments[id] = document
+        if let replaced = tabs.open(id, preview: preview && Self.previewTabsEnabled), replaced != id {
+            discardDocument(replaced, saving: true)
+        }
+        displayCurrent()
+        showWindow(nil)
+        if let range, let editor = editors[ObjectIdentifier(document)] {
+            DispatchQueue.main.async { editor.reveal(range: range) }
+        }
+    }
+
+    private func tabID(of document: Document) -> String? {
+        tabDocuments.first { $0.value === document }?.key
+    }
+
+    private func newTabID(for document: Document) -> String {
+        document.fileURL.map { ProjectFiles.canonicalURL($0).path } ?? "untitled:\(ObjectIdentifier(document).hashValue)"
+    }
+
+    /// 把编辑区切到 tabs.current
+    private func displayCurrent() {
+        guard let id = tabs.current, let document = tabDocuments[id] else {
+            showEmpty()
+            return
         }
         if document !== currentDocument {
-            if !documents.contains(where: { $0 === document }) { documents.append(document) }
             if let old = currentDocument { old.removeWindowController(self) }
             currentDocument = document
             document.addWindowController(self)
             setDocumentEdited(document.isDocumentEdited)
 
-            let key = ObjectIdentifier(document)
-            let editor = editors[key] ?? EditorViewController(document: document)
-            editors[key] = editor
+            let editor = editor(for: document, id: id)
             editorContainer.show(editor)
             sidebar.outline.editor = editor
             window?.makeFirstResponder(editor.textView)
             updateTitle()
         }
-        showWindow(nil)
         if let url = document.fileURL { sidebar.fileTree.reveal(url) }
-        if let range, let editor = editors[ObjectIdentifier(document)] {
-            DispatchQueue.main.async { editor.reveal(range: range) }
+        reloadTabBar()
+        saveSession()
+    }
+
+    private func editor(for document: Document, id: String) -> EditorViewController {
+        let key = ObjectIdentifier(document)
+        if let editor = editors[key] { return editor }
+        let editor = EditorViewController(document: document)
+        editors[key] = editor
+        if let location = pendingSelections.removeValue(forKey: id), location > 0 {
+            DispatchQueue.main.async { editor.reveal(range: NSRange(location: location, length: 0)) }
         }
+        return editor
+    }
+
+    private func showEmpty() {
+        if let old = currentDocument { old.removeWindowController(self) }
+        currentDocument = nil
+        setDocumentEdited(false)
+        editorContainer.showPlaceholder()
+        sidebar.outline.editor = nil
+        updateTitle()
+        reloadTabBar()
+        saveSession()
+    }
+
+    private func reloadTabBar() {
+        let titles = TabTitles.titles(for: tabs.ids.filter { $0.hasPrefix("/") })
+        let prefix = rootURL.path + "/"
+        let items = tabs.tabs.map { tab -> TabBarItem in
+            let document = tabDocuments[tab.id]
+            let title = titles[tab.id] ?? document?.displayName ?? tab.id
+            let toolTip = tab.id.hasPrefix(prefix) ? String(tab.id.dropFirst(prefix.count)) : (tab.id.hasPrefix("/") ? tab.id : title)
+            return TabBarItem(id: tab.id, title: title, toolTip: toolTip, isPreview: tab.isPreview,
+                              isEdited: document?.isDocumentEdited ?? false)
+        }
+        editorContainer.tabBar.update(items: items, current: tabs.current)
+    }
+
+    // MARK: 关闭标签
+
+    /// 关闭若干标签：有改动的先原地自动保存，保存不了的询问
+    func closeTabs(_ ids: [String]) {
+        ids.forEach(requestClose)
+    }
+
+    private func requestClose(_ id: String) {
+        guard tabs.contains(id) else { return }
+        guard let document = tabDocuments[id], document.isDocumentEdited else { return finishClose(id, discard: false) }
+        guard document.fileURL != nil else { return confirmDiscard(id, error: nil) }
+        document.autosave(withImplicitCancellability: false) { [weak self] error in
+            DispatchQueue.main.async {
+                if let error { self?.confirmDiscard(id, error: error) } else { self?.finishClose(id, discard: false) }
+            }
+        }
+    }
+
+    private func confirmDiscard(_ id: String, error: Error?) {
+        guard tabs.contains(id), let window else { return }
+        if tabs.current != id {
+            tabs.select(id)
+            displayCurrent()
+        }
+        let alert = NSAlert()
+        let name = tabDocuments[id]?.displayName ?? (id as NSString).lastPathComponent
+        alert.messageText = "“\(name)” 未能保存"
+        alert.informativeText = error?.localizedDescription ?? "这个文件还没有保存位置。不保存就关闭的话，改动会丢失。"
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "不保存并关闭")
+        alert.buttons[1].hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            if response == .alertSecondButtonReturn { self?.finishClose(id, discard: true) }
+        }
+    }
+
+    private func finishClose(_ id: String, discard: Bool) {
+        guard tabs.contains(id) else { return }
+        let wasCurrent = tabs.current == id
+        if let location = selection(of: id) { closedSelections[id] = location }
+        tabs.close(id)
+        discardDocument(id, saving: !discard)
+        if wasCurrent {
+            displayCurrent()
+        } else {
+            reloadTabBar()
+            saveSession()
+        }
+    }
+
+    /// 移除标签对应的文档和编辑器（不改标签列表）；文档不再有窗口时关闭它
+    private func discardDocument(_ id: String, saving: Bool) {
+        pendingSelections[id] = nil
+        guard let document = tabDocuments.removeValue(forKey: id) else { return }
+        editors[ObjectIdentifier(document)] = nil
+        if document === currentDocument {
+            document.removeWindowController(self)
+            currentDocument = nil
+        }
+        guard document.windowControllers.isEmpty else { return }
+        if saving, document.isDocumentEdited, document.fileURL != nil {
+            document.autosave(withImplicitCancellability: false) { _ in document.close() }
+        } else {
+            document.close()
+        }
+    }
+
+    private func selection(of id: String) -> Int? {
+        if let document = tabDocuments[id], let editor = editors[ObjectIdentifier(document)] {
+            return editor.textView.selectedRange().location
+        }
+        return pendingSelections[id]
+    }
+
+    // MARK: 文档状态
+
+    @objc private func documentEditedDidChange(_ notification: Notification) {
+        guard let document = notification.object as? Document, let id = tabID(of: document) else { return }
+        // 编辑、保存都会把预览标签转为固定；每次按键都会来，状态没变就不重画
+        let wasPreview = tabs.tab(id)?.isPreview ?? false
+        let edited = document.isDocumentEdited
+        guard wasPreview || editedStates[id] != edited else { return }
+        tabs.pin(id)
+        editedStates[id] = edited
+        reloadTabBar()
+        if wasPreview { saveSession() }
+    }
+
+    @objc private func documentFileURLDidChange(_ notification: Notification) {
+        guard let document = notification.object as? Document, let old = tabID(of: document), let url = document.fileURL else { return }
+        let new = ProjectFiles.canonicalURL(url).path
+        guard new != old else { return }
+        if let existing = tabDocuments[new], existing !== document { discardDocument(new, saving: true) }
+        tabs.rename(old, to: new)
+        tabDocuments[old] = nil
+        tabDocuments[new] = document
+        reloadTabBar()
+        saveSession()
+    }
+
+    // MARK: TabBarViewDelegate
+
+    func tabBar(_ bar: TabBarView, select id: String) {
+        tabs.select(id)
+        displayCurrent()
+    }
+
+    func tabBar(_ bar: TabBarView, close ids: [String]) {
+        closeTabs(ids)
+    }
+
+    func tabBar(_ bar: TabBarView, pin id: String) {
+        tabs.pin(id)
+        reloadTabBar()
+        saveSession()
+    }
+
+    func tabBar(_ bar: TabBarView, moveFrom source: Int, to destination: Int) {
+        tabs.move(from: source, to: destination)
+        reloadTabBar()
+        saveSession()
+    }
+
+    // MARK: 标签命令
+
+    /// ⌘W：关闭当前标签；没有标签时关闭窗口
+    @objc func closeTabOrWindow(_ sender: Any?) {
+        if let current = tabs.current {
+            requestClose(current)
+        } else {
+            window?.performClose(sender)
+        }
+    }
+
+    /// ⇧⌘T：重新打开最近关闭的标签
+    @objc func reopenClosedTab(_ sender: Any?) {
+        guard let id = tabs.popClosed(where: { FileManager.default.fileExists(atPath: $0) }) else { return NSSound.beep() }
+        if let location = closedSelections.removeValue(forKey: id) { pendingSelections[id] = location }
+        openFile(URL(fileURLWithPath: id))
+    }
+
+    @objc func selectNextTab(_ sender: Any?) {
+        if let id = tabs.neighbor(offset: 1) { tabBar(editorContainer.tabBar, select: id) }
+    }
+
+    @objc func selectPreviousTab(_ sender: Any?) {
+        if let id = tabs.neighbor(offset: -1) { tabBar(editorContainer.tabBar, select: id) }
+    }
+
+    /// ⌘1…⌘9（⌘9 为最后一个）
+    @objc func selectTabByNumber(_ sender: NSMenuItem) {
+        if let id = tabs.tab(number: sender.tag) { tabBar(editorContainer.tabBar, select: id) }
+    }
+
+    /// 菜单里的「最近使用的标签」（键盘上的 ⌃Tab / ⌃⇧Tab 由按键监听处理）
+    @objc func selectRecentTab(_ sender: Any?) {
+        cycleRecentTabs(backward: false)
+    }
+
+    private func cycleRecentTabs(backward: Bool) {
+        guard tabs.tabs.count > 1 else { return }
+        if cycle == nil {
+            cycle = (tabs.recentOpen, 0)
+            flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+                if !event.modifierFlags.contains(.control) { self?.endCycle() }
+                return event
+            }
+        }
+        guard var state = cycle else { return }
+        state.order.removeAll { !tabs.contains($0) }
+        guard !state.order.isEmpty else { return endCycle() }
+        let count = state.order.count
+        state.index = ((state.index + (backward ? -1 : 1)) % count + count) % count
+        cycle = state
+        tabs.show(state.order[state.index])
+        displayCurrent()
+        // 不是按住 ⌃ 触发（菜单点击）时立即结束
+        if !NSEvent.modifierFlags.contains(.control) { endCycle() }
+    }
+
+    private func endCycle() {
+        if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
+        flagsMonitor = nil
+        cycle = nil
+        if let current = tabs.current { tabs.touch(current) }
+        saveSession()
+    }
+
+    // MARK: 会话
+
+    private var sessionKey: String { "TabSession " + rootURL.path }
+
+    func saveSession() {
+        guard !isRestoring else { return }
+        var selections = pendingSelections
+        for id in tabDocuments.keys {
+            if let location = selection(of: id) { selections[id] = location }
+        }
+        guard let data = TabSession(list: tabs, root: rootURL.path, selections: selections).encoded() else { return }
+        UserDefaults.standard.set(data, forKey: sessionKey)
+    }
+
+    /// 按上次的会话依次打开文件（已删除的跳过），最后切到上次的当前标签
+    private func restoreSession() {
+        guard tabs.tabs.isEmpty,
+              let data = UserDefaults.standard.data(forKey: sessionKey),
+              let session = TabSession.decode(data), !session.entries.isEmpty else { return }
+        isRestoring = true
+        let entries = session.entries
+        let root = rootURL
+
+        func finish() {
+            isRestoring = false
+            if let current = session.current {
+                let id = ProjectFiles.canonicalURL(root.appendingPathComponent(current)).path
+                if tabs.contains(id) { tabs.select(id) }
+            }
+            displayCurrent()
+        }
+
+        func open(_ index: Int) {
+            guard index < entries.count else { return finish() }
+            let entry = entries[index]
+            let url = root.appendingPathComponent(entry.path)
+            guard FileManager.default.fileExists(atPath: url.path) else { return open(index + 1) }
+            if let document = NSDocumentController.shared.document(for: url) as? Document,
+               document.windowControllers.contains(where: { !($0 is ProjectWindowController) }) {
+                return open(index + 1)
+            }
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: false) { [weak self] document, _, _ in
+                guard let self else { return }
+                if let document = document as? Document, Self.owner(of: document) == nil {
+                    let id = self.newTabID(for: document)
+                    self.tabDocuments[id] = document
+                    self.tabs.open(id, preview: entry.isPreview)
+                    if entry.selection > 0 { self.pendingSelections[id] = entry.selection }
+                }
+                open(index + 1)
+            }
+        }
+        open(0)
+    }
+
+    // MARK: 文件夹搜索
+
+    /// 有未保存改动的已打开文件：相对路径 → 编辑器中的文本（搜索时代替磁盘内容）
+    func unsavedTexts() -> [String: String] {
+        let prefix = rootURL.path + "/"
+        var result: [String: String] = [:]
+        for (id, document) in tabDocuments where document.isDocumentEdited && id.hasPrefix(prefix) {
+            result[String(id.dropFirst(prefix.count))] = document.textStorage.mutableString.copy() as? String
+        }
+        return result
     }
 
     // MARK: 标题
@@ -214,22 +564,40 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.action == #selector(toggleProjectSidebar(_:)) {
+        switch menuItem.action {
+        case #selector(toggleProjectSidebar(_:)):
             menuItem.title = sidebarItem.isCollapsed ? "显示侧栏" : "隐藏侧栏"
+        case #selector(closeTabOrWindow(_:)):
+            menuItem.title = tabs.current == nil ? "关闭" : "关闭标签"
+        case #selector(reopenClosedTab(_:)):
+            return !tabs.closed.isEmpty
+        case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)), #selector(selectRecentTab(_:)):
+            return tabs.tabs.count > 1
+        case #selector(selectTabByNumber(_:)):
+            return tabs.tab(number: menuItem.tag) != nil
+        default:
+            break
         }
         return true
     }
 
-    // MARK: 关闭
+    // MARK: 关闭窗口
 
     func windowWillClose(_ notification: Notification) {
+        saveSession()
+        isRestoring = true  // 之后的变化不再写会话
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
+        keyMonitor = nil
+        flagsMonitor = nil
+        NotificationCenter.default.removeObserver(self)
         watcher?.stop()
         watcher = nil
         quickOpenPanel.close()
         sidebar.search.cancel()
 
-        // 当前文档由 AppKit 随窗口关闭；其余在本窗口打开过的文档在这里保存并关闭
-        for document in documents where document !== currentDocument {
+        // 当前文档由 AppKit 随窗口关闭；其余标签的文档在这里保存并关闭
+        for document in tabDocuments.values where document !== currentDocument {
             document.removeWindowController(self)
             guard document.windowControllers.isEmpty else { continue }
             if document.isDocumentEdited, document.fileURL != nil {
@@ -238,15 +606,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
                 document.close()
             }
         }
-        documents = []
+        tabDocuments = [:]
         editors = [:]
         sidebar.outline.editor = nil
         DispatchQueue.main.async { Self.all.removeAll { $0 === self } }
     }
 }
 
-/// 右侧编辑区容器：显示当前文档的编辑器，没有文档时显示提示
+/// 右侧编辑区：顶部标签栏 + 当前文档的编辑器，没有文档时显示提示
 final class EditorContainerViewController: NSViewController {
+    let tabBar = TabBarView()
+    private let content = NSView()
     private let placeholder = NSTextField(labelWithString: "⌘P 快速打开")
     private var current: NSViewController?
 
@@ -254,32 +624,53 @@ final class EditorContainerViewController: NSViewController {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
         placeholder.font = .systemFont(ofSize: 13)
         placeholder.textColor = .tertiaryLabelColor
-        placeholder.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(placeholder)
+        for subview in [tabBar, content, placeholder] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+        }
+        root.addSubview(tabBar)
+        root.addSubview(content)
+        content.addSubview(placeholder)
         NSLayoutConstraint.activate([
-            placeholder.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            placeholder.centerYAnchor.constraint(equalTo: root.centerYAnchor),
+            tabBar.topAnchor.constraint(equalTo: root.topAnchor),
+            tabBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            tabBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            tabBar.heightAnchor.constraint(equalToConstant: TabBarView.height),
+            content.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            placeholder.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            placeholder.centerYAnchor.constraint(equalTo: content.centerYAnchor),
         ])
         view = root
     }
 
     func show(_ controller: NSViewController) {
         guard controller !== current else { return }
-        if let current {
-            current.view.removeFromSuperview()
-            current.removeFromParent()
-        }
+        removeCurrent()
         addChild(controller)
-        let content = controller.view
-        content.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(content)
+        let view = controller.view
+        view.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(view)
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            content.topAnchor.constraint(equalTo: view.topAnchor),
-            content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            view.topAnchor.constraint(equalTo: content.topAnchor),
+            view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         placeholder.isHidden = true
         current = controller
+    }
+
+    func showPlaceholder() {
+        removeCurrent()
+        placeholder.isHidden = false
+    }
+
+    private func removeCurrent() {
+        guard let current else { return }
+        current.view.removeFromSuperview()
+        current.removeFromParent()
+        self.current = nil
     }
 }

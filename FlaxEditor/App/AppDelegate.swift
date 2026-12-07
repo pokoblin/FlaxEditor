@@ -12,6 +12,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        ProjectWindowController.saveAllSessions()
+    }
+
+    /// ⌘W 的默认处理（独立窗口、面板）：关闭窗口。项目窗口里由 ProjectWindowController 改为关闭标签
+    @objc func closeTabOrWindow(_ sender: Any?) {
+        (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(sender)
+    }
+
+    @objc func togglePreviewTabs(_ sender: Any?) {
+        ProjectWindowController.previewTabsEnabled.toggle()
+    }
+
     private lazy var commandPalette = CommandPaletteController()
 
     @objc func showCommandPalette(_ sender: Any?) {
@@ -47,6 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(closeTabOrWindow(_:)):
+            menuItem.title = "关闭"
+            return NSApp.keyWindow != nil || NSApp.mainWindow != nil
+        case #selector(togglePreviewTabs(_:)):
+            menuItem.state = ProjectWindowController.previewTabsEnabled ? .on : .off
         case #selector(toggleWrapsLines(_:)):
             menuItem.state = settings.wrapsLines ? .on : .off
         case #selector(toggleLineNumbers(_:)):

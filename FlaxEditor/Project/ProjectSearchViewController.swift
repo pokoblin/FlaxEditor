@@ -150,10 +150,11 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         self.job = job
         statusLabel.stringValue = "搜索中…"
         let root = project.rootURL
+        let unsaved = project.unsavedTexts()
         project.fileList { [weak self] files in
             guard self?.job === job else { return }
             DispatchQueue.global(qos: .userInitiated).async {
-                Self.search(files: files, root: root, regex: regex, job: job) { batch in
+                Self.search(files: files, root: root, unsaved: unsaved, regex: regex, job: job) { batch in
                     guard let self, self.job === job else { return }
                     self.append(batch)
                 } completion: { reachedLimit in
@@ -165,8 +166,9 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         }
     }
 
-    /// 后台逐文件搜索，每个有命中的文件回调一次（主线程）
-    private static func search(files: [String], root: URL, regex: NSRegularExpression, job: Job,
+    /// 后台逐文件搜索，每个有命中的文件回调一次（主线程）。
+    /// unsaved：已打开且有未保存改动的文件，用编辑器里的文本代替磁盘内容
+    private static func search(files: [String], root: URL, unsaved: [String: String], regex: NSRegularExpression, job: Job,
                                found: @escaping ((URL, String, [LineMatch])) -> Void,
                                completion: @escaping (Bool) -> Void) {
         var total = 0
@@ -174,7 +176,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             if job.isCancelled { return }
             if total >= maxResults { break }
             let url = root.appendingPathComponent(path)
-            guard let text = ProjectSearch.readText(at: url) else { continue }
+            guard let text = unsaved[path] ?? ProjectSearch.readText(at: url) else { continue }
             let matches = ProjectSearch.matches(in: text, regex: regex, limit: maxResults - total)
             guard !matches.isEmpty else { continue }
             total += matches.count
@@ -210,9 +212,9 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     @objc private func rowClicked(_ sender: Any?) {
         let item = outlineView.item(atRow: outlineView.clickedRow)
         if let match = item as? MatchItem {
-            project?.openFile(match.file.url, select: match.match.range)
+            project?.openFile(match.file.url, select: match.match.range, preview: true)
         } else if let file = item as? FileResult {
-            project?.openFile(file.url)
+            project?.openFile(file.url, preview: true)
         }
     }
 

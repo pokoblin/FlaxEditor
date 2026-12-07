@@ -55,7 +55,9 @@ enum MainMenu {
         menu.addItem(recent)
 
         menu.addItem(.separator())
-        menu.addItem(item("关闭", #selector(NSWindow.performClose(_:)), "w"))
+        menu.addItem(item("关闭标签", #selector(AppDelegate.closeTabOrWindow(_:)), "w"))
+        menu.addItem(item("关闭窗口", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]))
+        menu.addItem(item("重新打开关闭的标签", #selector(ProjectWindowController.reopenClosedTab(_:)), "t", [.command, .shift]))
         menu.addItem(item("保存", #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item("另存为…", #selector(NSDocument.saveAs(_:)), "s", [.command, .shift]))
         menu.addItem(item("复制副本", #selector(NSDocument.duplicate(_:))))
@@ -198,6 +200,8 @@ enum MainMenu {
         menu.addItem(item("隐藏侧栏", #selector(ProjectWindowController.toggleProjectSidebar(_:)), "s", [.command, .control]))
         menu.addItem(item("跳转到符号…", #selector(EditorViewController.showOutlinePalette(_:)), "6", [.control]))
         menu.addItem(.separator())
+        menu.addItem(item("使用预览标签", #selector(AppDelegate.togglePreviewTabs(_:))))
+        menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
 
@@ -231,6 +235,18 @@ enum MainMenu {
         let menu = NSMenu(title: "窗口")
         menu.addItem(item("最小化", #selector(NSWindow.performMiniaturize(_:)), "m"))
         menu.addItem(item("缩放", #selector(NSWindow.performZoom(_:))))
+        menu.addItem(.separator())
+        let pwc = ProjectWindowController.self
+        menu.addItem(item("下一个标签", #selector(pwc.selectNextTab(_:)), "}"))
+        menu.addItem(item("上一个标签", #selector(pwc.selectPreviousTab(_:)), "{"))
+        menu.addItem(item("最近使用的标签", #selector(pwc.selectRecentTab(_:)), "\t", [.control]))
+        let numbers = NSMenu(title: "切到标签")
+        for number in 1...9 {
+            let menuItem = item(number == 9 ? "最后一个标签" : "标签 \(number)", #selector(pwc.selectTabByNumber(_:)), "\(number)")
+            menuItem.tag = number
+            numbers.addItem(menuItem)
+        }
+        menu.addItem(submenuItem(numbers))
         menu.addItem(.separator())
         menu.addItem(item("前置全部窗口", #selector(NSApplication.arrangeInFront(_:))))
         return menu

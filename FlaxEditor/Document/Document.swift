@@ -8,6 +8,10 @@ extension Notification.Name {
     static let documentFormatDidChange = Notification.Name("FlaxDocumentFormatDidChange")
     /// 语法（高亮语言）改变
     static let documentSyntaxDidChange = Notification.Name("FlaxDocumentSyntaxDidChange")
+    /// 修改状态改变（编辑、撤销、保存）
+    static let documentEditedDidChange = Notification.Name("FlaxDocumentEditedDidChange")
+    /// 文件位置改变（另存为、移动）；userInfo["old"] 为原 URL
+    static let documentFileURLDidChange = Notification.Name("FlaxDocumentFileURLDidChange")
 }
 
 final class Document: NSDocument {
@@ -27,7 +31,26 @@ final class Document: NSDocument {
     override var fileURL: URL? {
         didSet {
             if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
+            if fileURL != oldValue {
+                NotificationCenter.default.post(name: .documentFileURLDidChange, object: self,
+                                                userInfo: oldValue.map { ["old": $0] } ?? [:])
+            }
         }
+    }
+
+    override func updateChangeCount(_ change: NSDocument.ChangeType) {
+        super.updateChangeCount(change)
+        postEditedChange()
+    }
+
+    override func updateChangeCount(withToken changeCountToken: Any, for saveOperation: NSDocument.SaveOperationType) {
+        super.updateChangeCount(withToken: changeCountToken, for: saveOperation)
+        postEditedChange()
+    }
+
+    private func postEditedChange() {
+        let post = { NotificationCenter.default.post(name: .documentEditedDidChange, object: self) }
+        if Thread.isMainThread { post() } else { DispatchQueue.main.async(execute: post) }
     }
 
     override func makeWindowControllers() {
