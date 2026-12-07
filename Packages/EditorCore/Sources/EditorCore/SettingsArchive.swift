@@ -48,7 +48,7 @@ public struct SettingsArchive: Equatable {
     }
 
     /// 允许附带的文件夹（导入时只写进这些子文件夹，文件名不能含路径）
-    public static let fileFolders = ["Themes", "Syntaxes", "Snippets"]
+    public static let fileFolders = ["Themes", "Syntaxes", "Snippets", "MultipleReplace"]
 
     // MARK: 导出
 

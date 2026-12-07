@@ -1,0 +1,438 @@
+import Foundation
+
+/// 文本变换失败（如 JSON 解析出错）；offset 是出错处在被变换文本里的 UTF-16 偏移
+public struct TextTransformError: Error, Equatable {
+    public var message: String
+    public var offset: Int?
+
+    public init(_ message: String, offset: Int? = nil) {
+        self.message = message
+        self.offset = offset
+    }
+}
+
+/// 作用于字符的变换（有选区时变换选中文字，否则全文）
+public enum TextTransform: String, CaseIterable, Sendable {
+    case toFullwidth, toHalfwidth, toFullwidthAlphanumerics, toHalfwidthAlphanumerics
+    case nfc, nfd, nfkc, nfkd, nfkcCasefold
+    case urlEncode, urlDecode, base64Encode, base64Decode
+}
+
+/// 文本变换的纯函数层：「文本 › 变换」菜单
+public enum TextTransforms {
+    // MARK: 字符变换
+
+    public static func transform(_ string: String, _ kind: TextTransform) throws -> String {
+        switch kind {
+        case .toFullwidth: return widen(string, alphanumericsOnly: false)
+        case .toHalfwidth: return narrow(string, alphanumericsOnly: false)
+        case .toFullwidthAlphanumerics: return widen(string, alphanumericsOnly: true)
+        case .toHalfwidthAlphanumerics: return narrow(string, alphanumericsOnly: true)
+        case .nfc: return string.precomposedStringWithCanonicalMapping
+        case .nfd: return string.decomposedStringWithCanonicalMapping
+        case .nfkc: return string.precomposedStringWithCompatibilityMapping
+        case .nfkd: return string.decomposedStringWithCompatibilityMapping
+        case .nfkcCasefold:
+            // NFKC_Casefold：兼容分解、大小写折叠、去掉默认可忽略字符，再按 NFKC 组合
+            let folded = string.precomposedStringWithCompatibilityMapping
+                .folding(options: .caseInsensitive, locale: nil)
+            let scalars = folded.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+            return String(String.UnicodeScalarView(scalars)).precomposedStringWithCompatibilityMapping
+        case .urlEncode:
+            var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)...Unicode.Scalar(0x7F)))
+            allowed.insert(charactersIn: "-._~")
+            return string.addingPercentEncoding(withAllowedCharacters: allowed) ?? string
+        case .urlDecode:
+            guard let decoded = string.replacingOccurrences(of: "+", with: " ").removingPercentEncoding else {
+                throw TextTransformError(L("Not valid percent-encoded text"))
+            }
+            return decoded
+        case .base64Encode:
+            return Data(string.utf8).base64EncodedString()
+        case .base64Decode:
+            let compact = string.filter { !$0.isWhitespace }
+            var padded = compact.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+            if padded.count % 4 != 0 { padded += String(repeating: "=", count: 4 - padded.count % 4) }
+            guard let data = Data(base64Encoded: padded) else {
+                throw TextTransformError(L("Not valid Base64"))
+            }
+            guard let decoded = String(data: data, encoding: .utf8) else {
+                throw TextTransformError(L("The decoded data isn’t UTF-8 text"))
+            }
+            return decoded
+        }
+    }
+
+    /// 半角 ASCII → 全角（U+FF01–U+FF5E，空格 → U+3000）
+    static func widen(_ string: String, alphanumericsOnly: Bool) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in string.unicodeScalars {
+            let value = scalar.value
+            if alphanumericsOnly {
+                let isAlnum = (0x30...0x39).contains(value) || (0x41...0x5A).contains(value) || (0x61...0x7A).contains(value)
+                scalars.append(isAlnum ? Unicode.Scalar(value + 0xFEE0)! : scalar)
+            } else if (0x21...0x7E).contains(value) {
+                scalars.append(Unicode.Scalar(value + 0xFEE0)!)
+            } else if value == 0x20 {
+                scalars.append(Unicode.Scalar(0x3000)!)
+            } else {
+                scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
+
+    /// 全角 → 半角 ASCII（只动 U+FF01–U+FF5E 和全角空格，片假名等不变）
+    static func narrow(_ string: String, alphanumericsOnly: Bool) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in string.unicodeScalars {
+            let value = scalar.value
+            if alphanumericsOnly {
+                let isAlnum = (0xFF10...0xFF19).contains(value) || (0xFF21...0xFF3A).contains(value) || (0xFF41...0xFF5A).contains(value)
+                scalars.append(isAlnum ? Unicode.Scalar(value - 0xFEE0)! : scalar)
+            } else if (0xFF01...0xFF5E).contains(value) {
+                scalars.append(Unicode.Scalar(value - 0xFEE0)!)
+            } else if value == 0x3000 {
+                scalars.append(" ")
+            } else {
+                scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
+
+    /// 对各选区（无选区时全文）做字符变换，合成一次编辑；没有变化时返回 nil
+    public static func apply(_ string: String, selectedRanges: [NSRange],
+                             _ transform: (String) throws -> String) throws -> EditingResult? {
+        let text = string as NSString
+        let selected = LineProcessing.hasSelection(selectedRanges)
+        let targets = selected
+            ? LineProcessing.merged(selectedRanges.filter { $0.length > 0 })
+            : [NSRange(location: 0, length: text.length)]
+        var replacements: [Replacement] = []
+        var selections: [NSRange] = []
+        var delta = 0
+        for range in targets {
+            let original = text.substring(with: range)
+            let converted: String
+            do {
+                converted = try transform(original)
+            } catch var error as TextTransformError {
+                error.offset = error.offset.map { $0 + range.location }
+                throw error
+            }
+            let newLength = (converted as NSString).length
+            selections.append(NSRange(location: range.location + delta, length: newLength))
+            if converted != original { replacements.append(Replacement(range: range, string: converted)) }
+            delta += newLength - range.length
+        }
+        guard !replacements.isEmpty else { return nil }
+        if !selected {
+            let length = text.length + delta
+            selections = (selectedRanges.isEmpty ? [NSRange(location: 0, length: 0)] : selectedRanges)
+                .map { NSRange(location: min($0.location, length), length: 0) }
+        }
+        return EditingResult(replacements: replacements, selectedRanges: selections)
+    }
+
+    // MARK: JSON
+
+    /// 格式化（indent 非 nil）或压缩（indent 为 nil）JSON；保留键的顺序和数字的原样写法
+    public static func formatJSON(_ string: String, indent: String?) throws -> String {
+        var formatter = JSONFormatter(string, indent: indent)
+        return try formatter.run()
+    }
+
+    // MARK: 行变换（有选区时为选区覆盖的整行，否则全文）
+
+    /// 行首缩进转空格 / 转制表符（行首以外的制表符不动）
+    public static func convertIndentation(_ string: String, selectedRanges: [NSRange], toSpaces: Bool, tabWidth: Int) -> EditingResult? {
+        let width = max(1, tabWidth)
+        return LineProcessing.transformLines(string, selectedRanges: selectedRanges) { lines in
+            lines.map { line in
+                let leading = line.prefix { $0 == " " || $0 == "\t" }
+                guard !leading.isEmpty else { return line }
+                var column = 0
+                for char in leading { column = char == "\t" ? (column / width + 1) * width : column + 1 }
+                let indent = toSpaces
+                    ? String(repeating: " ", count: column)
+                    : String(repeating: "\t", count: column / width) + String(repeating: " ", count: column % width)
+                return indent + line.dropFirst(leading.count)
+            }
+        }
+    }
+
+    /// 连续多个空行（含只有空白的行）合并成一个
+    public static func mergeBlankLines(_ string: String, selectedRanges: [NSRange]) -> EditingResult? {
+        LineProcessing.transformLines(string, selectedRanges: selectedRanges) { lines in
+            var result: [String] = []
+            var previousBlank = false
+            for line in lines {
+                let blank = line.allSatisfy { $0 == " " || $0 == "\t" || $0 == "\r" }
+                if blank, previousBlank { continue }
+                result.append(blank ? "" : line)
+                previousBlank = blank
+            }
+            return result
+        }
+    }
+
+    /// 每行加前缀 / 后缀（skipEmpty 时空行不加）
+    public static func addAffixes(_ string: String, selectedRanges: [NSRange], prefix: String, suffix: String,
+                                  skipEmpty: Bool = false) -> EditingResult? {
+        LineProcessing.transformLines(string, selectedRanges: selectedRanges) { lines in
+            lines.map { line in skipEmpty && line.isEmpty ? line : prefix + line + suffix }
+        }
+    }
+
+    public struct LineNumbering: Equatable, Sendable {
+        public var start: Int
+        public var step: Int
+        /// 补零到相同位数
+        public var zeroPadded: Bool
+        public var separator: String
+
+        public init(start: Int = 1, step: Int = 1, zeroPadded: Bool = false, separator: String = ". ") {
+            self.start = start
+            self.step = step
+            self.zeroPadded = zeroPadded
+            self.separator = separator
+        }
+
+        public func numbers(count: Int) -> [String] {
+            let values = (0..<count).map { start + $0 * step }
+            let width = values.map { String(abs($0)).count }.max() ?? 1
+            return values.map { value in
+                guard zeroPadded else { return String(value) }
+                let digits = String(abs(value))
+                return (value < 0 ? "-" : "") + String(repeating: "0", count: width - digits.count) + digits
+            }
+        }
+    }
+
+    /// 行编号
+    public static func numberLines(_ string: String, selectedRanges: [NSRange], numbering: LineNumbering) -> EditingResult? {
+        LineProcessing.transformLines(string, selectedRanges: selectedRanges) { lines in
+            zip(numbering.numbers(count: lines.count), lines).map { $0 + numbering.separator + $1 }
+        }
+    }
+
+    /// 按行长度排序（字符数，稳定排序）
+    public static func sortByLength(_ string: String, selectedRanges: [NSRange], descending: Bool = false) -> EditingResult? {
+        LineProcessing.transformLines(string, selectedRanges: selectedRanges) { lines in
+            lines.enumerated().sorted { a, b in
+                let (la, lb) = (a.element.count, b.element.count)
+                if la != lb { return descending ? la > lb : la < lb }
+                return a.offset < b.offset
+            }.map(\.element)
+        }
+    }
+
+    /// 统计重复行（类似 sort | uniq -c）：按次数降序，次数相同按首次出现的顺序
+    public static func countDuplicateLines(_ string: String, selectedRanges: [NSRange]) -> String {
+        let lines = LineProcessing.targetLines(string, selectedRanges: selectedRanges)
+        var counts: [String: Int] = [:]
+        var order: [String] = []
+        for line in lines {
+            if counts[line] == nil { order.append(line) }
+            counts[line, default: 0] += 1
+        }
+        let sorted = order.enumerated().sorted { a, b in
+            let (ca, cb) = (counts[a.element]!, counts[b.element]!)
+            return ca != cb ? ca > cb : a.offset < b.offset
+        }.map(\.element)
+        let width = String(counts.values.max() ?? 0).count
+        return sorted.map { line in
+            let count = String(counts[line]!)
+            return String(repeating: " ", count: width - count.count) + count + "  " + line
+        }.joined(separator: "\n") + "\n"
+    }
+
+    // MARK: 包裹选区
+
+    /// 用前后缀包裹每个选区；空选区插入一对并把光标放在中间
+    public static func wrap(_ string: String, selectedRanges: [NSRange], prefix: String, suffix: String) -> EditingResult? {
+        guard !selectedRanges.isEmpty, !(prefix.isEmpty && suffix.isEmpty) else { return nil }
+        let text = string as NSString
+        let prefixLength = (prefix as NSString).length, suffixLength = (suffix as NSString).length
+        var replacements: [Replacement] = []
+        var selections: [NSRange] = []
+        var delta = 0
+        for range in selectedRanges.sorted(by: { $0.location < $1.location }) {
+            let location = min(range.location, text.length)
+            let range = NSRange(location: location, length: min(range.length, text.length - location))
+            if let last = replacements.last, range.location < NSMaxRange(last.range) { continue }
+            replacements.append(Replacement(range: range, string: prefix + text.substring(with: range) + suffix))
+            selections.append(NSRange(location: range.location + delta + prefixLength, length: range.length))
+            delta += prefixLength + suffixLength
+        }
+        return EditingResult(replacements: replacements, selectedRanges: selections)
+    }
+
+    /// 包裹预设的结束符
+    public static func closing(for opening: String) -> String {
+        switch opening {
+        case "(": return ")"
+        case "[": return "]"
+        case "{": return "}"
+        case "<": return ">"
+        case "“": return "”"
+        case "「": return "」"
+        default: return opening
+        }
+    }
+}
+
+// MARK: - JSON 格式化
+
+/// 逐字符检查 JSON 语法并重新排版（不经过 JSONSerialization，键序、数字写法原样保留）
+struct JSONFormatter {
+    private let chars: [unichar]
+    private let indent: String?
+    private var index = 0
+    private var output = ""
+    private var depth = 0
+
+    init(_ string: String, indent: String?) {
+        chars = Array(string.utf16)
+        self.indent = indent
+    }
+
+    mutating func run() throws -> String {
+        skipWhitespace()
+        guard index < chars.count else { throw error(L("The text is empty")) }
+        try value()
+        skipWhitespace()
+        guard index >= chars.count else { throw error(L("Unexpected text after the JSON value")) }
+        return output
+    }
+
+    private func error(_ message: String) -> TextTransformError {
+        TextTransformError(message, offset: min(index, chars.count))
+    }
+
+    private var current: unichar? { index < chars.count ? chars[index] : nil }
+
+    private mutating func skipWhitespace() {
+        while let c = current, c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D { index += 1 }
+    }
+
+    private mutating func newline() {
+        guard let indent else { return }
+        output += "\n" + String(repeating: indent, count: depth)
+    }
+
+    private mutating func value() throws {
+        guard let c = current else { throw error(L("Unexpected end of text")) }
+        switch c {
+        case 0x7B: try container(close: 0x7D, isObject: true)   // {
+        case 0x5B: try container(close: 0x5D, isObject: false)  // [
+        case 0x22: try string()
+        case 0x2D, 0x30...0x39: try number()
+        case 0x74: try literal("true")
+        case 0x66: try literal("false")
+        case 0x6E: try literal("null")
+        default: throw error(L("Unexpected character"))
+        }
+    }
+
+    private mutating func container(close: unichar, isObject: Bool) throws {
+        output.append(Character(UnicodeScalar(chars[index])!))
+        index += 1
+        skipWhitespace()
+        if current == close {
+            output.append(Character(UnicodeScalar(close)!))
+            index += 1
+            return
+        }
+        depth += 1
+        var first = true
+        while true {
+            if !first { output += "," }
+            first = false
+            newline()
+            if isObject {
+                guard current == 0x22 else { throw error(L("Expected a string key")) }
+                try string()
+                skipWhitespace()
+                guard current == 0x3A else { throw error(L("Expected “:”")) }
+                index += 1
+                output += indent == nil ? ":" : ": "
+                skipWhitespace()
+            }
+            try value()
+            skipWhitespace()
+            if current == 0x2C { index += 1; skipWhitespace(); continue }
+            if current == close { break }
+            throw error(isObject ? L("Expected “,” or “}”") : L("Expected “,” or “]”"))
+        }
+        index += 1
+        depth -= 1
+        newline()
+        output.append(Character(UnicodeScalar(close)!))
+    }
+
+    private mutating func string() throws {
+        let start = index
+        index += 1
+        while true {
+            guard let c = current else { index = start; throw error(L("Unterminated string")) }
+            if c == 0x22 { index += 1; break }
+            if c < 0x20 { throw error(L("Control character in string")) }
+            if c == 0x5C {
+                index += 1
+                guard let e = current else { throw error(L("Unterminated string")) }
+                switch e {
+                case 0x22, 0x5C, 0x2F, 0x62, 0x66, 0x6E, 0x72, 0x74: index += 1
+                case 0x75:
+                    for offset in 1...4 {
+                        guard index + offset < chars.count, isHex(chars[index + offset]) else { throw error(L("Invalid escape sequence")) }
+                    }
+                    index += 5
+                default: throw error(L("Invalid escape sequence"))
+                }
+                continue
+            }
+            index += 1
+        }
+        output += String(utf16CodeUnits: Array(chars[start..<index]), count: index - start)
+    }
+
+    private func isHex(_ c: unichar) -> Bool {
+        (0x30...0x39).contains(c) || (0x41...0x46).contains(c) || (0x61...0x66).contains(c)
+    }
+
+    private mutating func number() throws {
+        let start = index
+        if current == 0x2D { index += 1 }
+        func digits() -> Int {
+            var count = 0
+            while let c = current, (0x30...0x39).contains(c) { index += 1; count += 1 }
+            return count
+        }
+        if current == 0x30 {
+            index += 1
+        } else if digits() == 0 {
+            throw error(L("Invalid number"))
+        }
+        if current == 0x2E {
+            index += 1
+            guard digits() > 0 else { throw error(L("Invalid number")) }
+        }
+        if current == 0x65 || current == 0x45 {
+            index += 1
+            if current == 0x2B || current == 0x2D { index += 1 }
+            guard digits() > 0 else { throw error(L("Invalid number")) }
+        }
+        output += String(utf16CodeUnits: Array(chars[start..<index]), count: index - start)
+    }
+
+    private mutating func literal(_ word: String) throws {
+        let units = Array(word.utf16)
+        guard index + units.count <= chars.count, Array(chars[index..<(index + units.count)]) == units else {
+            throw error(L("Unexpected character"))
+        }
+        index += units.count
+        output += word
+    }
+}
