@@ -2,27 +2,20 @@ import Foundation
 
 /// Markdown 导出 PDF：纸面版式（叠在预览样式之上）和 PDF 书签定位
 public enum MarkdownPDFExport {
-    /// 正文默认字体（与预览相同）
-    public static let defaultBodyFonts = "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", \"PingFang SC\", \"Hiragino Sans\", sans-serif"
-    /// 代码默认字体
-    public static let defaultCodeFonts = "ui-monospace, SFMono-Regular, Menlo, monospace"
+    /// 预览缩放为 100% 时的正文字号（pt）
+    public static let baseFontSize: Double = 11
 
-    /// 可选的正文字号（pt）
-    public static let fontSizes: [Double] = [9, 10, 10.5, 11, 12, 13, 14, 16]
-    public static let defaultFontSize: Double = 11
-
-    /// 字体族名 → CSS font-family（family 为 nil 时只用后备字体）
-    public static func fontFamily(_ family: String?, fallback: String) -> String {
-        guard let family, !family.trimmingCharacters(in: .whitespaces).isEmpty else { return fallback }
-        let quoted = family.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
-        return "\"\(quoted)\", \(fallback)"
+    /// 纸面正文字号：随预览缩放按比例变化，取到 0.5 pt
+    public static func fontSize(forZoom zoom: Double) -> Double {
+        let zoom = min(max(zoom, MarkdownPreviewPage.zoomRange.lowerBound), MarkdownPreviewPage.zoomRange.upperBound)
+        return (baseFontSize * zoom * 2).rounded() / 2
     }
 
     /// 纸面版式：字体字号、背景照印、分页规则；代码块和表格改为折行。
     /// contentHeight 为一页可排版的高度（pt），图片最高不超过它
     public static func printCSS(bodyFont: String?, codeFont: String?, fontSize: Double, contentHeight: Double) -> String {
-        let body = fontFamily(bodyFont, fallback: defaultBodyFonts)
-        let code = fontFamily(codeFont, fallback: defaultCodeFonts)
+        let body = MarkdownPreviewPage.fontFamily(bodyFont, fallback: MarkdownPreviewPage.defaultBodyFonts)
+        let code = MarkdownPreviewPage.fontFamily(codeFont, fallback: MarkdownPreviewPage.defaultCodeFonts)
         let size = fontSize == fontSize.rounded() ? String(Int(fontSize)) : String(fontSize)
         let maxImage = max(100, Int(contentHeight.rounded(.down)) - 4)
         return """

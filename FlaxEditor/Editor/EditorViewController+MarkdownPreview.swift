@@ -45,7 +45,7 @@ extension EditorViewController: NSSplitViewDelegate {
         }
     }
 
-    /// 文件 › 导出为 PDF…（预览里的按钮和右键菜单也走这里）：默认存到文档所在文件夹
+    /// 文件 › 导出为 PDF…（预览工具条的按钮和右键菜单也走这里）：默认存到文档所在文件夹，字体字号沿用预览工具条
     @objc func exportMarkdownPDF(_ sender: Any?) {
         guard isMarkdown, let window = view.window else { return NSSound.beep() }
         let panel = NSSavePanel()
@@ -55,15 +55,10 @@ extension EditorViewController: NSSplitViewDelegate {
         let name = (document.displayName as NSString).deletingPathExtension
         panel.nameFieldStringValue = (name.isEmpty ? document.displayName : name) + ".pdf"
         if let url = document.fileURL { panel.directoryURL = url.deletingLastPathComponent() }
-        let accessory = PDFExportOptionsView(options: .saved)
-        panel.accessoryView = accessory
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
-            let options = accessory.options
-            options.save()
             MarkdownPDFExporter.export(text: self.document.textStorage.string, documentURL: self.document.fileURL,
-                                       title: name.isEmpty ? self.document.displayName : name, to: url,
-                                       options: options) { [weak self] error in
+                                       title: name.isEmpty ? self.document.displayName : name, to: url) { [weak self] error in
                 guard let error else { return }
                 if let window = self?.view.window {
                     self?.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)

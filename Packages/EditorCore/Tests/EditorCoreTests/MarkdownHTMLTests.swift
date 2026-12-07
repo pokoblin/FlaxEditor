@@ -110,9 +110,22 @@ final class MarkdownHTMLTests: XCTestCase {
                                                dark: nil, codeFont: "Menlo", fontSize: 14)
         XCTAssertTrue(css.contains("color-scheme: light"))
         XCTAssertTrue(css.contains("--tk-keyword: #AA00AA"))
-        XCTAssertTrue(css.contains("--code-font: Menlo; --font-size: 14px;"))
+        XCTAssertTrue(css.contains("--code-font: Menlo; --font-size: 14px; --body-font: -apple-system"))
+        let serif = MarkdownPreviewPage.themeCSS(light: [:], dark: nil, codeFont: "Menlo", fontSize: 16.5,
+                                                 bodyFont: MarkdownPreviewPage.fontFamily("Songti SC", fallback: "serif"))
+        XCTAssertTrue(serif.contains("--font-size: 16.5px; --body-font: \"Songti SC\", serif;"), serif)
         let both = MarkdownPreviewPage.themeCSS(light: ["background": "#FFFFFF"], dark: ["background": "#000000"], codeFont: "Menlo", fontSize: 13)
         XCTAssertTrue(both.contains("prefers-color-scheme: dark"))
+    }
+
+    func testZoomSteps() {
+        XCTAssertEqual(MarkdownPreviewPage.zoom(from: 1, larger: true), 1.1)
+        XCTAssertEqual(MarkdownPreviewPage.zoom(from: 1, larger: false), 0.9)
+        // 不在级别上的比例（触控板捏合等）走到相邻的级别
+        XCTAssertEqual(MarkdownPreviewPage.zoom(from: 1.3, larger: true), 1.5)
+        XCTAssertEqual(MarkdownPreviewPage.zoom(from: 1.3, larger: false), 1.25)
+        XCTAssertNil(MarkdownPreviewPage.zoom(from: 2, larger: true))
+        XCTAssertNil(MarkdownPreviewPage.zoom(from: 0.5, larger: false))
     }
 
     func testPageBlocksRemoteImagesByDefault() {

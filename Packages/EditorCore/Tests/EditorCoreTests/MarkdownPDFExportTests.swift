@@ -31,6 +31,14 @@ final class MarkdownPDFExportTests: XCTestCase {
         XCTAssertEqual(found.map { $0?.page }, [0, nil, nil, 1])
     }
 
+    func testFontSizeFollowsPreviewZoom() {
+        XCTAssertEqual(MarkdownPDFExport.fontSize(forZoom: 1), 11)
+        XCTAssertEqual(MarkdownPDFExport.fontSize(forZoom: 1.25), 14)
+        XCTAssertEqual(MarkdownPDFExport.fontSize(forZoom: 0.9), 10)
+        XCTAssertEqual(MarkdownPDFExport.fontSize(forZoom: 1.1), 12)
+        XCTAssertEqual(MarkdownPDFExport.fontSize(forZoom: 5), 22)
+    }
+
     func testPrintCSSUsesChosenFontsAndSize() {
         let css = MarkdownPDFExport.printCSS(bodyFont: "Songti \"SC\"", codeFont: nil, fontSize: 10.5, contentHeight: 740)
         XCTAssertTrue(css.contains("--font-size: 10.5pt"))

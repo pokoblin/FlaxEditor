@@ -130,6 +130,9 @@ final class EditorSettings {
         static let markdownLoadsRemoteImages = "markdownLoadsRemoteImages"
         static let markdownPreviewMode = "markdownPreviewMode"
         static let markdownPreviewSplit = "markdownPreviewSplit"
+        static let markdownPreviewBodyFont = "markdownPreviewBodyFont"
+        static let markdownPreviewCodeFont = "markdownPreviewCodeFont"
+        static let markdownPreviewZoom = "markdownPreviewZoom"
     }
 
     // MARK: 主题
@@ -438,6 +441,27 @@ final class EditorSettings {
     var markdownPreviewSplit: Double {
         get { (defaults.object(forKey: Key.markdownPreviewSplit) as? Double).map { min(max($0, 0.15), 0.85) } ?? 0.5 }
         set { defaults.set(newValue, forKey: Key.markdownPreviewSplit) }
+    }
+
+    /// 预览（和导出的 PDF）的正文字体族；nil 为系统字体
+    var markdownPreviewBodyFont: String? {
+        get { defaults.string(forKey: Key.markdownPreviewBodyFont) }
+        set { defaults.set(newValue, forKey: Key.markdownPreviewBodyFont); notify() }
+    }
+
+    /// 预览（和导出的 PDF）的代码字体族；nil 为与编辑器相同
+    var markdownPreviewCodeFont: String? {
+        get { defaults.string(forKey: Key.markdownPreviewCodeFont) }
+        set { defaults.set(newValue, forKey: Key.markdownPreviewCodeFont); notify() }
+    }
+
+    /// 预览字号的缩放比例（1 为编辑器字号 + 2）；导出的 PDF 按同样比例
+    var markdownPreviewZoom: Double {
+        get {
+            let range = MarkdownPreviewPage.zoomRange
+            return (defaults.object(forKey: Key.markdownPreviewZoom) as? Double).map { min(max($0, range.lowerBound), range.upperBound) } ?? 1
+        }
+        set { defaults.set(newValue, forKey: Key.markdownPreviewZoom); notify() }
     }
 
     // MARK: 语法

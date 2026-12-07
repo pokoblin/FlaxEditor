@@ -1567,24 +1567,24 @@
         }
       }
     },
-    "Body Font:": {
+    "Body Font": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正文字体："
+            "value": "正文字体"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "本文フォント："
+            "value": "本文フォント"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "內文字體："
+            "value": "內文字體"
           }
         }
       }
@@ -2316,24 +2316,24 @@
         }
       }
     },
-    "Code Font:": {
+    "Code Font": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代码字体："
+            "value": "代码字体"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コードフォント："
+            "value": "コードフォント"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "程式碼字體："
+            "value": "程式碼字體"
           }
         }
       }
@@ -4543,28 +4543,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "字體"
-          }
-        }
-      }
-    },
-    "Font Size:": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字号："
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フォントサイズ："
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字級："
           }
         }
       }

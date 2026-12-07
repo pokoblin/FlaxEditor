@@ -7,12 +7,36 @@ public enum MarkdownPreviewPage {
     /// 页面自身的文件名（放在文档所在文件夹下，相对路径据此解析）
     public static let pageName = "__flaxpreview__.html"
 
+    // MARK: 字体与缩放
+
+    /// 正文默认字体
+    public static let defaultBodyFonts = "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", \"PingFang SC\", \"Hiragino Sans\", sans-serif"
+    /// 代码默认字体
+    public static let defaultCodeFonts = "ui-monospace, SFMono-Regular, Menlo, monospace"
+
+    /// 字体族名 → CSS font-family（family 为 nil 时只用后备字体）
+    public static func fontFamily(_ family: String?, fallback: String) -> String {
+        guard let family, !family.trimmingCharacters(in: .whitespaces).isEmpty else { return fallback }
+        let quoted = family.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
+        return "\"\(quoted)\", \(fallback)"
+    }
+
+    /// 工具条放大 / 缩小依次经过的比例
+    public static let zoomLevels: [Double] = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
+    public static let zoomRange: ClosedRange<Double> = 0.5...2
+
+    /// 从 zoom 放大（larger）或缩小一级；已到头时返回 nil
+    public static func zoom(from zoom: Double, larger: Bool) -> Double? {
+        larger ? zoomLevels.first { $0 > zoom + 0.001 } : zoomLevels.last { $0 < zoom - 0.001 }
+    }
+
     // MARK: 主题样式
 
     /// 由主题颜色（ThemeFile 的颜色键 → 十六进制）生成的 CSS 变量和记号颜色。
     /// dark 不为 nil 时浅色、深色各一套，按系统外观切换（跟随系统的主题）
-    public static func themeCSS(light: [String: String], dark: [String: String]?, codeFont: String, fontSize: Double) -> String {
-        let fonts = "--code-font: \(codeFont); --font-size: \(Self.number(fontSize))px;"
+    public static func themeCSS(light: [String: String], dark: [String: String]?, codeFont: String, fontSize: Double,
+                                bodyFont: String = defaultBodyFonts) -> String {
+        let fonts = "--code-font: \(codeFont); --font-size: \(Self.number(fontSize))px; --body-font: \(bodyFont);"
         if let dark {
             return """
             :root { color-scheme: light dark; \(fonts) }
@@ -64,7 +88,7 @@ public enum MarkdownPreviewPage {
         body {
           margin: 0 auto; padding: 14px 22px 28px; max-width: 880px;
           background: var(--bg); color: var(--fg);
-          font: var(--font-size)/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Hiragino Sans", sans-serif;
+          font: var(--font-size)/1.6 var(--body-font);
           word-wrap: break-word; -webkit-font-smoothing: antialiased;
         }
         ::selection { background: var(--selection); }

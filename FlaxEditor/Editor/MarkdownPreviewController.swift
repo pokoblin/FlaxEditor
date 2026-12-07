@@ -18,6 +18,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     var onExportPDF: (() -> Void)?
 
     private var webView: WKWebView!
+    private var toolbar: PreviewToolbar!
     private let schemeHandler = PreviewSchemeHandler()
     private let settings = EditorSettings.shared
 
@@ -57,16 +58,21 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
 
         let webView = PreviewWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 400), configuration: configuration)
         webView.onExportPDF = { [weak self] in self?.onExportPDF?() }
+        webView.onZoom = { [weak self] larger in self?.zoom(larger: larger) }
         webView.navigationDelegate = self
         webView.allowsMagnification = true
         webView.allowsBackForwardNavigationGestures = false
         webView.setValue(false, forKey: "drawsBackground")
         self.webView = webView
         schemeHandler.page = { [weak self] in self?.pageHTML() ?? "" }
-        let container = PreviewContainerView(webView: webView)
-        container.exportButton.target = self
-        container.exportButton.action = #selector(exportPDF(_:))
-        view = container
+        let toolbar = PreviewToolbar()
+        toolbar.onBodyFont = { EditorSettings.shared.markdownPreviewBodyFont = $0 }
+        toolbar.onCodeFont = { EditorSettings.shared.markdownPreviewCodeFont = $0 }
+        toolbar.onZoom = { [weak self] larger in self?.zoom(larger: larger) }
+        toolbar.onExportPDF = { [weak self] in self?.onExportPDF?() }
+        self.toolbar = toolbar
+        view = PreviewContainerView(toolbar: toolbar, webView: webView)
+        toolbar.update(settings: settings)
         loadPage()
     }
 
@@ -131,6 +137,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     /// 主题、字体或远程图片设置变了
     func settingsDidChange() {
         guard isViewLoaded else { return }
+        toolbar.update(settings: settings)
         if loadedRemoteImages != settings.markdownLoadsRemoteImages { return loadPage() }
         let css = makeThemeCSS()
         guard css != themeCSS else { return }
@@ -142,13 +149,22 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         let theme = settings.theme
         let light = theme.file(named: theme.title, forDark: theme.appearance == nil ? false : nil).colors
         let dark = theme.appearance == nil ? theme.file(named: theme.title, forDark: true).colors : nil
-        let codeFont: String
-        if let family = settings.fontFamily {
-            codeFont = "\"\(family.replacingOccurrences(of: "\"", with: ""))\", ui-monospace, Menlo, monospace"
-        } else {
-            codeFont = "ui-monospace, SFMono-Regular, Menlo, monospace"
+        let codeFont = MarkdownPreviewPage.fontFamily(settings.markdownPreviewCodeFont ?? settings.fontFamily,
+                                                      fallback: MarkdownPreviewPage.defaultCodeFonts)
+        let bodyFont = MarkdownPreviewPage.fontFamily(settings.markdownPreviewBodyFont, fallback: MarkdownPreviewPage.defaultBodyFonts)
+        let fontSize = ((Double(settings.fontSize) + 2) * settings.markdownPreviewZoom * 10).rounded() / 10
+        return MarkdownPreviewPage.themeCSS(light: light, dark: dark, codeFont: codeFont, fontSize: fontSize, bodyFont: bodyFont)
+    }
+
+    /// 放大（larger 为 true）、缩小一级，nil 为恢复 100%；所有预览和导出的 PDF 共用这个比例
+    private func zoom(larger: Bool?) {
+        let current = settings.markdownPreviewZoom
+        guard let larger else {
+            if current != 1 { settings.markdownPreviewZoom = 1 }
+            return
         }
-        return MarkdownPreviewPage.themeCSS(light: light, dark: dark, codeFont: codeFont, fontSize: Double(settings.fontSize) + 2)
+        guard let next = MarkdownPreviewPage.zoom(from: current, larger: larger) else { return NSSound.beep() }
+        settings.markdownPreviewZoom = next
     }
 
     // MARK: 同步滚动
@@ -168,10 +184,6 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         webView.callAsyncJavaScript("return fx.topLine()", arguments: [:], in: nil, in: .defaultClient) { result in
             completion((try? result.get()) as? Double ?? ((try? result.get()) as? NSNumber)?.doubleValue)
         }
-    }
-
-    @objc private func exportPDF(_ sender: Any?) {
-        onExportPDF?()
     }
 
     func focus() {
@@ -259,9 +271,14 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// 预览的网页视图：右键菜单末尾加“导出为 PDF…”
+/// 预览的网页视图：右键菜单末尾加“导出为 PDF…”；焦点在预览里时，显示菜单的放大、缩小、实际大小改的是预览
 private final class PreviewWebView: WKWebView {
     var onExportPDF: (() -> Void)?
+    var onZoom: ((_ larger: Bool?) -> Void)?
+
+    @objc func increaseFontSize(_ sender: Any?) { onZoom?(true) }
+    @objc func decreaseFontSize(_ sender: Any?) { onZoom?(false) }
+    @objc func resetFontSize(_ sender: Any?) { onZoom?(nil) }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
@@ -277,46 +294,146 @@ private final class PreviewWebView: WKWebView {
     }
 }
 
-/// 预览外层：网页视图铺满，鼠标移进来时右上角显示“导出为 PDF”按钮
+/// 预览外层：顶部工具条，下面网页视图铺满
 private final class PreviewContainerView: NSView {
-    let exportButton: NSButton
-
-    init(webView: WKWebView) {
-        let image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "Export as PDF…"))
-        exportButton = NSButton(image: image ?? NSImage(), target: nil, action: nil)
+    init(toolbar: PreviewToolbar, webView: WKWebView) {
         super.init(frame: webView.frame)
-        webView.autoresizingMask = [.width, .height]
-        webView.frame = bounds
-        addSubview(webView)
-        exportButton.bezelStyle = .recessed
-        exportButton.showsBorderOnlyWhileMouseInside = true
-        exportButton.toolTip = String(localized: "Export as PDF…")
-        exportButton.alphaValue = 0
-        exportButton.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(exportButton)
+        for subview in [toolbar, webView] as [NSView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(subview)
+        }
         NSLayoutConstraint.activate([
-            exportButton.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            exportButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            toolbar.topAnchor.constraint(equalTo: topAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: trailingAnchor),
+            toolbar.heightAnchor.constraint(equalToConstant: PreviewToolbar.height),
+            webView.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+/// 预览顶部的工具条：正文字体、代码字体 | 缩小、比例（点按恢复 100%）、放大 | 导出 PDF
+private final class PreviewToolbar: NSView {
+    static let height: CGFloat = 28
+
+    var onBodyFont: ((String?) -> Void)?
+    var onCodeFont: ((String?) -> Void)?
+    var onZoom: ((_ larger: Bool?) -> Void)?
+    var onExportPDF: (() -> Void)?
+
+    private let bodyPicker = FontFamilyPicker(nilTitle: String(localized: "System Font"),
+                                              monospacedOnlyKey: "previewBodyFontPickerMonospacedOnly", monospacedOnlyDefault: false)
+    private let codePicker = FontFamilyPicker(nilTitle: String(localized: "Same as Editor"))
+    private let zoomOutButton = PreviewToolbar.iconButton("textformat.size.smaller", String(localized: "Zoom Out"))
+    private let zoomInButton = PreviewToolbar.iconButton("textformat.size.larger", String(localized: "Zoom In"))
+    private let zoomButton = NSButton(title: "100%", target: nil, action: nil)
+    private let exportButton = PreviewToolbar.iconButton("square.and.arrow.up", String(localized: "Export as PDF…"))
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        clipsToBounds = true
+
+        for (picker, label) in [(bodyPicker, String(localized: "Body Font")), (codePicker, String(localized: "Code Font"))] {
+            picker.isBordered = false
+            picker.controlSize = .small
+            picker.titleFontSize = NSFont.smallSystemFontSize
+            picker.toolTipLabel = label
+            picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            picker.widthAnchor.constraint(lessThanOrEqualToConstant: 200).isActive = true
+        }
+        bodyPicker.onSelect = { [weak self] in self?.onBodyFont?($0) }
+        codePicker.onSelect = { [weak self] in self?.onCodeFont?($0) }
+
+        zoomButton.isBordered = false
+        zoomButton.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        zoomButton.contentTintColor = .secondaryLabelColor
+        zoomButton.toolTip = String(localized: "Actual Size")
+        zoomButton.setContentHuggingPriority(.required, for: .horizontal)
+        zoomButton.widthAnchor.constraint(equalToConstant: 38).isActive = true
+
+        for (button, action) in [(zoomOutButton, #selector(zoomOut(_:))), (zoomInButton, #selector(zoomIn(_:))),
+                                 (zoomButton, #selector(resetZoom(_:))), (exportButton, #selector(exportPDF(_:)))] {
+            button.target = self
+            button.action = action
+        }
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let stack = NSStackView(views: [PreviewToolbar.icon("textformat"), bodyPicker, PreviewToolbar.icon("curlybraces"), codePicker,
+                                        spacer, zoomOutButton, zoomButton, zoomInButton, PreviewToolbar.separator(), exportButton])
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.spacing = 4
+        stack.setCustomSpacing(12, after: bodyPicker)
+        stack.setCustomSpacing(8, after: zoomInButton)
+        stack.setCustomSpacing(8, after: stack.views[stack.views.count - 2])
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 1, right: 8)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func mouseEntered(with event: NSEvent) {
-        setButtonVisible(true)
+    func update(settings: EditorSettings) {
+        bodyPicker.selection = settings.markdownPreviewBodyFont
+        codePicker.selection = settings.markdownPreviewCodeFont
+        let zoom = settings.markdownPreviewZoom
+        zoomButton.title = "\(Int((zoom * 100).rounded()))%"
+        zoomOutButton.isEnabled = MarkdownPreviewPage.zoom(from: zoom, larger: false) != nil
+        zoomInButton.isEnabled = MarkdownPreviewPage.zoom(from: zoom, larger: true) != nil
     }
 
-    override func mouseExited(with event: NSEvent) {
-        setButtonVisible(false)
+    @objc private func zoomOut(_ sender: Any?) { onZoom?(false) }
+    @objc private func zoomIn(_ sender: Any?) { onZoom?(true) }
+    @objc private func resetZoom(_ sender: Any?) { onZoom?(nil) }
+    @objc private func exportPDF(_ sender: Any?) { onExportPDF?() }
+
+    private static func iconButton(_ symbol: String, _ title: String) -> NSButton {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
+        let button = NSButton(image: image ?? NSImage(), target: nil, action: nil)
+        button.isBordered = false
+        button.contentTintColor = .secondaryLabelColor
+        button.toolTip = title
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        return button
     }
 
-    private func setButtonVisible(_ visible: Bool) {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.15
-            exportButton.animator().alphaValue = visible ? 1 : 0
-        }
+    private static func icon(_ symbol: String) -> NSImageView {
+        let view = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .regular)) ?? NSImage())
+        view.contentTintColor = .tertiaryLabelColor
+        view.setContentHuggingPriority(.required, for: .horizontal)
+        return view
+    }
+
+    private static func separator() -> NSView {
+        let line = NSBox()
+        line.boxType = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        line.heightAnchor.constraint(equalToConstant: 14).isActive = true
+        return line
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.windowBackgroundColor.setFill()
+        dirtyRect.intersection(bounds).fill()
+        NSColor.separatorColor.setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill() // 底部分隔线
     }
 }
 

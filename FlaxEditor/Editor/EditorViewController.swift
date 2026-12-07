@@ -357,8 +357,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             textView.isHorizontallyResizable = false
             textView.autoresizingMask = [.width]
             container.widthTracksTextView = true
-            textView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: textView.frame.height))
-            container.containerSize = NSSize(width: scrollView.contentSize.width, height: huge)
+            // 宽度取可见区：显示行号时行号栏占在剪裁视图的左边（bounds.minX 为负），要扣掉；文本容器再减去左右的 inset
+            let clip = scrollView.contentView.bounds
+            let width = clip.width - max(0, -clip.minX)
+            textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
+            container.containerSize = NSSize(width: max(0, width - 2 * textView.textContainerInset.width), height: huge)
         } else {
             scrollView.hasHorizontalScroller = true
             textView.isHorizontallyResizable = true

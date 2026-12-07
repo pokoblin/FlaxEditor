@@ -3,36 +3,6 @@ import EditorCore
 import PDFKit
 import WebKit
 
-/// 导出 PDF 的选项（保存面板里设置，记在用户默认设置里）
-struct MarkdownPDFOptions {
-    /// 正文字体族（nil 为系统字体）
-    var bodyFont: String?
-    /// 代码字体族（nil 为与编辑器相同）
-    var codeFont: String?
-    var fontSize: Double
-
-    private enum Key {
-        static let bodyFont = "pdfExportBodyFont"
-        static let codeFont = "pdfExportCodeFont"
-        static let fontSize = "pdfExportFontSize"
-    }
-
-    static var saved: MarkdownPDFOptions {
-        let defaults = UserDefaults.standard
-        let size = defaults.double(forKey: Key.fontSize)
-        return MarkdownPDFOptions(bodyFont: defaults.string(forKey: Key.bodyFont),
-                                  codeFont: defaults.string(forKey: Key.codeFont),
-                                  fontSize: MarkdownPDFExport.fontSizes.contains(size) ? size : MarkdownPDFExport.defaultFontSize)
-    }
-
-    func save() {
-        let defaults = UserDefaults.standard
-        defaults.set(bodyFont, forKey: Key.bodyFont)
-        defaults.set(codeFont, forKey: Key.codeFont)
-        defaults.set(fontSize, forKey: Key.fontSize)
-    }
-}
-
 /// Markdown → PDF：后台不显示的 WKWebView 载入与预览同样的页面（浅色），按纸张分页打印成 PDF，
 /// 再用 PDFKit 加上书签（按标题层级）和页码
 final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
@@ -45,7 +15,6 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
     private let documentURL: URL?
     private let title: String
     private let destination: URL
-    private let options: MarkdownPDFOptions
     private let completion: (Error?) -> Void
 
     private let printInfo: NSPrintInfo
@@ -58,21 +27,20 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
     private var finished = false
 
     /// 导出 text 到 destination；documentURL 用于解析相对路径的图片。完成后在主线程回调
+    /// 字体和字号沿用预览工具条的设置（字号按预览的缩放比例换算）
     static func export(text: String, documentURL: URL?, title: String, to destination: URL,
-                       options: MarkdownPDFOptions, completion: @escaping (Error?) -> Void) {
+                       completion: @escaping (Error?) -> Void) {
         let exporter = MarkdownPDFExporter(text: text, documentURL: documentURL, title: title, destination: destination,
-                                           options: options, completion: completion)
+                                           completion: completion)
         running.insert(exporter)
         exporter.start()
     }
 
-    private init(text: String, documentURL: URL?, title: String, destination: URL, options: MarkdownPDFOptions,
-                 completion: @escaping (Error?) -> Void) {
+    private init(text: String, documentURL: URL?, title: String, destination: URL, completion: @escaping (Error?) -> Void) {
         self.text = text
         self.documentURL = documentURL
         self.title = title
         self.destination = destination
-        self.options = options
         self.completion = completion
         // 纸张跟随“页面设置…”，边距固定
         let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
@@ -98,8 +66,10 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
     private func start() {
         let settings = EditorSettings.shared
         let themeCSS = Self.lightThemeCSS(settings: settings)
-        let printCSS = MarkdownPDFExport.printCSS(bodyFont: options.bodyFont, codeFont: options.codeFont ?? settings.fontFamily,
-                                                  fontSize: options.fontSize, contentHeight: Double(contentSize.height))
+        let printCSS = MarkdownPDFExport.printCSS(bodyFont: settings.markdownPreviewBodyFont,
+                                                  codeFont: settings.markdownPreviewCodeFont ?? settings.fontFamily,
+                                                  fontSize: MarkdownPDFExport.fontSize(forZoom: settings.markdownPreviewZoom),
+                                                  contentHeight: Double(contentSize.height))
         let remoteImages = settings.markdownLoadsRemoteImages
         let usesTreeSitter = UserDefaults.standard.bool(forKey: EditorSettings.Key.usesTreeSitter)
         let text = text
@@ -122,7 +92,7 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
             theme = Theme.named(settings.lightThemeName).flatMap { $0.appearance == .darkAqua ? nil : $0 } ?? .paper
         }
         let colors = theme.file(named: theme.title, forDark: false).colors
-        return MarkdownPreviewPage.themeCSS(light: colors, dark: nil, codeFont: MarkdownPDFExport.defaultCodeFonts, fontSize: 14)
+        return MarkdownPreviewPage.themeCSS(light: colors, dark: nil, codeFont: MarkdownPreviewPage.defaultCodeFonts, fontSize: 14)
     }
 
     private func load(_ html: String) {

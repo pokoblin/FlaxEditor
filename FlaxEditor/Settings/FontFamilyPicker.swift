@@ -15,6 +15,16 @@ final class FontFamilyPicker: NSButton {
         didSet { if selection != oldValue { updateTitle() } }
     }
 
+    /// 提示里显示在字体名前面的说明（工具条上没有标签时用）
+    var toolTipLabel: String? {
+        didSet { updateTitle() }
+    }
+
+    /// 按钮文字的字号
+    var titleFontSize: CGFloat = NSFont.systemFontSize {
+        didSet { updateTitle() }
+    }
+
     private lazy var popover: NSPopover = {
         let popover = NSPopover()
         popover.behavior = .transient
@@ -64,10 +74,10 @@ final class FontFamilyPicker: NSButton {
 
     private func updateTitle() {
         let name = selection ?? nilTitle
-        let font = selection.map { FontListViewController.previewFont($0, size: NSFont.systemFontSize) }
-            ?? .systemFont(ofSize: NSFont.systemFontSize)
+        let font = selection.map { FontListViewController.previewFont($0, size: titleFontSize) }
+            ?? .systemFont(ofSize: titleFontSize)
         attributedTitle = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: NSColor.controlTextColor])
-        toolTip = name
+        toolTip = toolTipLabel.map { $0 + "\n" + name } ?? name
     }
 
     @objc func showList(_ sender: Any?) {
