@@ -9,6 +9,9 @@ public enum TokenKind: String, CaseIterable, Sendable {
 
     /// 语法定义文件里对应的键（复数）
     public var jsonKey: String { self == .property ? "properties" : rawValue + "s" }
+
+    /// 注释、字符串、字符：括号匹配、大纲和折叠要跳过的内容
+    public var isProtected: Bool { self == .comment || self == .string || self == .character }
 }
 
 public struct SyntaxToken: Equatable, Sendable {
@@ -58,6 +61,10 @@ public final class SyntaxDefinition: @unchecked Sendable {
     private let regex: NSRegularExpression?
     /// rules[i] 在合并正则中的捕获组序号
     private let groupIndices: [Int]
+    /// 找注释、字符串、字符用的合并正则（tree-sitter 负责上色时，大纲、折叠和括号匹配只需要这几种）
+    private let protectedRegex: NSRegularExpression?
+    private let protectedRules: [SyntaxRule]
+    private let protectedGroupIndices: [Int]
     /// 编译错误（定义有误时）
     public let error: String?
 
@@ -78,53 +85,71 @@ public final class SyntaxDefinition: @unchecked Sendable {
             .map(\.element)
         self.rules = rules
 
+        let compiled = Self.combine(rules)
+        regex = compiled.regex
+        error = compiled.failure
+        groupIndices = compiled.indices
+        // 其他种类的规则要是能盖住字符串、注释的开头（如 JSON 的键、XML 的 <?…?>），也要留着，
+        // 否则会把它们里面的引号当成字符串；只有以 \b 开头、不含引号和注释符号的词类规则（关键字、类型、数字）可以去掉，
+        // 这些正好最费时
+        let protected = rules.filter { $0.kind.isProtected || Self.mayCoverProtectedStart($0.pattern) }
+        let compiledProtected = compiled.failure == nil && !protected.isEmpty ? Self.combine(protected) : (regex: nil, indices: [], failure: nil)
+        protectedRules = protected
+        protectedRegex = compiledProtected.regex
+        protectedGroupIndices = compiledProtected.indices
+    }
+
+    /// 规则的匹配里可能出现字符串或注释的开头（保守判断）
+    static func mayCoverProtectedStart(_ pattern: String) -> Bool {
+        var rest = Substring(pattern)
+        for prefix in ["(?i:", "(?:"] where rest.hasPrefix(prefix) { rest = rest.dropFirst(prefix.count) }
+        guard rest.hasPrefix("\\b") else { return true }
+        return pattern.contains { "\"'`/#-;%<!*".contains($0) }
+    }
+
+    /// 把规则合并成一个正则（每条规则一个外层捕获组），并记下各规则的捕获组序号
+    private static func combine(_ rules: [SyntaxRule]) -> (regex: NSRegularExpression?, indices: [Int], failure: String?) {
         var parts: [String] = []
         var indices: [Int] = []
         var group = 1
-        var failure: String?
         for rule in rules {
             guard let single = try? NSRegularExpression(pattern: rule.pattern) else {
-                failure = L("Invalid %@ rule: %@", rule.kind.jsonKey, rule.pattern)
-                break
+                return (nil, indices, L("Invalid %@ rule: %@", rule.kind.jsonKey, rule.pattern))
             }
             indices.append(group)
             parts.append("(" + Self.renumberBackreferences(rule.pattern, offset: group) + ")")
             group += 1 + single.numberOfCaptureGroups
         }
-        var compiled: NSRegularExpression?
-        if failure == nil {
-            if parts.isEmpty {
-                failure = L("No rules")
-            } else {
-                do {
-                    compiled = try NSRegularExpression(pattern: parts.joined(separator: "|"), options: [.anchorsMatchLines])
-                } catch {
-                    failure = L("Invalid combined regular expression: %@", error.localizedDescription)
-                }
-            }
+        guard !parts.isEmpty else { return (nil, indices, L("No rules")) }
+        do {
+            return (try NSRegularExpression(pattern: parts.joined(separator: "|"), options: [.anchorsMatchLines]), indices, nil)
+        } catch {
+            return (nil, indices, L("Invalid combined regular expression: %@", error.localizedDescription))
         }
-        regex = compiled
-        error = failure
-        groupIndices = indices
     }
 
     /// 定义是否可用
     public var isValid: Bool { error == nil && regex != nil }
 
     /// 对 range 内的文本分词（默认全文）。isCancelled 返回 true 时提前结束并返回已得到的部分。
-    public func tokenize(_ text: String, in range: NSRange? = nil, isCancelled: () -> Bool = { false }) -> [SyntaxToken] {
-        guard let regex else { return [] }
+    /// protectedOnly 为 true 时只找注释、字符串和字符（比全部规则快得多）。
+    public func tokenize(_ text: String, in range: NSRange? = nil, protectedOnly: Bool = false,
+                         isCancelled: () -> Bool = { false }) -> [SyntaxToken] {
+        guard let regex = protectedOnly ? protectedRegex : regex else { return [] }
         let range = range ?? NSRange(location: 0, length: (text as NSString).length)
         var tokens: [SyntaxToken] = []
         var count = 0
-        let rules = rules
-        let groupIndices = groupIndices
+        let rules = protectedOnly ? protectedRules : rules
+        let groupIndices = protectedOnly ? protectedGroupIndices : groupIndices
         regex.enumerateMatches(in: text, options: [], range: range) { match, _, stop in
             guard let match, match.range.length > 0 else { return }
             count += 1
             if count & 0xFFF == 0, isCancelled() { stop.pointee = true; return }
             for index in rules.indices where match.range(at: groupIndices[index]).location != NSNotFound {
-                tokens.append(SyntaxToken(range: match.range, kind: rules[index].kind))
+                // 只找注释和字符串时，其他规则只用来占住位置，不出结果
+                if !protectedOnly || rules[index].kind.isProtected {
+                    tokens.append(SyntaxToken(range: match.range, kind: rules[index].kind))
+                }
                 break
             }
         }

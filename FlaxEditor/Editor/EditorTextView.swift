@@ -426,13 +426,10 @@ final class EditorTextView: NSTextView {
         updateInsertionPointStateAndRestartTimer(true)
     }
 
+    // 不要重写 drawInsertionPoint(in:color:turnedOn:)：重写后系统不再用 NSTextInsertionIndicator，
+    // 改为整块重绘文本视图来闪烁光标，GPU 绘制缓存一直占着不释放（打开文件后多占约 100 MB）
     override var shouldDrawInsertionPoint: Bool {
         multiSelections == nil && super.shouldDrawInsertionPoint
-    }
-
-    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
-        guard multiSelections == nil else { return }
-        super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
     }
 
     override func viewDidMoveToWindow() {

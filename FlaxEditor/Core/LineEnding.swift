@@ -34,7 +34,8 @@ enum LineEnding: String, CaseIterable {
     static func detect(in string: String) -> LineEnding? {
         var lf = 0, crlf = 0, cr = 0
         var previousWasCR = false
-        for unit in string.utf16 {
+        // CR、LF 在 UTF-8 里都是单字节，按 UTF-8 遍历比 UTF-16 视图快得多
+        for unit in string.utf8 {
             switch unit {
             case 0x0D:
                 if previousWasCR { cr += 1 }
@@ -60,7 +61,7 @@ enum LineEnding: String, CaseIterable {
 extension String {
     /// 把 CRLF / CR 统一为 LF
     func normalizingLineEndings() -> String {
-        guard contains("\r") else { return self }
+        guard utf8.contains(0x0D) else { return self }
         return replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
     }

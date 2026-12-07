@@ -47,6 +47,17 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertEqual(Indentation.detect("a\n\tb\n\tc\n  d"), .tabs)
         XCTAssertEqual(Indentation.detect("a\n    b\n  c\n\td"), .spaces)
         XCTAssertNil(Indentation.detect("a\nb\n * c"))
+        XCTAssertEqual(Indentation.detect("a\r\n\tb\r\n  c\r\n\td"), .tabs)
+    }
+
+    func testIndentationDetectAcrossChunksAndLimit() {
+        // 行首两个空格正好跨过 16K 的读取分块
+        let filler = String(repeating: "x", count: 16_382) + "\n"
+        XCTAssertEqual(Indentation.detect((filler + "  a\n") as NSString), .spaces)
+        // 缩进行在扫描范围之外时不算
+        let long = String(repeating: "word\n", count: 1_000) + "\tb\n"
+        XCTAssertNil(Indentation.detect(long as NSString, maxLength: 1_000))
+        XCTAssertEqual(Indentation.detect(long as NSString), .tabs)
     }
 
     // MARK: 主题文件

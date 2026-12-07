@@ -119,6 +119,6 @@ public enum BracketMatcher {
 extension SyntaxDefinition {
     /// 高亮结果里不参与括号匹配的区间（注释、字符串、字符）
     public static func protectedRanges(_ tokens: [SyntaxToken]) -> [NSRange] {
-        tokens.filter { $0.kind == .comment || $0.kind == .string || $0.kind == .character }.map(\.range)
+        tokens.filter(\.kind.isProtected).map(\.range)
     }
 }

@@ -372,3 +372,14 @@ final class SyntaxSnapshotTests: XCTestCase {
         """##)
     }
 }
+
+/// 只找注释、字符串和字符的分词（tree-sitter 上色时用）要和完整分词里的这几种一致
+final class ProtectedTokenizeTests: XCTestCase {
+    func testProtectedOnlyMatchesFullTokenize() {
+        for (name, source) in SyntaxSamples.sources {
+            guard let definition = SyntaxDefinitions.named(name) else { continue }
+            let full = definition.tokenize(source).filter(\.kind.isProtected)
+            XCTAssertEqual(definition.tokenize(source, protectedOnly: true), full, name)
+        }
+    }
+}

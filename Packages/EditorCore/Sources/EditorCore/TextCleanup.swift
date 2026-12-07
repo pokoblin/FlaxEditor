@@ -105,17 +105,34 @@ public enum IndentStyle: Equatable, Sendable {
 }
 
 public enum Indentation {
-    /// 按行首判断文件用制表符还是空格缩进（最多看 maxLines 个缩进行）；没有缩进行时返回 nil
-    public static func detect(_ text: NSString, maxLines: Int = 500) -> IndentStyle? {
+    /// 按行首判断文件用制表符还是空格缩进（最多看 maxLines 个缩进行，只看开头 maxLength 个 UTF-16 单元，
+    /// 大文件里没有缩进行时不必扫完全文）；没有缩进行时返回 nil
+    public static func detect(_ text: NSString, maxLines: Int = 500, maxLength: Int = 1_000_000) -> IndentStyle? {
         var tabs = 0, spaces = 0
-        text.enumerateLines { line, stop in
-            if line.hasPrefix("\t") {
-                tabs += 1
-            } else if line.hasPrefix("  ") {
-                // 只有一个空格开头的多半是块注释续行（ * ），不算
-                spaces += 1
+        let length = min(text.length, maxLength)
+        let chunkSize = 16_384
+        var buffer = [unichar](repeating: 0, count: chunkSize + 1)
+        var atLineStart = true
+        var location = 0
+        scan: while location < length {
+            // 多读一个字符，判断行首两个空格时不会被分块截断
+            let count = min(chunkSize + 1, length - location)
+            buffer.withUnsafeMutableBufferPointer { text.getCharacters($0.baseAddress!, range: NSRange(location: location, length: count)) }
+            let end = min(chunkSize, count)
+            for index in 0..<end {
+                let unit = buffer[index]
+                if atLineStart {
+                    if unit == 0x09 {
+                        tabs += 1
+                    } else if unit == 0x20, index + 1 < count, buffer[index + 1] == 0x20 {
+                        // 只有一个空格开头的多半是块注释续行（ * ），不算
+                        spaces += 1
+                    }
+                    if tabs + spaces >= maxLines { break scan }
+                }
+                atLineStart = unit == 0x0A || unit == 0x0D || unit == 0x2028 || unit == 0x2029
             }
-            if tabs + spaces >= maxLines { stop.pointee = true }
+            location += end
         }
         if tabs == 0 && spaces == 0 { return nil }
         return tabs > spaces ? .tabs : .spaces

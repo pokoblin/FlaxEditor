@@ -8,7 +8,7 @@ import EditorCore
 /// 跨越这段边界的块注释、多行字符串可能着色不准，换来打字和滚动不卡。
 ///
 /// 语法定义带 tree-sitter 语法、设置里开着时，上色改用 tree-sitter：每次编辑增量解析，
-/// 只查询可见区附近的高亮；正则分词照旧在后台跑，给大纲、折叠和括号匹配用。
+/// 只查询可见区附近的高亮；正则分词照旧在后台跑，但只找注释、字符串和字符，给大纲、折叠和括号匹配用。
 /// 语法加载失败或文件超过 treeSitterLimit 时退回正则上色。
 final class SyntaxHighlighter {
     static let fullParseLimit = 3_000_000
@@ -71,6 +71,8 @@ final class SyntaxHighlighter {
     private let version = AtomicCounter()
     private var tokens: [SyntaxToken] = []
     private var tokensVersion = -1
+    /// tokens 里只有注释、字符串和字符（tree-sitter 上色时）
+    private var tokensProtectedOnly = false
     private var parsedRange = NSRange(location: 0, length: 0)
     private var pending: DispatchWorkItem?
 
@@ -91,6 +93,8 @@ final class SyntaxHighlighter {
     private var tsRange = NSRange(location: 0, length: 0)
     private var tsQuerying = false
     private var tsReconfigurePending = false
+    /// 加载失败的 tree-sitter 语法（不再尝试，正则负责上色）
+    private var tsFailedGrammar: String?
 
     init(textView: NSTextView, storage: NSTextStorage) {
         self.textView = textView
@@ -165,9 +169,10 @@ final class SyntaxHighlighter {
         let current = version.value
         let counter = version
         let tabWidth = EditorSettings.shared.tabWidth
+        let protectedOnly = treeSitterWillColor
         queue.async { [weak self] in
             let cancelled = { counter.value != current }
-            let result = definition.tokenize(text, in: range, isCancelled: cancelled)
+            let result = definition.tokenize(text, in: range, protectedOnly: protectedOnly, isCancelled: cancelled)
             // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
             let outline = cancelled() ? [] : definition.outline(text, tokens: result, tabWidth: tabWidth, isCancelled: cancelled)
             let folds = cancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
@@ -179,6 +184,7 @@ final class SyntaxHighlighter {
                 self.protectedCache = nil
                 self.tokens = result
                 self.tokensVersion = current
+                self.tokensProtectedOnly = protectedOnly
                 self.parsedRange = range
                 self.applyVisible()
             }
@@ -208,6 +214,17 @@ final class SyntaxHighlighter {
         return definition?.treeSitter?.grammar(forExtension: fileExtension)
     }
 
+    /// 上色会交给 tree-sitter（正则分词只需找注释和字符串）
+    private var treeSitterWillColor: Bool {
+        guard let grammar = desiredGrammar() else { return false }
+        return grammar != tsFailedGrammar
+    }
+
+    /// 改回正则上色时，只含注释和字符串的分词结果不够用，重新完整分词
+    private func reparseIfTokensIncomplete() {
+        if tokensProtectedOnly { invalidate(delay: 0) }
+    }
+
     /// 合并同一轮里的多次重新配置（打开文档时语法、扩展名、文本会接连设置）
     private func scheduleReconfigure() {
         guard !tsReconfigurePending else { return }
@@ -232,6 +249,7 @@ final class SyntaxHighlighter {
                 tsQueue.async { box.session = nil }
                 applyVisible()
             }
+            reparseIfTokensIncomplete()
             return
         }
         tsGrammar = grammar
@@ -247,9 +265,11 @@ final class SyntaxHighlighter {
                 DispatchQueue.main.async {
                     guard let self, self.tsGeneration == generation else { return }
                     // 语法加载失败：退回正则
+                    self.tsFailedGrammar = grammar
                     self.tsGrammar = nil
                     self.tsQuerying = false
                     self.applyVisible()
+                    self.reparseIfTokensIncomplete()
                 }
                 return
             }
@@ -328,7 +348,8 @@ final class SyntaxHighlighter {
     /// 给可见区附近重新上色（只在分词结果与当前文本一致时）
     private func applyVisible() {
         let usesTS = tsGrammar != nil
-        guard definition != nil, usesTS ? tsTokensVersion == version.value : tokensVersion == version.value,
+        // 只有注释和字符串的分词结果不拿来上色（等完整分词）
+        guard definition != nil, usesTS ? tsTokensVersion == version.value : tokensVersion == version.value && !tokensProtectedOnly,
               let layoutManager = textView?.layoutManager,
               var range = textView?.visibleCharacterRange(margin: Self.applyMargin) else { return }
         let tokens = usesTS ? tsTokens : self.tokens
