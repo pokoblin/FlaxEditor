@@ -2,8 +2,8 @@
 """检查界面文字的翻译是否完整。
 
 - 源码（FlaxEditor/ 与 EditorCore）里的 String(localized:) 和 L(...) 键都在 Localizable.xcstrings 里
-- 每个键都有 ja / zh-Hans / zh-Hant 的译文，且格式占位符（%@、%lld …）的个数和种类与英文一致
-- Swift 字符串字面量里不再有直接写死的中日文（注释不算）
+- 每个键都有 LANGUAGES 里各语言的译文（英文为空的键译文也可以为空），且格式占位符（%@、%lld …）的个数和种类与英文一致
+- Swift 字符串字面量里不再有直接写死的中日韩文（注释不算）
 
 用法：scripts/check-localizations.py（有问题时列出并以非零状态退出）
 """
@@ -11,11 +11,11 @@ import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.path.join(ROOT, "FlaxEditor", "Localizable.xcstrings")
-LANGUAGES = ["ja", "zh-Hans", "zh-Hant"]
+LANGUAGES = ["ja", "zh-Hans", "zh-Hant", "ko", "fr", "de", "es", "it", "pt-BR", "ru"]
 SPEC = re.compile(r"%(?:(\d+)\$)?(lld|ld|d|@|lf|f|llu|lu|u)")
-CJK = re.compile(r"[぀-ヿ一-鿿]")
+CJK = re.compile(r"[぀-ヿ一-鿿가-힯]")
 # 语言选单里各语言用自己的写法，不翻译
-NATIVE_NAMES = {'"日本語"', '"简体中文"', '"繁體中文"'}
+NATIVE_NAMES = {'"日本語"', '"简体中文"', '"繁體中文"', '"한국어"'}
 
 
 def literals(src):
@@ -91,7 +91,7 @@ def main():
         source = locs.get("en", {}).get("stringUnit", {}).get("value", key)
         for lang in LANGUAGES:
             value = locs.get(lang, {}).get("stringUnit", {}).get("value")
-            if not value:
+            if value is None or (not value and source):
                 problems.append(f"缺少 {lang} 译文：{key!r}")
             elif [k for _, k in specs(value)] != [k for _, k in specs(source)] and sorted(k for _, k in specs(value)) != sorted(k for _, k in specs(source)):
                 problems.append(f"{lang} 占位符与英文不一致：{key!r} → {value!r}")

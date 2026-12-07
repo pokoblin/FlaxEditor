@@ -10,6 +10,13 @@
 		<string>ja</string>
 		<string>zh-Hans</string>
 		<string>zh-Hant</string>
+		<string>ko</string>
+		<string>fr</string>
+		<string>de</string>
+		<string>es</string>
+		<string>it</string>
+		<string>pt-BR</string>
+		<string>ru</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>FlaxEditor</string>

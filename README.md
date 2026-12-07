@@ -6,7 +6,7 @@
 
 <p align="center">
   A lightweight, native text editor for macOS, built with AppKit and TextKit&nbsp;1.<br>
-  English · 日本語 · 简体中文 · 繁體中文
+  English · 日本語 · 简体中文 · 繁體中文 · 한국어 · Français · Deutsch · Español · Italiano · Português (Brasil) · Русский
 </p>
 
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
@@ -63,7 +63,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 **Settings**
 - General, Editor, Appearance, Syntax and Shortcuts panes; every change applies immediately
 - Remap any menu command; export, import or reset all settings
-- Interface language: Match System, English, Japanese, Simplified Chinese or Traditional Chinese
+- Interface language: Match System, English, Japanese, Simplified Chinese, Traditional Chinese, Korean, French, German, Spanish, Italian, Portuguese (Brazil) or Russian
 
 ## Screenshots
 
@@ -109,7 +109,7 @@ xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug
 # Unit tests for the editor core (no Xcode build needed)
 cd Packages/EditorCore && swift test
 
-# Check that every interface string has Japanese, Simplified and Traditional Chinese translations
+# Check that every interface string has a translation in every supported language
 scripts/check-localizations.py
 ```
 
@@ -175,6 +175,10 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 
 Open Folder is ⌥⌘O since 1.0.1; Quick Open also answers to Xcode's ⇧⌘O.
 
+## 1.4.0
+
+Seven more interface languages: Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian. Choose one in **Settings › General › Language**, or keep Match System.
+
 ## 1.3.0
 
 Preview toolbar: choose the body and code fonts and zoom the preview text. PDF export follows these settings, so the save panel no longer has font options.
@@ -215,6 +219,7 @@ FlaxEditor 1.0.0 is the first stable release. It brings together everything buil
 - [x] 1.1.0 — Markdown preview with split view, synchronized scrolling and theme-matched code highlighting
 - [x] 1.2.0 — Export Markdown as PDF with heading bookmarks, page numbers and custom fonts
 - [x] 1.3.0 — Preview toolbar for fonts and zoom; PDF export follows it
+- [x] 1.4.0 — Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian interface
 - [ ] Split editors
 
 ## License

@@ -8,6 +8,13 @@ enum AppLanguage {
         ("ja", "日本語"),
         ("zh-Hans", "简体中文"),
         ("zh-Hant", "繁體中文"),
+        ("ko", "한국어"),
+        ("fr", "Français"),
+        ("de", "Deutsch"),
+        ("es", "Español"),
+        ("it", "Italiano"),
+        ("pt-BR", "Português (Brasil)"),
+        ("ru", "Русский"),
     ]
 
     private static let key = "AppleLanguages"
