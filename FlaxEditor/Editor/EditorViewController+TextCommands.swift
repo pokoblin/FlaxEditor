@@ -143,21 +143,15 @@ extension EditorViewController {
         apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: EditorSettings.shared.tabWidth), actionName: "减少缩进")
     }
 
-    /// 缩进单位：文中以制表符缩进的行多于以空格缩进的行时用制表符，否则用 tabWidth 个空格
+    /// 缩进单位：按设置用空格或制表符；开了「自动判断」时按文件里已有的缩进
     var indentUnit: String {
         if let cache = indentUnitCache, Date().timeIntervalSince(cache.date) < 2 { return cache.unit }
-        let unit = computeIndentUnit()
+        let settings = EditorSettings.shared
+        let detected = settings.detectsIndentation ? Indentation.detect(text as NSString) : nil
+        let usesTabs = detected.map { $0 == .tabs } ?? !settings.insertsSpaces
+        let unit = usesTabs ? "\t" : String(repeating: " ", count: settings.tabWidth)
         indentUnitCache = (unit, Date())
         return unit
-    }
-
-    private func computeIndentUnit() -> String {
-        var tabs = 0, spaces = 0
-        (text as NSString).enumerateLines { line, stop in
-            if line.hasPrefix("\t") { tabs += 1 } else if line.hasPrefix("  ") { spaces += 1 }
-            if tabs + spaces >= 500 { stop.pointee = true }
-        }
-        return tabs > spaces ? "\t" : String(repeating: " ", count: EditorSettings.shared.tabWidth)
     }
 
     // MARK: Shell 过滤

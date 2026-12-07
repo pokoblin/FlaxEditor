@@ -32,12 +32,7 @@ final class StatusBarView: NSView {
         lineEndingPopup.toolTip = "换行符"
         encodingPopup.toolTip = "文件编码"
 
-        syntaxPopup.addItem(withTitle: Self.plainTextTitle)
-        syntaxPopup.menu?.addItem(.separator())
-        for definition in SyntaxDefinitions.all {
-            syntaxPopup.addItem(withTitle: definition.name)
-            syntaxPopup.lastItem?.representedObject = definition.name
-        }
+        rebuildSyntaxItems()
 
         for ending in LineEnding.allCases {
             lineEndingPopup.addItem(withTitle: ending.label)
@@ -98,6 +93,19 @@ final class StatusBarView: NSView {
     }
 
     static let plainTextTitle = "纯文本"
+
+    /// 语言列表（语法定义重新加载后重建）
+    func rebuildSyntaxItems() {
+        let selected = syntaxPopup.titleOfSelectedItem
+        syntaxPopup.removeAllItems()
+        syntaxPopup.addItem(withTitle: Self.plainTextTitle)
+        syntaxPopup.menu?.addItem(.separator())
+        for definition in SyntaxDefinitions.all {
+            syntaxPopup.addItem(withTitle: definition.name)
+            syntaxPopup.lastItem?.representedObject = definition.name
+        }
+        if let selected { syntaxPopup.selectItem(withTitle: selected) }
+    }
 
     func update(syntax: SyntaxDefinition?) {
         syntaxPopup.selectItem(withTitle: syntax?.name ?? Self.plainTextTitle)

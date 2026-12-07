@@ -70,7 +70,8 @@ struct FileEncoding: Equatable {
     }
 
     /// 自动识别编码：BOM → UTF-8 → 系统启发式（偏向中文）→ Latin-1 兜底
-    static func detect(_ data: Data) -> (String, FileEncoding) {
+    /// - prefersGB18030：不是 UTF-8 时先试 GB18030（中文文件多时更准）
+    static func detect(_ data: Data, prefersGB18030: Bool = false) -> (String, FileEncoding) {
         let boms: [(bytes: [UInt8], encoding: String.Encoding)] = [
             ([0xEF, 0xBB, 0xBF], .utf8),
             ([0xFF, 0xFE], .utf16LittleEndian),
@@ -84,6 +85,10 @@ struct FileEncoding: Equatable {
 
         if let string = String(data: data, encoding: .utf8) {
             return (string, .utf8)
+        }
+
+        if prefersGB18030, let string = String(data: data, encoding: .gb18030) {
+            return (string, FileEncoding(encoding: .gb18030))
         }
 
         let candidates: [String.Encoding] = [.gb18030, .big5, .shiftJIS, .eucKR, .windowsCP1252]

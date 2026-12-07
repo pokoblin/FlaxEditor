@@ -188,6 +188,27 @@ final class FoldingController: NSObject, NSLayoutManagerDelegate {
         return NSRect(x: glyphPosition.x, y: glyphPosition.y, width: width, height: proposedRect.height)
     }
 
+    // MARK: 行高
+
+    /// 行高倍数：多出的高度上下平分，文字在行内居中
+    var lineHeightMultiple: CGFloat = 1 {
+        didSet {
+            guard lineHeightMultiple != oldValue, let layoutManager, let storage = layoutManager.textStorage else { return }
+            layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+        }
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+                       lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+                       in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
+        guard lineHeightMultiple > 1.001 else { return false }
+        let extra = (lineFragmentRect.pointee.height * (lineHeightMultiple - 1)).rounded()
+        lineFragmentRect.pointee.size.height += extra
+        lineFragmentUsedRect.pointee.size.height += extra
+        baselineOffset.pointee += (extra / 2).rounded()
+        return true
+    }
+
     // MARK: 工具
 
     /// 包含 location 的折叠（二分查找；folds 升序且互不重叠）

@@ -28,6 +28,15 @@ final class Document: NSDocument {
 
     override class var autosavesInPlace: Bool { true }
 
+    override init() {
+        super.init()
+        // 新文档用设置里的默认编码和换行符；打开的文件随后按内容识别
+        fileEncoding = EditorSettings.shared.newDocumentEncoding
+        lineEnding = EditorSettings.shared.newDocumentLineEnding
+        NotificationCenter.default.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)),
+                                               name: .syntaxDefinitionsDidChange, object: nil)
+    }
+
     override var fileURL: URL? {
         didSet {
             if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
@@ -66,8 +75,36 @@ final class Document: NSDocument {
     // MARK: 读写
 
     override func read(from data: Data, ofType typeName: String) throws {
-        let (string, encoding) = FileEncoding.detect(data)
+        let (string, encoding) = FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
         load(string: string, encoding: encoding)
+    }
+
+    /// 手动保存（不含自动保存）前按设置删除行尾空白、补文末换行
+    override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                       completionHandler: @escaping (Error?) -> Void) {
+        if saveOperation == .saveOperation || saveOperation == .saveAsOperation {
+            applySaveCleanup()
+        }
+        super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+    }
+
+    private func applySaveCleanup() {
+        let settings = EditorSettings.shared
+        guard settings.trimsTrailingWhitespaceOnSave || settings.ensuresFinalNewlineOnSave else { return }
+        let replacements = SaveCleanup.replacements(in: textStorage.string as NSString,
+                                                    trimTrailingWhitespace: settings.trimsTrailingWhitespaceOnSave,
+                                                    ensureFinalNewline: settings.ensuresFinalNewlineOnSave)
+        guard !replacements.isEmpty else { return }
+        // 通过编辑器修改：可撤销，多光标、折叠等跟着调整
+        if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
+            textView.replace(ranges: replacements.map(\.range), with: replacements.map(\.string), actionName: "保存前整理")
+        } else {
+            textStorage.beginEditing()
+            for replacement in replacements.reversed() {
+                textStorage.replaceCharacters(in: replacement.range, with: replacement.string)
+            }
+            textStorage.endEditing()
+        }
     }
 
     override func data(ofType typeName: String) throws -> Data {
@@ -113,6 +150,15 @@ final class Document: NSDocument {
     func selectSyntax(_ definition: SyntaxDefinition?) {
         syntaxIsManual = true
         updateSyntax(definition)
+    }
+
+    /// 语法定义重新加载后换成新的定义对象
+    @objc private func syntaxDefinitionsDidChange(_ notification: Notification) {
+        if syntaxIsManual {
+            updateSyntax(syntax.flatMap { SyntaxDefinitions.named($0.name) })
+        } else {
+            detectSyntax()
+        }
     }
 
     private func updateSyntax(_ definition: SyntaxDefinition?) {

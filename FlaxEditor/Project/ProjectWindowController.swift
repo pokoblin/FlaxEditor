@@ -11,7 +11,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
     static let previewTabsKey = "previewTabs"
     static var previewTabsEnabled: Bool {
         get { UserDefaults.standard.object(forKey: previewTabsKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: previewTabsKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: previewTabsKey)
+            NotificationCenter.default.post(name: .editorSettingsDidChange, object: nil)
+        }
     }
 
     let rootURL: URL
@@ -290,6 +293,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSMen
         } else {
             reloadTabBar()
             saveSession()
+        }
+        if tabs.tabs.isEmpty, EditorSettings.shared.closesWindowWithLastTab {
+            window?.performClose(nil)
         }
     }
 

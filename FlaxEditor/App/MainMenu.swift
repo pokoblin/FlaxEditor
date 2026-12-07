@@ -26,6 +26,8 @@ enum MainMenu {
         let menu = NSMenu(title: name)
         menu.addItem(item("关于 \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         menu.addItem(.separator())
+        menu.addItem(item("设置…", #selector(AppDelegate.showSettings(_:)), ","))
+        menu.addItem(.separator())
         let services = NSMenuItem(title: "服务", action: nil, keyEquivalent: "")
         services.submenu = NSMenu(title: "服务")
         NSApp.servicesMenu = services.submenu
@@ -183,13 +185,9 @@ enum MainMenu {
         menu.addItem(submenuItem(encodings))
 
         let syntaxes = NSMenu(title: "语法")
-        syntaxes.addItem(item(StatusBarView.plainTextTitle, #selector(EditorViewController.changeSyntax(_:))))
-        syntaxes.addItem(.separator())
-        for definition in SyntaxDefinitions.all {
-            let menuItem = item(definition.name, #selector(EditorViewController.changeSyntax(_:)))
-            menuItem.representedObject = definition.name
-            syntaxes.addItem(menuItem)
-        }
+        syntaxes.delegate = DynamicMenus.shared
+        DynamicMenus.shared.syntaxMenu = syntaxes
+        DynamicMenus.shared.menuNeedsUpdate(syntaxes)
         menu.addItem(submenuItem(syntaxes))
         return menu
     }
@@ -204,6 +202,7 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item("自动换行", #selector(AppDelegate.toggleWrapsLines(_:)), "w", [.command, .option]))
         menu.addItem(item("显示行号", #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
+        menu.addItem(item("显示不可见字符", #selector(AppDelegate.toggleInvisibles(_:)), "i", [.command, .option]))
 
         let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
         let right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
@@ -220,11 +219,9 @@ enum MainMenu {
         menu.addItem(.separator())
 
         let themes = NSMenu(title: "主题")
-        for theme in Theme.all {
-            let menuItem = item(theme.title, #selector(AppDelegate.selectTheme(_:)))
-            menuItem.representedObject = theme.name
-            themes.addItem(menuItem)
-        }
+        themes.delegate = DynamicMenus.shared
+        DynamicMenus.shared.themeMenu = themes
+        DynamicMenus.shared.menuNeedsUpdate(themes)
         menu.addItem(submenuItem(themes))
         menu.addItem(.separator())
         menu.addItem(item("进入全屏幕", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
@@ -254,6 +251,8 @@ enum MainMenu {
 
     // MARK: 工具
 
+    static func makeItem(_ title: String, _ action: Selector?) -> NSMenuItem { item(title, action) }
+
     private static func item(_ title: String, _ action: Selector?, _ key: String = "",
                              _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
         let menuItem = NSMenuItem(title: title, action: action, keyEquivalent: key)
@@ -265,5 +264,36 @@ enum MainMenu {
         let menuItem = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
         menuItem.submenu = menu
         return menuItem
+    }
+}
+
+/// 内容会变的子菜单（主题、语法）：打开时按当前列表重建
+final class DynamicMenus: NSObject, NSMenuDelegate {
+    static let shared = DynamicMenus()
+
+    weak var themeMenu: NSMenu?
+    weak var syntaxMenu: NSMenu?
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === themeMenu {
+            menu.removeAllItems()
+            for theme in Theme.all {
+                let item = MainMenu.makeItem(theme.title, #selector(AppDelegate.selectTheme(_:)))
+                item.representedObject = theme.name
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+            menu.addItem(MainMenu.makeItem("跟随系统外观", #selector(AppDelegate.toggleFollowSystemAppearance(_:))))
+            menu.addItem(MainMenu.makeItem("主题设置…", #selector(AppDelegate.showAppearanceSettings(_:))))
+        } else if menu === syntaxMenu {
+            menu.removeAllItems()
+            menu.addItem(MainMenu.makeItem(StatusBarView.plainTextTitle, #selector(EditorViewController.changeSyntax(_:))))
+            menu.addItem(.separator())
+            for definition in SyntaxDefinitions.all {
+                let item = MainMenu.makeItem(definition.name, #selector(EditorViewController.changeSyntax(_:)))
+                item.representedObject = definition.name
+                menu.addItem(item)
+            }
+        }
     }
 }

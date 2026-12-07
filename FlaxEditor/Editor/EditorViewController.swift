@@ -44,7 +44,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     override func loadView() {
         // TextKit 1：手动搭建 storage → layoutManager → container → textView
-        let layoutManager = NSLayoutManager()
+        let layoutManager = EditorLayoutManager()
         layoutManager.allowsNonContiguousLayout = true
         document.textStorage.addLayoutManager(layoutManager)
 
@@ -54,6 +54,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         let textView = EditorTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), textContainer: container)
         let folding = FoldingController(layoutManager: layoutManager)
+        layoutManager.folding = folding
         textView.folding = folding
         self.folding = folding
         textView.minSize = .zero
@@ -147,6 +148,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         center.addObserver(self, selector: #selector(documentDidReloadText(_:)), name: .documentDidReloadText, object: document)
         center.addObserver(self, selector: #selector(documentFormatDidChange(_:)), name: .documentFormatDidChange, object: document)
         center.addObserver(self, selector: #selector(documentSyntaxDidChange(_:)), name: .documentSyntaxDidChange, object: document)
+        center.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)), name: .syntaxDefinitionsDidChange, object: nil)
         center.addObserver(self, selector: #selector(storageDidProcessEditing(_:)), name: NSTextStorage.didProcessEditingNotification, object: document.textStorage)
         center.addObserver(self, selector: #selector(scrollViewDidScroll(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
         scrollView.contentView.postsFrameChangedNotifications = true
@@ -210,7 +212,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.backgroundColor = theme.background
         textView.insertionPointColor = theme.text
         textView.selectedTextAttributes = [.backgroundColor: theme.selection]
-        textView.currentLineColor = theme.currentLine
+        textView.currentLineColor = settings.highlightsCurrentLine ? theme.currentLine : nil
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = attributes
         scrollView.backgroundColor = theme.background
@@ -225,6 +227,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView.currentTextColor = theme.currentLineNumber
         lineNumberView.backgroundColor = theme.background
         scrollView.rulersVisible = settings.showsLineNumbers
+
+        folding.lineHeightMultiple = CGFloat(settings.lineHeight)
+        if let layoutManager = textView.layoutManager as? EditorLayoutManager {
+            layoutManager.invisiblesFont = font
+            layoutManager.invisiblesColor = theme.invisibles
+            layoutManager.showsInvisibles = settings.showsInvisibles
+        }
+        indentUnitCache = nil
 
         setWrapsLines(settings.wrapsLines)
         highlighter?.colors = theme.syntaxColors
@@ -266,6 +276,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func documentSyntaxDidChange(_ notification: Notification) {
         highlighter.definition = document.syntax
+        statusBar.update(syntax: document.syntax)
+    }
+
+    @objc private func syntaxDefinitionsDidChange(_ notification: Notification) {
+        statusBar.rebuildSyntaxItems()
         statusBar.update(syntax: document.syntax)
     }
 

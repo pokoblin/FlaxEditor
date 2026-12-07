@@ -1,14 +1,29 @@
 import AppKit
+import EditorCore
 
 extension Notification.Name {
     static let editorSettingsDidChange = Notification.Name("FlaxEditorSettingsDidChange")
 }
 
-/// 全局编辑器设置（UserDefaults 持久化，修改后广播通知）
+/// 打开 App 时做什么
+enum LaunchBehavior: String, CaseIterable {
+    case newDocument, restoreWindows, nothing
+
+    var title: String {
+        switch self {
+        case .newDocument: return "新建空白文档"
+        case .restoreWindows: return "恢复上次的窗口"
+        case .nothing: return "什么都不做"
+        }
+    }
+}
+
+/// 全局设置（UserDefaults 持久化，修改后广播通知）
 final class EditorSettings {
     static let shared = EditorSettings()
 
     private let defaults = UserDefaults.standard
+    private var appearanceObservation: NSKeyValueObservation?
 
     private init() {
         defaults.register(defaults: [
@@ -17,23 +32,97 @@ final class EditorSettings {
             Key.wrapsLines: true,
             Key.showsLineNumbers: true,
             Key.tabWidth: 4,
+            Key.lineHeight: 1.0,
+            Key.insertsSpaces: true,
+            Key.detectsIndentation: true,
+            Key.highlightsCurrentLine: true,
+            Key.showsInvisibles: false,
+            Key.smartIndent: true,
+            Key.trimsTrailingWhitespace: false,
+            Key.ensuresFinalNewline: false,
+            Key.followsSystemAppearance: false,
+            Key.lightTheme: Theme.paper.name,
+            Key.darkTheme: Theme.night.name,
+            Key.launchBehavior: LaunchBehavior.newDocument.rawValue,
+            Key.closesWindowWithLastTab: false,
+            Key.newDocumentEncoding: 0,
+            Key.newDocumentLineEnding: 0,
+            Key.prefersGB18030: false,
         ])
     }
 
-    private enum Key {
+    enum Key {
         static let theme = "theme"
+        static let fontName = "fontName"
         static let fontSize = "fontSize"
         static let wrapsLines = "wrapsLines"
         static let showsLineNumbers = "showsLineNumbers"
         static let tabWidth = "tabWidth"
+        static let lineHeight = "lineHeight"
+        static let insertsSpaces = "insertsSpaces"
+        static let detectsIndentation = "detectsIndentation"
+        static let highlightsCurrentLine = "highlightsCurrentLine"
+        static let showsInvisibles = "showsInvisibles"
+        static let smartIndent = "smartIndent"
+        static let autoPairBrackets = "autoPairBrackets"
+        static let trimsTrailingWhitespace = "trimsTrailingWhitespaceOnSave"
+        static let ensuresFinalNewline = "ensuresFinalNewlineOnSave"
+        static let followsSystemAppearance = "followsSystemAppearance"
+        static let lightTheme = "lightTheme"
+        static let darkTheme = "darkTheme"
+        static let launchBehavior = "launchBehavior"
+        static let closesWindowWithLastTab = "closesWindowWithLastTab"
+        static let newDocumentEncoding = "newDocumentEncoding"
+        static let newDocumentLineEnding = "newDocumentLineEnding"
+        static let prefersGB18030 = "prefersGB18030"
+        static let extensionOverrides = "syntaxExtensionOverrides"
     }
+
+    // MARK: 主题
 
     var themeName: String {
         get { defaults.string(forKey: Key.theme) ?? Theme.system.name }
         set { defaults.set(newValue, forKey: Key.theme); notify() }
     }
 
-    var theme: Theme { Theme.all.first { $0.name == themeName } ?? .system }
+    /// 跟随系统外观时，浅色 / 深色下分别使用的主题
+    var followsSystemAppearance: Bool {
+        get { defaults.bool(forKey: Key.followsSystemAppearance) }
+        set { defaults.set(newValue, forKey: Key.followsSystemAppearance); notify() }
+    }
+
+    var lightThemeName: String {
+        get { defaults.string(forKey: Key.lightTheme) ?? Theme.paper.name }
+        set { defaults.set(newValue, forKey: Key.lightTheme); notify() }
+    }
+
+    var darkThemeName: String {
+        get { defaults.string(forKey: Key.darkTheme) ?? Theme.night.name }
+        set { defaults.set(newValue, forKey: Key.darkTheme); notify() }
+    }
+
+    /// 当前生效的主题
+    var theme: Theme {
+        if followsSystemAppearance {
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return Theme.named(dark ? darkThemeName : lightThemeName) ?? .system
+        }
+        return Theme.named(themeName) ?? .system
+    }
+
+    /// 系统外观变化时（跟随系统时要换主题）通知编辑器
+    func observeSystemAppearance() {
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.notify() }
+        }
+    }
+
+    /// 用户主题重新读取后刷新
+    func themesDidReload() {
+        notify()
+    }
+
+    // MARK: 字体
 
     static let fontSizeRange: ClosedRange<CGFloat> = 8...36
     static let defaultFontSize: CGFloat = 12
@@ -47,7 +136,26 @@ final class EditorSettings {
         }
     }
 
-    var font: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
+    /// 字体的 PostScript 名称；nil 为系统等宽字体
+    var fontName: String? {
+        get { defaults.string(forKey: Key.fontName) }
+        set { defaults.set(newValue, forKey: Key.fontName); notify() }
+    }
+
+    var font: NSFont {
+        if let fontName, let font = NSFont(name: fontName, size: fontSize) { return font }
+        return .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+    }
+
+    static let lineHeightRange: ClosedRange<Double> = 1.0...2.0
+
+    /// 行高倍数
+    var lineHeight: Double {
+        get { min(max(defaults.double(forKey: Key.lineHeight), Self.lineHeightRange.lowerBound), Self.lineHeightRange.upperBound) }
+        set { defaults.set(newValue, forKey: Key.lineHeight); notify() }
+    }
+
+    // MARK: 编辑
 
     var wrapsLines: Bool {
         get { defaults.bool(forKey: Key.wrapsLines) }
@@ -61,7 +169,90 @@ final class EditorSettings {
 
     var tabWidth: Int {
         get { max(1, defaults.integer(forKey: Key.tabWidth)) }
-        set { defaults.set(newValue, forKey: Key.tabWidth); notify() }
+        set { defaults.set(min(max(newValue, 1), 16), forKey: Key.tabWidth); notify() }
+    }
+
+    /// 按 Tab 和自动缩进时插入空格（否则制表符）
+    var insertsSpaces: Bool {
+        get { defaults.bool(forKey: Key.insertsSpaces) }
+        set { defaults.set(newValue, forKey: Key.insertsSpaces); notify() }
+    }
+
+    /// 按文件已有的缩进自动判断用空格还是制表符
+    var detectsIndentation: Bool {
+        get { defaults.bool(forKey: Key.detectsIndentation) }
+        set { defaults.set(newValue, forKey: Key.detectsIndentation); notify() }
+    }
+
+    var highlightsCurrentLine: Bool {
+        get { defaults.bool(forKey: Key.highlightsCurrentLine) }
+        set { defaults.set(newValue, forKey: Key.highlightsCurrentLine); notify() }
+    }
+
+    var showsInvisibles: Bool {
+        get { defaults.bool(forKey: Key.showsInvisibles) }
+        set { defaults.set(newValue, forKey: Key.showsInvisibles); notify() }
+    }
+
+    /// 回车时按语言规则加减缩进（关闭时只沿用当前行缩进）
+    var smartIndent: Bool {
+        get { defaults.bool(forKey: Key.smartIndent) }
+        set { defaults.set(newValue, forKey: Key.smartIndent); notify() }
+    }
+
+    var autoPairsBrackets: Bool {
+        get { defaults.object(forKey: Key.autoPairBrackets) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.autoPairBrackets); notify() }
+    }
+
+    var trimsTrailingWhitespaceOnSave: Bool {
+        get { defaults.bool(forKey: Key.trimsTrailingWhitespace) }
+        set { defaults.set(newValue, forKey: Key.trimsTrailingWhitespace); notify() }
+    }
+
+    var ensuresFinalNewlineOnSave: Bool {
+        get { defaults.bool(forKey: Key.ensuresFinalNewline) }
+        set { defaults.set(newValue, forKey: Key.ensuresFinalNewline); notify() }
+    }
+
+    // MARK: 通用
+
+    var launchBehavior: LaunchBehavior {
+        get { LaunchBehavior(rawValue: defaults.string(forKey: Key.launchBehavior) ?? "") ?? .newDocument }
+        set { defaults.set(newValue.rawValue, forKey: Key.launchBehavior); notify() }
+    }
+
+    /// 关闭最后一个标签时一并关闭项目窗口
+    var closesWindowWithLastTab: Bool {
+        get { defaults.bool(forKey: Key.closesWindowWithLastTab) }
+        set { defaults.set(newValue, forKey: Key.closesWindowWithLastTab); notify() }
+    }
+
+    var newDocumentEncoding: FileEncoding {
+        get {
+            let index = defaults.integer(forKey: Key.newDocumentEncoding)
+            return FileEncoding.presets.indices.contains(index) ? FileEncoding.presets[index] : .utf8
+        }
+        set { defaults.set(max(0, newValue.presetTag), forKey: Key.newDocumentEncoding); notify() }
+    }
+
+    var newDocumentLineEnding: LineEnding {
+        get { LineEnding(tag: defaults.integer(forKey: Key.newDocumentLineEnding)) ?? .lf }
+        set { defaults.set(newValue.tag, forKey: Key.newDocumentLineEnding); notify() }
+    }
+
+    /// 打开非 UTF-8 文件时先按 GB18030 解读
+    var prefersGB18030: Bool {
+        get { defaults.bool(forKey: Key.prefersGB18030) }
+        set { defaults.set(newValue, forKey: Key.prefersGB18030); notify() }
+    }
+
+    // MARK: 语法
+
+    /// 扩展名（或完整文件名）→ 语言名
+    var extensionOverrides: [String: String] {
+        get { defaults.dictionary(forKey: Key.extensionOverrides) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.extensionOverrides); SyntaxStore.shared.reload() }
     }
 
     private func notify() {

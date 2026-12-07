@@ -386,7 +386,7 @@ final class EditorTextView: NSTextView {
     /// 回车：沿用当前行缩进，按语言规则多缩进一级，在空括号中间展开成三行
     override func insertNewline(_ sender: Any?) {
         guard let storage = textStorage, !hasMarkedText() else { return super.insertNewline(sender) }
-        let rules = textSource?.editingRules
+        let rules = EditorSettings.shared.smartIndent ? textSource?.editingRules : nil
         let edit = SmartIndent.newline(in: storage.string as NSString, at: cursorSelections, rules: rules,
                                        indentUnit: textSource?.indentUnit ?? "\t")
         perform(edit, actionName: "输入")
@@ -436,20 +436,18 @@ final class EditorTextView: NSTextView {
 
     private func typingEdit(_ text: String, selections: [TextSelection]) -> MultiCursor.Edit? {
         guard text.count == 1, let textSource else { return nil }
-        return TypingAssist.insert(text, in: string as NSString, at: selections, rules: textSource.editingRules,
+        var rules = textSource.editingRules
+        if !EditorSettings.shared.smartIndent { rules.decreaseIndent = nil }
+        return TypingAssist.insert(text, in: string as NSString, at: selections, rules: rules,
                                    autoPair: Self.autoPairsBrackets, indentUnit: textSource.indentUnit, tabWidth: tabWidth)
     }
 
     // MARK: 自动补全括号开关
 
-    private static let autoPairKey = "autoPairBrackets"
-
-    static var autoPairsBrackets: Bool {
-        UserDefaults.standard.object(forKey: autoPairKey) as? Bool ?? true
-    }
+    static var autoPairsBrackets: Bool { EditorSettings.shared.autoPairsBrackets }
 
     @objc func toggleAutoPairing(_ sender: Any?) {
-        UserDefaults.standard.set(!Self.autoPairsBrackets, forKey: Self.autoPairKey)
+        EditorSettings.shared.autoPairsBrackets.toggle()
     }
 
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -494,8 +492,21 @@ final class EditorTextView: NSTextView {
             setNeedsDisplay(visibleRect)
         }
         if multiSelections == nil, expandSnippetBeforeCaret() { return }
+        let unit = textSource?.indentUnit ?? "\t"
         if let multiSelections {
-            perform(MultiCursor.insert("\t", at: multiSelections), actionName: "输入")
+            perform(MultiCursor.insert(unit, at: multiSelections), actionName: "输入")
+            return
+        }
+        // 用空格缩进时插到下一个制表位
+        if unit != "\t", let storage = textStorage {
+            let text = storage.string as NSString
+            let caret = selectedRange().location
+            let lineStart = text.lineRange(for: NSRange(location: caret, length: 0)).location
+            var column = 0
+            for index in lineStart..<caret {
+                column = text.character(at: index) == 0x09 ? (column / tabWidth + 1) * tabWidth : column + 1
+            }
+            insertText(String(repeating: " ", count: tabWidth - column % tabWidth), replacementRange: selectedRange())
             return
         }
         super.insertTab(sender)

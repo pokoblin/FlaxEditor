@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let settings = EditorSettings.shared
@@ -6,14 +7,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         NSApp.windowsMenu = NSApp.mainMenu?.item(withTag: MainMenu.windowMenuTag)?.submenu
+        // 自定义语法、主题要在打开文件前加载
+        SyntaxStore.shared.start()
+        ThemeStore.shared.startWatching()
+        settings.observeSystemAppearance()
     }
+
+    private var isLaunching = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
+        if settings.launchBehavior == .restoreWindows { restoreWindows() }
+        DispatchQueue.main.async { self.isLaunching = false }
     }
 
+    /// 启动时是否新建空白文档（按设置；之后点 Dock 图标时照常新建）
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        guard isLaunching else { return true }
+        switch settings.launchBehavior {
+        case .newDocument: return true
+        case .nothing: return false
+        case .restoreWindows: return !restoredAnything
+        }
+    }
+
+    // MARK: 恢复上次的窗口
+
+    private static let lastWindowsKey = "lastWindows"
+    private var restoredAnything = false
+
     func applicationWillTerminate(_ notification: Notification) {
+        recordOpenWindows()
         ProjectWindowController.saveAllSessions()
+    }
+
+    /// 记下打开的项目文件夹和独立窗口里的文件（按窗口前后顺序）
+    private func recordOpenWindows() {
+        var entries: [[String: String]] = []
+        for window in NSApp.orderedWindows.reversed() {
+            if let project = window.windowController as? ProjectWindowController {
+                entries.append(["folder": project.rootURL.path])
+            } else if let controller = window.windowController as? DocumentWindowController,
+                      let url = (controller.document as? NSDocument)?.fileURL {
+                entries.append(["file": url.path])
+            }
+        }
+        UserDefaults.standard.set(entries, forKey: Self.lastWindowsKey)
+    }
+
+    private func restoreWindows() {
+        let entries = UserDefaults.standard.array(forKey: Self.lastWindowsKey) as? [[String: String]] ?? []
+        for entry in entries {
+            if let folder = entry["folder"], FileManager.default.fileExists(atPath: folder) {
+                ProjectWindowController.open(folder: URL(fileURLWithPath: folder))
+                restoredAnything = true
+            } else if let file = entry["file"], FileManager.default.fileExists(atPath: file) {
+                NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: file), display: true) { _, _, _ in }
+                restoredAnything = true
+            }
+        }
+    }
+
+    // MARK: 设置
+
+    @objc func showSettings(_ sender: Any?) {
+        SettingsWindowController.shared.show()
+    }
+
+    @objc func showAppearanceSettings(_ sender: Any?) {
+        SettingsWindowController.shared.show(pane: 2)
+    }
+
+    @objc func toggleInvisibles(_ sender: Any?) {
+        settings.showsInvisibles.toggle()
+    }
+
+    @objc func toggleFollowSystemAppearance(_ sender: Any?) {
+        settings.followsSystemAppearance.toggle()
     }
 
     /// ⌘W 的默认处理（独立窗口、面板）：关闭窗口。项目窗口里由 ProjectWindowController 改为关闭标签
@@ -43,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func selectTheme(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
+        settings.followsSystemAppearance = false
         settings.themeName = name
     }
 
@@ -70,7 +141,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(toggleLineNumbers(_:)):
             menuItem.state = settings.showsLineNumbers ? .on : .off
         case #selector(selectTheme(_:)):
-            menuItem.state = (menuItem.representedObject as? String) == settings.themeName ? .on : .off
+            menuItem.state = !settings.followsSystemAppearance && (menuItem.representedObject as? String) == settings.themeName ? .on : .off
+        case #selector(toggleFollowSystemAppearance(_:)):
+            menuItem.state = settings.followsSystemAppearance ? .on : .off
+        case #selector(toggleInvisibles(_:)):
+            menuItem.state = settings.showsInvisibles ? .on : .off
         case #selector(increaseFontSize(_:)):
             return settings.fontSize < EditorSettings.fontSizeRange.upperBound
         case #selector(decreaseFontSize(_:)):
