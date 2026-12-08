@@ -85,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.showsIndentGuides.toggle()
     }
 
+    @objc func toggleStickyScroll(_ sender: Any?) {
+        settings.showsStickyScroll.toggle()
+    }
+
     @objc func toggleStatistics(_ sender: Any?) {
         settings.showsStatistics.toggle()
     }
@@ -260,6 +264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             menuItem.state = settings.showsInvisibles ? .on : .off
         case #selector(toggleIndentGuides(_:)):
             menuItem.state = settings.showsIndentGuides ? .on : .off
+        case #selector(toggleStickyScroll(_:)):
+            menuItem.state = settings.showsStickyScroll ? .on : .off
         case #selector(toggleStatistics(_:)):
             menuItem.state = settings.showsStatistics ? .on : .off
         case #selector(toggleSelectionInstances(_:)):

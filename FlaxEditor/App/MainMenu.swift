@@ -323,6 +323,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Show Line Numbers"), #selector(AppDelegate.toggleLineNumbers(_:)), "l", [.command, .option]))
         menu.addItem(item(String(localized: "Show Invisibles"), #selector(AppDelegate.toggleInvisibles(_:)), "i", [.command, .option]))
         menu.addItem(item(String(localized: "Show Indent Guides"), #selector(AppDelegate.toggleIndentGuides(_:))))
+        menu.addItem(item(String(localized: "Sticky Scroll"), #selector(AppDelegate.toggleStickyScroll(_:))))
         menu.addItem(item(String(localized: "Highlight Other Instances of Selected Text"), #selector(AppDelegate.toggleSelectionInstances(_:))))
         menu.addItem(item(String(localized: "Show Text Statistics"), #selector(AppDelegate.toggleStatistics(_:))))
 

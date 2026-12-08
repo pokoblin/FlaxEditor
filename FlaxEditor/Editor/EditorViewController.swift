@@ -39,6 +39,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 状态栏里「N 处相同」
     private var selectionInstanceCount: (value: Int, truncated: Bool)?
     private(set) var folding: FoldingController!
+    /// 粘性滚动：顶部固定的函数、类型、标题
+    private(set) var stickyScroll: StickyScrollView!
+    /// 能固定在顶部的块（折叠块或大纲变化时重算）
+    var stickyBlocks: [StickyScroll.Block] = []
     /// 智能扩选的历史（收缩用）
     var selectionExpansion = SelectionExpansionHistory()
     /// 缩进单位的缓存（判断要扫全文，两秒内复用）
@@ -142,7 +146,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             guard let self else { return }
             self.textView.needsDisplay = true
             self.lineNumberView.needsDisplay = true
+            self.updateStickyScroll()
         }
+
+        let sticky = StickyScrollView(textView: textView, ruler: ruler)
+        sticky.onSelect = { [weak self] block, row in self?.jumpToStickyHeader(block, row: row) }
+        scrollView.addSubview(sticky)
+        stickyScroll = sticky
 
         findBar.delegate = self
         findBar.isHidden = true
@@ -226,7 +236,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             self.outline = items
             NotificationCenter.default.post(name: .editorOutlineDidChange, object: self)
         }
-        highlighter.onFoldRegionsChange = { [weak self] regions in self?.folding.setRegions(regions) }
+        highlighter.onFoldRegionsChange = { [weak self] regions in
+            guard let self else { return }
+            // 大纲与折叠块同一轮送到（大纲在前），在这里重算粘性滚动的块
+            self.stickyBlocks = StickyScroll.blocks(regions: regions, outline: self.outline, in: self.document.textStorage.string as NSString)
+            self.folding.setRegions(regions)
+        }
         highlighter.fileExtension = document.fileURL?.pathExtension
         highlighter.definition = document.syntax
         highlighter.textDidReload()
@@ -331,6 +346,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = attributes
         scrollView.backgroundColor = theme.background
+        stickyScroll.backgroundColor = theme.background
+        stickyScroll.separatorColor = theme.lineNumber.withAlphaComponent(0.35)
 
         let storage = document.textStorage
         storage.beginEditing()
@@ -385,6 +402,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter.treeSitterSettingDidChange()
         scheduleStatistics()
         markdownPreview?.settingsDidChange()
+        updateStickyScroll()
     }
 
     // MARK: 文本变化
@@ -447,7 +465,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if !findBar.isHidden { scheduleFindRefresh() }
         scheduleStatistics()
         // storage 处理编辑期间布局尚未更新，状态栏放到下一轮刷新
-        DispatchQueue.main.async { [weak self] in self?.updateStatus() }
+        DispatchQueue.main.async { [weak self] in
+            self?.updateStatus()
+            self?.updateStickyScroll()
+        }
     }
 
     @objc private func scrollViewDidScroll(_ notification: Notification) {
@@ -457,7 +478,30 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         selectionInstances?.visibleRangeDidChange()
         if (!findBar.isHidden && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
         if markdownPreview != nil, !isScrollingFromPreview { schedulePreviewSync() }
+        updateStickyScroll()
         invalidateRestoration()
+    }
+
+    // MARK: 粘性滚动
+
+    func updateStickyScroll() {
+        stickyScroll?.update(blocks: stickyBlocks, lineIndex: lineIndex, enabled: settings.showsStickyScroll)
+    }
+
+    /// 点了顶部固定的一行：滚到那一行（它上面的各层仍固定着），光标放到行内容开头
+    private func jumpToStickyHeader(_ block: StickyScroll.Block, row: Int) {
+        guard let layoutManager = textView.layoutManager else { return }
+        let text = document.textStorage.string as NSString
+        guard block.lineStart < text.length else { return }
+        var caret = block.lineStart
+        while caret < text.length, [0x20, 0x09].contains(text.character(at: caret)) { caret += 1 }
+        let glyph = layoutManager.glyphIndexForCharacter(at: block.lineStart)
+        let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let y = fragment.minY + textView.textContainerOrigin.y - CGFloat(row) * fragment.height
+        textView.setSelectedRange(NSRange(location: caret, length: 0))
+        let clip = scrollView.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: max(0, y)))
+        scrollView.reflectScrolledClipView(clip)
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {

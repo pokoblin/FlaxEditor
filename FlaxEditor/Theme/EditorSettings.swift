@@ -61,6 +61,7 @@ final class EditorSettings {
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
             Key.showsIndentGuides: true,
+            Key.showsStickyScroll: true,
             Key.showsStatistics: false,
             Key.statisticsMetric: "words",
             Key.highlightsSelectionInstances: true,
@@ -106,6 +107,7 @@ final class EditorSettings {
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
         static let showsIndentGuides = "showsIndentGuides"
+        static let showsStickyScroll = "showsStickyScroll"
         static let showsStatistics = "showsStatistics"
         static let statisticsMetric = "statisticsMetric"
         static let highlightsSelectionInstances = "highlightsSelectionInstances"
@@ -316,6 +318,12 @@ final class EditorSettings {
     var statisticsMetric: String {
         get { defaults.string(forKey: Key.statisticsMetric) ?? "words" }
         set { defaults.set(newValue, forKey: Key.statisticsMetric); notify() }
+    }
+
+    /// 滚动时在顶部固定当前所在的函数、类型、标题
+    var showsStickyScroll: Bool {
+        get { defaults.bool(forKey: Key.showsStickyScroll) }
+        set { defaults.set(newValue, forKey: Key.showsStickyScroll); notify() }
     }
 
     var showsIndentGuides: Bool {

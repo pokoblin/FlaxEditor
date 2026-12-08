@@ -23,7 +23,7 @@ final class LineNumberRulerView: NSRulerView {
     weak var folding: FoldingController? {
         didSet { updateThickness() }
     }
-    private static let foldColumnWidth: CGFloat = 12
+    static let foldColumnWidth: CGFloat = 12
 
     init(textView: NSTextView, scrollView: NSScrollView) {
         super.init(scrollView: scrollView, orientation: .verticalRuler)

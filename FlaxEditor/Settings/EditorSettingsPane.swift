@@ -72,6 +72,7 @@ final class EditorSettingsPane: SettingsPane {
                 checkbox(String(localized: "Highlight Current Line"), \.highlightsCurrentLine),
                 checkbox(String(localized: "Show invisibles (space ·, tab →, line break ¬)"), \.showsInvisibles),
                 checkbox(String(localized: "Show Indent Guides"), \.showsIndentGuides),
+                checkbox(String(localized: "Sticky scroll: keep the enclosing function, type or heading at the top"), \.showsStickyScroll),
                 checkbox(String(localized: "Show Text Statistics in the Status Bar"), \.showsStatistics),
             ])),
             (String(localized: "Matching Text"), column([
