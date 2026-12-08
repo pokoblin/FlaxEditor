@@ -1,6 +1,6 @@
 import AppKit
 
-/// 「通用」：启动、标签、新文档、打开文件
+/// 「通用」：语言、启动、窗口标签、iCloud、设置的导入导出
 final class GeneralSettingsPane: SettingsPane {
     override func loadView() {
         title = String(localized: "General")
@@ -11,14 +11,6 @@ final class GeneralSettingsPane: SettingsPane {
                                get: { ProjectWindowController.previewTabsEnabled },
                                set: { ProjectWindowController.previewTabsEnabled = $0 })
         let closeWindow = checkbox(String(localized: "Close the project window when its last tab closes"), \.closesWindowWithLastTab)
-
-        let encoding = popup(FileEncoding.presets.map { ($0.name, $0) },
-                             get: { [settings] in settings.newDocumentEncoding }, set: { [settings] in settings.newDocumentEncoding = $0 })
-        let lineEnding = popup(LineEnding.allCases.map { ($0.menuTitle, $0) },
-                               get: { [settings] in settings.newDocumentLineEnding }, set: { [settings] in settings.newDocumentLineEnding = $0 })
-
-        let gb = checkbox(String(localized: "Read non-UTF-8 files as GB18030 first"), \.prefersGB18030)
-        let gbNote = label(String(localized: "When off, the encoding is detected from GB18030, Big5, Shift_JIS, EUC-KR and Windows-1252 based on the content"), secondary: true)
 
         let languages = [(String(localized: "Match System"), "")] + AppLanguage.supported.map { ($0.name, $0.code) }
         let language = popup(languages, get: { AppLanguage.selected }, set: { [weak self] code in
@@ -57,9 +49,6 @@ final class GeneralSettingsPane: SettingsPane {
             (String(localized: "Language"), row([language, languageNote], spacing: 8)),
             (String(localized: "On Launch"), launch),
             (String(localized: "Editor Tabs"), column([preview, closeWindow])),
-            (String(localized: "New Document Encoding"), encoding),
-            (String(localized: "New Document Line Endings"), lineEnding),
-            (String(localized: "Opening Files"), column([gb, gbNote], spacing: 3)),
             ("iCloud Drive", column([column([syncSettings, syncStatus], spacing: 3), column([drafts, draftsNote], spacing: 3)], spacing: 8)),
             (String(localized: "Settings"), column([
                 row([

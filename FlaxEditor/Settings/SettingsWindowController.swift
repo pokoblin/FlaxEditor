@@ -19,7 +19,9 @@ final class SettingsWindowController: NSWindowController {
         tabs.tabStyle = .toolbar
         let panes: [(SettingsPane, String)] = [
             (GeneralSettingsPane(), "gearshape"),
-            (EditorSettingsPane(), "character.cursor.ibeam"),
+            (DisplaySettingsPane(), "eye"),
+            (EditSettingsPane(), "character.cursor.ibeam"),
+            (FilesSettingsPane(), "doc"),
             (AppearanceSettingsPane(), "paintpalette"),
             (SyntaxSettingsPane(), "chevron.left.forwardslash.chevron.right"),
             (ShortcutsSettingsPane(), "keyboard"),
@@ -39,8 +41,10 @@ final class SettingsWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(pane index: Int? = nil) {
-        if let index { tabs.selectedTabViewItemIndex = index }
+    func show(pane type: SettingsPane.Type? = nil) {
+        if let type, let index = tabs.tabViewItems.firstIndex(where: { $0.viewController.map { Swift.type(of: $0) } == type }) {
+            tabs.selectedTabViewItemIndex = index
+        }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
     }

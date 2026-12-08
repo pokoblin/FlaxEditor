@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func showAppearanceSettings(_ sender: Any?) {
-        SettingsWindowController.shared.show(pane: 2)
+        SettingsWindowController.shared.show(pane: AppearanceSettingsPane.self)
     }
 
     @objc func toggleInvisibles(_ sender: Any?) {

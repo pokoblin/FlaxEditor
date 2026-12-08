@@ -1,13 +1,13 @@
 import AppKit
 import EditorCore
 
-/// 「编辑器」：字体、行高、缩进、显示、输入、保存时处理
-final class EditorSettingsPane: SettingsPane {
+/// 「显示」：字体、行高、编辑区显示、相同文本高亮、Markdown 预览
+final class DisplaySettingsPane: SettingsPane {
     private let fontPicker = FontFamilyPicker()
     private let weightNote = NSTextField(labelWithString: "")
 
     override func loadView() {
-        title = String(localized: "Editor")
+        title = String(localized: "Display")
 
         // 字体：按钮显示当前字体，点击弹出带搜索的字体列表（字体族列表在后台读取并缓存）
         fontPicker.widthAnchor.constraint(equalToConstant: 220).isActive = true
@@ -42,16 +42,6 @@ final class EditorSettingsPane: SettingsPane {
         let lineHeight = popup(lineHeights, get: { [settings] in (settings.lineHeight * 10).rounded() / 10 },
                                set: { [settings] in settings.lineHeight = $0 })
 
-        let tabWidth = popup([2, 3, 4, 6, 8].map { ("\($0)", $0) }, get: { [settings] in settings.tabWidth },
-                             set: { [settings] in settings.tabWidth = $0 })
-        let indentKind = popup([(String(localized: "Spaces"), true), (String(localized: "Tabs"), false)], get: { [settings] in settings.insertsSpaces },
-                               set: { [settings] in settings.insertsSpaces = $0 })
-        let detect = checkbox(String(localized: "Detect from the file’s existing indentation"), \.detectsIndentation)
-
-        let reflowWidth = popup([60, 72, 76, 80, 88, 100, 120].map { ("\($0)", $0) },
-                                get: { [settings] in settings.reflowWidth }, set: { [settings] in settings.reflowWidth = $0 })
-        let minPrefix = popup(EditorSettings.completionMinPrefixRange.map { ("\($0)", $0) },
-                              get: { [settings] in settings.completionMinPrefix }, set: { [settings] in settings.completionMinPrefix = $0 })
         let instanceMinLength = popup(EditorSettings.selectionInstanceMinLengthRange.map { ("\($0)", $0) },
                                       get: { [settings] in settings.selectionInstanceMinLength },
                                       set: { [settings] in settings.selectionInstanceMinLength = $0 })
@@ -61,14 +51,14 @@ final class EditorSettingsPane: SettingsPane {
         }
         let instanceDelay = popup(delays, get: { [settings] in (settings.selectionInstanceDelay * 100).rounded() / 100 },
                                   set: { [settings] in settings.selectionInstanceDelay = $0 })
+        // 字号和行高放一行
+        let sizeRow = row([sizeField, sizeStepper, label(String(localized: "Line Height")), lineHeight, label(String(localized: "×"), secondary: true)], spacing: 4)
+        sizeRow.setCustomSpacing(16, after: sizeStepper)
         let grid = form([
             (String(localized: "Font"), fontPicker),
             (String(localized: "Weight"), row([weight, weightNote], spacing: 8)),
-            (String(localized: "Size"), row([sizeField, sizeStepper], spacing: 4)),
-            (String(localized: "Line Height"), row([lineHeight, label(String(localized: "×"), secondary: true)], spacing: 4)),
-            (String(localized: "Tab Width"), tabWidth),
-            (String(localized: "Indent Using"), row([indentKind, detect], spacing: 12)),
-            (String(localized: "Display"), column([
+            (String(localized: "Size"), sizeRow),
+            ("", column([
                 checkbox(String(localized: "Wrap Lines"), \.wrapsLines),
                 checkbox(String(localized: "Show Line Numbers"), \.showsLineNumbers),
                 checkbox(String(localized: "Highlight Current Line"), \.highlightsCurrentLine),
@@ -82,23 +72,6 @@ final class EditorSettingsPane: SettingsPane {
                 row([checkbox(String(localized: "Also for partial words, at least"), \.selectionInstancePartial), instanceMinLength, label(String(localized: "characters"))], spacing: 4),
                 checkbox(String(localized: "Case Sensitive"), \.selectionInstanceCaseSensitive),
                 row([label(String(localized: "Start highlighting")), instanceDelay, label(String(localized: "seconds after the selection stops"))], spacing: 4),
-            ])),
-            (String(localized: "Typing"), column([
-                checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
-                checkbox(String(localized: "Typing a quote or bracket wraps the selected text"), \.surroundsSelection),
-                checkbox(String(localized: "Smart indent (by language, on Return and closing brackets)"), \.smartIndent),
-                row([label(String(localized: "Reflow Paragraph wraps at")), reflowWidth, label(String(localized: "columns"))], spacing: 4),
-            ])),
-            (String(localized: "Word Completion"), column([
-                row([checkbox(String(localized: "Show while typing, after"), \.completionEnabled), minPrefix, label(String(localized: "characters typed"))], spacing: 4),
-                checkbox(String(localized: "Return also accepts (otherwise only Tab)"), \.completionAcceptsReturn),
-                checkbox(String(localized: "Also in strings and comments"), \.completionInStringsAndComments),
-                label(String(localized: "Press ⌥Esc to show it at any time"), secondary: true),
-            ])),
-            (String(localized: "On Save"), column([
-                checkbox(String(localized: "Trim Trailing Whitespace"), \.trimsTrailingWhitespaceOnSave),
-                checkbox(String(localized: "Ensure a final newline"), \.ensuresFinalNewlineOnSave),
-                label(String(localized: "Applied only on ⌘S and Save As; autosave doesn’t change the text"), secondary: true),
             ])),
             (String(localized: "Markdown Preview"), column([
                 checkbox(String(localized: "Load remote images"), \.markdownLoadsRemoteImages),
