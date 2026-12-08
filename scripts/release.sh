@@ -12,7 +12,8 @@ OUT=build/dist
 BUILT="build/Release/$APP_NAME.app"
 
 rm -rf "build/Release"
-xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release -destination "generic/platform=macOS" SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO build -quiet
+xcodebuild -project "$APP_NAME.xcodeproj" -scheme "$APP_NAME" -configuration Release -destination "generic/platform=macOS" SYMROOT="$PWD/build" COMPILER_INDEX_STORE_ENABLE=NO \
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS="--timestamp" build -quiet
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$BUILT/Contents/Info.plist")
 DMG="$OUT/$APP_NAME-$VERSION.dmg"
@@ -27,7 +28,13 @@ rm -rf "$OUT/stage"
 codesign --sign "Developer ID Application" --timestamp "$DMG"
 
 if [[ "${1:-}" != "--skip-notarize" ]]; then
-    xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait
+    # notarytool exits 0 even when the submission is Invalid, so check the status itself
+    RESULT=$(xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait 2>&1 | tee /dev/stderr)
+    if ! grep -q "status: Accepted" <<< "$RESULT"; then
+        ID=$(grep -m1 -oE "id: [0-9a-f-]{36}" <<< "$RESULT" | cut -d' ' -f2)
+        xcrun notarytool log "$ID" --keychain-profile "$PROFILE" >&2
+        exit 1
+    fi
     xcrun stapler staple "$DMG"
     xcrun stapler validate "$DMG"
     spctl -a -t open --context context:primary-signature -vv "$DMG"
