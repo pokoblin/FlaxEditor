@@ -70,6 +70,8 @@ final class Document: NSDocument {
     }
 
     override func makeWindowControllers() {
+        // 崩溃后重新打开的未命名标签副本：放回原来的项目标签
+        if ProjectWindowController.adoptReopenedUntitled(self) { return }
         // 已被项目窗口接管，或位于已打开的项目文件夹内：在项目窗口中显示
         if let project = ProjectWindowController.owner(of: self)
             ?? fileURL.flatMap({ ProjectWindowController.project(containing: $0) }) {
@@ -105,6 +107,10 @@ final class Document: NSDocument {
         }
         unsavedText = nil
         super.save(to: url, ofType: typeName, for: saveOperation) { [weak self] error in
+            // 项目里的未命名标签第一次自动保存后才有副本位置：让项目窗口重新记恢复数据
+            if error == nil, saveOperation == .autosaveElsewhereOperation, let self, self.fileURL == nil {
+                DispatchQueue.main.async { ProjectWindowController.owner(of: self)?.window?.invalidateRestorableState() }
+            }
             // 写出的文件换行符已统一，编码也按当前设置写出
             if error == nil, let self, saveOperation != .autosaveElsewhereOperation,
                self.mixedLineEndings != nil || self.encodingConfidence != .certain {

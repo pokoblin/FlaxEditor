@@ -6,6 +6,8 @@ enum DiffSource {
     case file(URL)
     case document(Document)
     case savedVersion(Document)
+    /// 系统为文档保存的旧版本（「版本历史」）
+    case version(NSFileVersion, Document)
 
     var title: String {
         switch self {
@@ -13,13 +15,23 @@ enum DiffSource {
         case .document(let document): return document.displayName ?? ""
         case .savedVersion(let document):
             return String(localized: "\(document.displayName ?? "") (Saved)")
+        case .version(let version, _):
+            return Self.versionDateFormatter.string(from: version.modificationDate ?? .distantPast)
         }
     }
+
+    static let versionDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .medium
+        formatter.doesRelativeDateFormatting = true
+        return formatter
+    }()
 
     var path: String? {
         switch self {
         case .file(let url): return url.path
-        case .document(let document), .savedVersion(let document): return document.fileURL?.path
+        case .document(let document), .savedVersion(let document), .version(_, let document): return document.fileURL?.path
         }
     }
 
@@ -32,17 +44,25 @@ enum DiffSource {
         case .document(let document):
             return document.textStorage.string
         case .savedVersion(let document):
-            guard let url = document.fileURL, let data = try? Data(contentsOf: url) else { return nil }
-            let decoded = FileEncoding.decode(data, as: document.fileEncoding.encoding)?.0
-                ?? FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030).0
-            return decoded.normalizingLineEndings()
+            guard let url = document.fileURL else { return nil }
+            return Self.decode(url, as: document)
+        case .version(let version, let document):
+            return Self.decode(version.url, as: document)
         }
+    }
+
+    /// 按文档的编码读出（读不了再自动识别），换行统一为 LF
+    private static func decode(_ url: URL, as document: Document) -> String? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        let decoded = FileEncoding.decode(data, as: document.fileEncoding.encoding)?.0
+            ?? FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030).0
+        return decoded.normalizingLineEndings()
     }
 
     var document: Document? {
         switch self {
         case .file: return nil
-        case .document(let document), .savedVersion(let document): return document
+        case .document(let document), .savedVersion(let document), .version(_, let document): return document
         }
     }
 }
@@ -57,8 +77,25 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         controller.showWindow(nil)
     }
 
-    private let left: DiffSource
+    /// 版本历史：左栏从系统保存的旧版本里选，右栏是编辑中的文档，可把左栏的版本还原到文档
+    static func showHistory(of document: Document) {
+        if let existing = open.first(where: { $0.isHistory && $0.right.document === document }) {
+            existing.reloadVersions()
+            existing.showWindow(nil)
+            return
+        }
+        let controller = DiffWindowController(left: .savedVersion(document), right: .document(document), history: true)
+        open.append(controller)
+        controller.showWindow(nil)
+    }
+
+    private var left: DiffSource
     private let right: DiffSource
+    private let isHistory: Bool
+    /// 版本历史里可选的左栏：磁盘上的文件，再按时间从新到旧排列旧版本
+    private var versions: [DiffSource] = []
+    private let versionPopup = NSPopUpButton()
+    private let restoreButton = NSButton()
     private let leftPane = DiffPane(side: .left)
     private let rightPane = DiffPane(side: .right)
     private let summaryLabel = NSTextField(labelWithString: "")
@@ -69,12 +106,15 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
     private var isSyncingScroll = false
     private var refreshPending = false
 
-    private init(left: DiffSource, right: DiffSource) {
+    private init(left: DiffSource, right: DiffSource, history: Bool = false) {
         self.left = left
         self.right = right
+        self.isHistory = history
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-        window.title = String(localized: "\(left.title) ↔ \(right.title)")
+        window.title = history
+            ? String(localized: "Version History of \(right.title)")
+            : String(localized: "\(left.title) ↔ \(right.title)")
         window.minSize = NSSize(width: 500, height: 300)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
@@ -109,10 +149,31 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         summaryLabel.font = .systemFont(ofSize: 12)
         summaryLabel.textColor = .secondaryLabelColor
 
-        let leftTitle = Self.titleLabel(left)
+        let leftViews: [NSView]
+        if isHistory {
+            versionPopup.target = self
+            versionPopup.action = #selector(versionChosen(_:))
+            versionPopup.controlSize = .small
+            versionPopup.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            versionPopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            restoreButton.title = String(localized: "Restore This Version")
+            restoreButton.bezelStyle = .rounded
+            restoreButton.controlSize = .small
+            restoreButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            restoreButton.target = self
+            restoreButton.action = #selector(restoreVersion(_:))
+            versionPopup.autoenablesItems = false
+            let spacer = NSView()
+            spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+            leftViews = [versionPopup, spacer, restoreButton]
+            reloadVersions()
+        } else {
+            leftViews = [Self.titleLabel(left)]
+        }
         let rightTitle = Self.titleLabel(right)
         // 两半各对齐下面的一栏：左栏标题 | 右栏标题 … 差异数 ↑ ↓
-        let leftHalf = NSStackView(views: [leftTitle])
+        let leftHalf = NSStackView(views: leftViews)
+        leftHalf.spacing = 6
         leftHalf.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
         let rightHalf = NSStackView(views: [rightTitle, summaryLabel, previousButton, nextButton])
         rightHalf.spacing = 6
@@ -189,6 +250,7 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         }
         previousButton.isEnabled = !hunks.isEmpty
         nextButton.isEnabled = !hunks.isEmpty
+        restoreButton.isEnabled = !hunks.isEmpty
     }
 
     /// 编辑中的文档改动或保存后自动刷新
@@ -199,6 +261,15 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
             NotificationCenter.default.addObserver(self, selector: #selector(sourceChanged(_:)),
                                                    name: .documentEditedDidChange, object: document)
         }
+        if isHistory, let document = right.document {
+            NotificationCenter.default.addObserver(self, selector: #selector(documentSaved(_:)),
+                                                   name: .documentEditedDidChange, object: document)
+        }
+    }
+
+    @objc private func documentSaved(_ notification: Notification) {
+        guard let document = right.document, !document.isDocumentEdited else { return }
+        DispatchQueue.main.async { [weak self] in self?.reloadVersions() }
     }
 
     @objc private func sourceChanged(_ notification: Notification) {
@@ -209,6 +280,67 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
             self.refreshPending = false
             self.reload()
         }
+    }
+
+    // MARK: 版本历史
+
+    /// 重新列出系统保存的旧版本（保存后会多出新的）
+    private func reloadVersions() {
+        guard isHistory, let document = right.document else { return }
+        let url = document.fileURL
+        // 最新保存的那个版本就是磁盘上的文件，不重复列出
+        let currentDate = url.flatMap { NSFileVersion.currentVersionOfItem(at: $0)?.modificationDate }
+        let others = (url.flatMap { NSFileVersion.otherVersionsOfItem(at: $0) } ?? []).filter { version in
+            guard let currentDate, let date = version.modificationDate else { return true }
+            return date < currentDate
+        }
+        let sorted = others.sorted { ($0.modificationDate ?? .distantPast) > ($1.modificationDate ?? .distantPast) }
+        let selectedURL: URL? = { if case .version(let version, _) = left { return version.url }; return nil }()
+        versions = [.savedVersion(document)] + sorted.map { .version($0, document) }
+
+        // 用 NSMenuItem 添加：addItem(withTitle:) 会去掉同名的项（同一分钟里的两个版本）
+        versionPopup.removeAllItems()
+        for source in versions {
+            let title: String
+            if case .savedVersion = source { title = String(localized: "File on Disk") } else { title = source.title }
+            versionPopup.menu?.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
+        }
+        if sorted.isEmpty {
+            versionPopup.menu?.addItem(.separator())
+            let none = NSMenuItem(title: String(localized: "No Earlier Versions Yet"), action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            versionPopup.menu?.addItem(none)
+        }
+        let index = versions.firstIndex { source in
+            if case .version(let version, _) = source { return version.url == selectedURL }
+            return selectedURL == nil
+        } ?? 0
+        versionPopup.selectItem(at: index)
+        left = versions[index]
+    }
+
+    @objc private func versionChosen(_ sender: NSPopUpButton) {
+        guard versions.indices.contains(sender.indexOfSelectedItem) else { return }
+        left = versions[sender.indexOfSelectedItem]
+        currentHunk = -1
+        reload()
+    }
+
+    /// 把左栏的版本放回文档（可撤销）：只替换首尾相同部分之间的文字
+    @objc private func restoreVersion(_ sender: Any?) {
+        guard let document = right.document, let text = left.text() else { return NSSound.beep() }
+        let current = document.textStorage.string as NSString
+        let target = text as NSString
+        guard current != target else { return }
+        var prefix = 0
+        let limit = min(current.length, target.length)
+        while prefix < limit, current.character(at: prefix) == target.character(at: prefix) { prefix += 1 }
+        var suffix = 0
+        while suffix < limit - prefix,
+              current.character(at: current.length - 1 - suffix) == target.character(at: target.length - 1 - suffix) { suffix += 1 }
+        let range = NSRange(location: prefix, length: current.length - prefix - suffix)
+        let replacement = target.substring(with: NSRange(location: prefix, length: target.length - prefix - suffix))
+        document.applyReplacements([(range, replacement)], actionName: String(localized: "Restore Version"))
     }
 
     // MARK: 跳转

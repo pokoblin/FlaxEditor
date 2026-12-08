@@ -900,7 +900,7 @@ extension EditorViewController {
             menuItem.state = (menuItem.representedObject as? String) == document.syntax?.name ? .on : .off
         case #selector(showOutlinePalette(_:)):
             return !outline.isEmpty
-        case #selector(compareWithSaved(_:)):
+        case #selector(compareWithSaved(_:)), #selector(showVersionHistory(_:)):
             return document.fileURL != nil
         case #selector(useSelectionForFind(_:)), #selector(useSelectionForReplace(_:)):
             return textView.selectedRange().length > 0

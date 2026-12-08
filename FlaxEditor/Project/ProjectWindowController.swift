@@ -406,15 +406,56 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         return document
     }
 
-    /// 窗口恢复时还原未命名标签（接在已恢复的标签后面）
-    private func addUntitledTabs(_ texts: [String]) {
-        for text in texts {
-            guard let document = Self.makeUntitledDocument() else { continue }
-            document.restoreUnsavedText(text)
+    /// 窗口恢复时还原未命名标签（接在已恢复的标签后面）。autosavePaths 与 texts 一一对应（"" 为没有）：
+    /// 崩溃后系统还会按自动保存副本另行重新打开这些文档，那份比恢复数据里的文本新，
+    /// 用它代替，免得同一份文本既在标签里又单独开一个窗口
+    private func addUntitledTabs(_ texts: [String], autosavePaths: [String] = []) {
+        for (index, text) in texts.enumerated() {
+            let path = index < autosavePaths.count ? autosavePaths[index] : ""
+            let document: Document
+            if !path.isEmpty, let reopened = Self.reopenedUntitled(autosavedAt: path) {
+                // 系统已经先打开了它：收进标签，关掉它自己的窗口
+                for controller in reopened.windowControllers {
+                    reopened.removeWindowController(controller)
+                    controller.close()
+                }
+                document = reopened
+            } else {
+                guard let made = Self.makeUntitledDocument() else { continue }
+                made.restoreUnsavedText(text)
+                document = made
+                // 系统稍后才打开副本时，在它建窗口前换掉这份（见 adoptReopenedUntitled）
+                if !path.isEmpty { Self.untitledPlaceholders[path] = (self, made) }
+            }
             let id = newTabID(for: document)
             tabDocuments[id] = document
             tabs.open(id, preview: false)
         }
+    }
+
+    private static func reopenedUntitled(autosavedAt path: String) -> Document? {
+        NSDocumentController.shared.documents.lazy.compactMap { $0 as? Document }.first {
+            $0.fileURL == nil && $0.autosavedContentsFileURL?.standardizedFileURL.path == path && owner(of: $0) == nil
+        }
+    }
+
+    /// 按恢复数据新建、等着被系统重新打开的自动保存副本替换的未命名标签：自动保存路径 → 项目窗口和占位文档
+    private static var untitledPlaceholders: [String: (project: ProjectWindowController, document: Document)] = [:]
+
+    /// 系统重新打开了某个未命名标签的自动保存副本、要给它建窗口时：换掉按恢复数据新建的那份，返回是否已收进标签
+    static func adoptReopenedUntitled(_ document: Document) -> Bool {
+        guard document.fileURL == nil, let path = document.autosavedContentsFileURL?.standardizedFileURL.path,
+              let (project, placeholder) = untitledPlaceholders.removeValue(forKey: path),
+              let id = project.tabID(of: placeholder) else { return false }
+        project.tabDocuments[id] = document
+        if project.currentDocument === placeholder {
+            placeholder.removeWindowController(project)
+            project.currentDocument = nil
+        }
+        project.editors.removeValue(forKey: ObjectIdentifier(placeholder))
+        placeholder.close()
+        project.displayCurrent()
+        return true
     }
 
     /// ⇧⌘T：重新打开最近关闭的标签
@@ -489,12 +530,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     /// 按上次的会话依次打开文件（已删除的跳过），最后切到上次的当前标签。
     /// session 为 nil 时用这个文件夹存在偏好设置里的会话；unsavedTexts：相对路径 → 上次没能写进文件的文本
     private func restoreSession(_ restored: TabSession? = nil, unsavedTexts: [String: String] = [:], editedPaths: Set<String> = [],
-                                untitledTexts: [String] = []) {
+                                untitledTexts: [String] = [], untitledAutosavePaths: [String] = []) {
         guard tabs.tabs.isEmpty else { return }
         guard let session = restored ?? UserDefaults.standard.data(forKey: sessionKey).flatMap(TabSession.decode),
               !session.entries.isEmpty else {
             if !untitledTexts.isEmpty {
-                addUntitledTabs(untitledTexts)
+                addUntitledTabs(untitledTexts, autosavePaths: untitledAutosavePaths)
                 displayCurrent()
             }
             return
@@ -505,7 +546,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
         func finish() {
             isRestoring = false
-            addUntitledTabs(untitledTexts)
+            addUntitledTabs(untitledTexts, autosavePaths: untitledAutosavePaths)
             if let current = session.current {
                 let id = ProjectFiles.canonicalURL(root.appendingPathComponent(current)).path
                 if tabs.contains(id) { tabs.select(id) }
@@ -548,6 +589,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     private enum RestorationKey {
         static let root = "flaxProjectRoot", session = "flaxProjectSession", unsavedTexts = "flaxProjectUnsavedTexts"
         static let editedPaths = "flaxProjectEditedPaths", untitledTexts = "flaxProjectUntitledTexts"
+        static let untitledAutosaves = "flaxProjectUntitledAutosaves"
         static let sidebarCollapsed = "flaxSidebarCollapsed", sidebarWidth = "flaxSidebarWidth", sidebarMode = "flaxSidebarMode"
     }
 
@@ -571,9 +613,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         let edited = tabDocuments.filter { $0.key.hasPrefix(prefix) && $0.value.isDocumentEdited }.map { String($0.key.dropFirst(prefix.count)) }
         if !edited.isEmpty { state.encode(edited as NSArray, forKey: RestorationKey.editedPaths) }
         // 未命名标签没有文件可存：文本放进恢复数据（⌘Q 不询问，下次打开还原）
-        let untitled = tabs.tabs.compactMap { tabDocuments[$0.id] }.filter { $0.fileURL == nil }
-            .map(\.textStorage.string).filter { !$0.isEmpty }
-        if !untitled.isEmpty { state.encode(untitled as NSArray, forKey: RestorationKey.untitledTexts) }
+        let untitled = tabs.tabs.compactMap { tabDocuments[$0.id] }.filter { $0.fileURL == nil && !$0.textStorage.string.isEmpty }
+        if !untitled.isEmpty {
+            state.encode(untitled.map(\.textStorage.string) as NSArray, forKey: RestorationKey.untitledTexts)
+            // 崩溃时系统还会按自动保存副本重新打开它们：记下位置，恢复时认领，不再另开窗口
+            let autosaves = untitled.map { $0.autosavedContentsFileURL?.standardizedFileURL.path ?? "" }
+            state.encode(autosaves as NSArray, forKey: RestorationKey.untitledAutosaves)
+        }
         state.encode(sidebarItem.isCollapsed, forKey: RestorationKey.sidebarCollapsed)
         state.encode(Double(sidebar.view.frame.width), forKey: RestorationKey.sidebarWidth)
         state.encode(sidebar.mode, forKey: RestorationKey.sidebarMode)
@@ -595,6 +641,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         let texts = state.decodeObject(of: [NSDictionary.self, NSString.self], forKey: RestorationKey.unsavedTexts) as? [String: String] ?? [:]
         let edited = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.editedPaths) as? [String] ?? []
         let untitled = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.untitledTexts) as? [String] ?? []
+        let autosaves = state.decodeObject(of: [NSArray.self, NSString.self], forKey: RestorationKey.untitledAutosaves) as? [String] ?? []
         if state.decodeBool(forKey: RestorationKey.sidebarCollapsed) {
             controller.sidebarItem.isCollapsed = true
         } else if state.containsValue(forKey: RestorationKey.sidebarWidth) {
@@ -604,7 +651,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         if state.containsValue(forKey: RestorationKey.sidebarMode) {
             controller.sidebar.mode = state.decodeInteger(forKey: RestorationKey.sidebarMode)
         }
-        controller.restoreSession(session, unsavedTexts: texts, editedPaths: Set(edited), untitledTexts: untitled)
+        controller.restoreSession(session, unsavedTexts: texts, editedPaths: Set(edited), untitledTexts: untitled,
+                                  untitledAutosavePaths: autosaves)
         NSDocumentController.shared.noteNewRecentDocumentURL(root)
         completionHandler(controller.window, nil)
     }
