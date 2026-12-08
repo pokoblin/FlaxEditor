@@ -10,9 +10,9 @@ enum DiffSource {
     var title: String {
         switch self {
         case .file(let url): return url.lastPathComponent
-        case .document(let document): return document.displayName
+        case .document(let document): return document.displayName ?? ""
         case .savedVersion(let document):
-            return String(localized: "\(document.displayName) (Saved)")
+            return String(localized: "\(document.displayName ?? "") (Saved)")
         }
     }
 
@@ -111,13 +111,19 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
 
         let leftTitle = Self.titleLabel(left)
         let rightTitle = Self.titleLabel(right)
-        let header = NSStackView(views: [leftTitle, NSView(), summaryLabel, previousButton, nextButton, NSView(), rightTitle])
+        // 两半各对齐下面的一栏：左栏标题 | 右栏标题 … 差异数 ↑ ↓
+        let leftHalf = NSStackView(views: [leftTitle])
+        leftHalf.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        let rightHalf = NSStackView(views: [rightTitle, summaryLabel, previousButton, nextButton])
+        rightHalf.spacing = 6
+        rightHalf.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        rightHalf.setCustomSpacing(12, after: rightTitle)
+        summaryLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        let header = NSStackView(views: [leftHalf, rightHalf])
         header.orientation = .horizontal
-        header.spacing = 6
-        header.edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
-        header.views[1].setContentHuggingPriority(.defaultLow, for: .horizontal)
-        header.views[5].setContentHuggingPriority(.defaultLow, for: .horizontal)
-        leftTitle.widthAnchor.constraint(equalTo: rightTitle.widthAnchor).isActive = true
+        header.distribution = .fillEqually
+        header.spacing = 0
+        header.edgeInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
 
         let split = NSSplitView()
         split.isVertical = true
@@ -155,6 +161,7 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         label.lineBreakMode = .byTruncatingMiddle
         label.toolTip = source.path
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return label
     }
 
@@ -225,7 +232,7 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         let target = NSPoint(x: visible.minX, y: max(0, y - visible.height / 3))
         leftPane.scrollView.contentView.scroll(to: target)
         leftPane.scrollView.reflectScrolledClipView(leftPane.scrollView.contentView)
-        summaryLabel.stringValue = String(localized: "\(index + 1) of \(hunks.count) changes")
+        summaryLabel.stringValue = String(localized: "Change \(index + 1) of \(hunks.count)")
     }
 
     // MARK: 滚动同步

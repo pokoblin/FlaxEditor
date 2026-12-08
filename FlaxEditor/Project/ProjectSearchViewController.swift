@@ -268,11 +268,16 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
 
     /// 替换全部：搜索结果未截断时只处理列出的文件，否则重新扫描整个文件夹。跳过从结果中移除的项。
     @objc private func replaceAll(_ sender: Any?) {
-        guard job == nil, let regex = currentRegex, let project, !results.isEmpty else { return }
+        guard job == nil, let regex = currentRegex, project != nil, !results.isEmpty else { return }
         let template = TextSearch.template(for: replaceField.stringValue, options: currentOptions)
         let fileCount = reachedLimit ? nil : results.count
-        guard confirmReplace(matches: reachedLimit ? nil : totalMatches, files: fileCount) else { return }
+        confirmReplace(matches: reachedLimit ? nil : totalMatches, files: fileCount) { [weak self] in
+            self?.performReplaceAll(regex: regex, template: template)
+        }
+    }
 
+    private func performReplaceAll(regex: NSRegularExpression, template: String) {
+        guard let project else { return }
         let listed = results.map(\.relativePath)
         let dismissedFiles = self.dismissedFiles
         let dismissedMatches = self.dismissedMatches
@@ -331,7 +336,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         }
     }
 
-    private func confirmReplace(matches: Int?, files: Int?) -> Bool {
+    private func confirmReplace(matches: Int?, files: Int?, then perform: @escaping () -> Void) {
         let alert = NSAlert()
         if let matches, let files {
             alert.messageText = String(localized: "Replace \(matches) matches in \(files) files?")
@@ -341,7 +346,13 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         alert.informativeText = String(localized: "Files that aren’t open are saved directly and can’t be undone.")
         alert.addButton(withTitle: String(localized: "Replace All"))
         alert.addButton(withTitle: String(localized: "Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn
+        guard let window = view.window else {
+            if alert.runModal() == .alertFirstButtonReturn { perform() }
+            return
+        }
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn { perform() }
+        }
     }
 
     // MARK: 右键菜单
