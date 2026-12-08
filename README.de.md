@@ -33,6 +33,10 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 
 - Mehrere Cursor: ⌘D wählt das nächste Vorkommen, ⌃⌘G alle Vorkommen, ⌃⇧↑ / ⌃⇧↓ fügen einen Cursor darüber oder darunter hinzu, ⌥-Ziehen erstellt eine Spaltenauswahl, ⇧⌘L teilt die Auswahl in Zeilen auf
 - Klammerpaare hervorheben, Paare automatisch schließen, sprachabhängiges intelligentes Einrücken und Code-Faltung
+- Auswahl nach Syntax erweitern / verkleinern (⌃⇧⌘→ / ⌃⇧⌘←): Wort, String, Klammern, Anweisung, Funktion, für jeden Cursor
+- Anführungszeichen oder Klammer umschließt die Auswahl; in Markdown auch * _ ~
+- Fixierter Bildlauf hält die umgebende Funktion, den Typ oder die Überschrift oben; ein Klick springt dorthin
+- Absatz neu umbrechen (⌃Q) auf eine feste Breite, mit Kommentarzeichen, Zitaten und Listeneinzug
 - Hebt weitere Vorkommen des ausgewählten Worts hervor
 - Wortvervollständigung aus dem Dokument, den Schlüsselwörtern der Sprache, anderen offenen Tabs und Snippets
 - Snippets mit Tabstopps und gespiegelten Platzhaltern; eigene Snippets als JSON
@@ -172,6 +176,8 @@ scripts/install.sh
 | ⌥⌘↑ / ⌥⌘↓ | Zeilen nach oben / unten verschieben |
 | ⇧⌘D / ⇧⌘K | Zeilen duplizieren / löschen |
 | ⌃⌘J | Zeilen verbinden |
+| ⌃⇧⌘→ / ⌃⇧⌘← | Auswahl erweitern / verkleinern |
+| ⌃Q | Absatz neu umbrechen |
 | ⌃M | Zur passenden Klammer springen |
 | ⌥⌘← / ⌥⌘→ | Einklappen / Ausklappen |
 | ⌥⌘\| | Durch Shell-Befehl filtern |

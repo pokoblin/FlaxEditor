@@ -33,6 +33,10 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 - Multiple cursors: ⌘D selects the next occurrence, ⌃⌘G all occurrences, ⌃⇧↑ / ⌃⇧↓ add a cursor above or below, ⌥-drag makes a column selection, ⇧⌘L splits a selection into lines
 - Bracket matching, auto-closing pairs, language-aware smart indentation and code folding
+- Expand / shrink the selection by syntax (⌃⇧⌘→ / ⌃⇧⌘←): word, string, brackets, statement, function, with every cursor
+- Typing a quote or bracket wraps the selection; in Markdown also * _ ~
+- Sticky scroll keeps the enclosing function, type or heading at the top; click it to jump there
+- Reflow Paragraph (⌃Q) rewraps to a set width, keeping comment markers, quotes and list indentation
 - Highlights other instances of the selected word
 - Word completion from the document, language keywords, other open tabs and snippets
 - Snippets with tab stops and mirrored placeholders; add your own as JSON
@@ -172,6 +176,8 @@ scripts/install.sh
 | ⌥⌘↑ / ⌥⌘↓ | Move Lines Up / Down |
 | ⇧⌘D / ⇧⌘K | Duplicate / Delete Lines |
 | ⌃⌘J | Join Lines |
+| ⌃⇧⌘→ / ⌃⇧⌘← | Expand / Shrink Selection |
+| ⌃Q | Reflow Paragraph |
 | ⌃M | Jump to Matching Bracket |
 | ⌥⌘← / ⌥⌘→ | Fold / Unfold |
 | ⌥⌘\| | Filter Through Shell Command |
