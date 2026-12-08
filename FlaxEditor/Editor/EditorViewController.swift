@@ -39,6 +39,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 状态栏里「N 处相同」
     private var selectionInstanceCount: (value: Int, truncated: Bool)?
     private(set) var folding: FoldingController!
+    /// 智能扩选的历史（收缩用）
+    var selectionExpansion = SelectionExpansionHistory()
     /// 缩进单位的缓存（判断要扫全文，两秒内复用）
     var indentUnitCache: (unit: String, date: Date)?
     private lazy var outlinePalette = OutlinePaletteController { [weak self] item in self?.jump(to: item) }

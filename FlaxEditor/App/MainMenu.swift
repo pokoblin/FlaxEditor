@@ -95,6 +95,10 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"))
         menu.addItem(item(String(localized: "Delete"), #selector(NSText.delete(_:))))
         menu.addItem(item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"))
+        let selectLeft = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
+        let selectRight = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
+        menu.addItem(item(String(localized: "Expand Selection"), #selector(EditorViewController.expandSelection(_:)), selectRight, [.control, .shift, .command]))
+        menu.addItem(item(String(localized: "Shrink Selection"), #selector(EditorViewController.shrinkSelection(_:)), selectLeft, [.control, .shift, .command]))
         menu.addItem(.separator())
 
         let find = NSMenu(title: String(localized: "Find"))

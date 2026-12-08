@@ -309,6 +309,19 @@ final class SyntaxHighlighter {
         }
     }
 
+    /// 语法树里包住各选区的节点范围（扩选用）。先把未交给会话的编辑交过去，再同步查询；
+    /// 没有用 tree-sitter 或正在重新配置时返回 nil。
+    func enclosingSyntaxRanges(of ranges: [NSRange]) -> [[NSRange]]? {
+        guard tsGrammar != nil, !tsReconfigurePending else { return nil }
+        if tsPendingPrefix != .max { flushTreeSitterEdits() }
+        let box = tsBox
+        let length = storage.length
+        return tsQueue.sync {
+            guard let session = box.session, session.text.length == length else { return nil }
+            return ranges.map { session.enclosingNodeRanges(of: $0) }
+        }
+    }
+
     /// 只查询高亮（树已是最新）
     private func queryTreeSitter() {
         let generation = tsGeneration

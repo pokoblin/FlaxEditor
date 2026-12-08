@@ -312,6 +312,28 @@ public final class TreeSitterHighlightSession {
         return tokens
     }
 
+    /// 语法树里包住 range 的各级节点范围（各语言层都算，如 Markdown 里的代码块语言）
+    public func enclosingNodeRanges(of range: NSRange) -> [NSRange] {
+        guard NSMaxRange(range) <= text.length, let snapshot = layer.snapshot() else { return [] }
+        let lower = UInt32(range.location * 2), upper = UInt32(NSMaxRange(range) * 2)
+        var results: [NSRange] = []
+        snapshot.enumerateSnapshots(in: IndexSet()) { layerSnapshot in
+            let tree = layerSnapshot.tree
+            // 注入的语言只在它管的那几段里算
+            if layerSnapshot.depth > 0,
+               !tree.includedRanges.contains(where: { $0.bytes.lowerBound <= lower && upper <= $0.bytes.upperBound }) {
+                return
+            }
+            var node = tree.rootNode?.descendant(in: lower..<upper)
+            while let current = node {
+                let nodeRange = current.range
+                if nodeRange.location <= range.location, NSMaxRange(nodeRange) >= NSMaxRange(range) { results.append(nodeRange) }
+                node = current.parent
+            }
+        }
+        return results
+    }
+
     /// 根节点 S 表达式（调试用）
     public var debugTree: String? {
         layer.snapshot()?.rootSnapshot.tree.rootNode?.sExpressionString
