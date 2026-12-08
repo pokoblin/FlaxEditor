@@ -34,6 +34,28 @@ enum ProjectSearch {
         return data.prefix(8192).contains(0)
     }
 
+    /// 在磁盘文件中替换（文件未在编辑器中打开时使用）：保留原编码、BOM 和主要换行符。
+    /// compute 收到换行统一为 LF 的文本，返回要替换的区间。返回替换次数。
+    static func replaceInFile(at url: URL,
+                              compute: (String) -> [(range: NSRange, string: String)]) throws -> Int {
+        let data = try Data(contentsOf: url)
+        guard data.count <= maxFileSize, !looksBinary(data) else { return 0 }
+        let (raw, encoding) = FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
+        let lineEnding = LineEnding.detect(in: raw) ?? .lf
+        let text = raw.normalizingLineEndings()
+        let items = compute(text)
+        guard !items.isEmpty else { return 0 }
+        let output = TextSearch.apply(items, to: text).converting(to: lineEnding)
+        guard let encoded = encoding.encode(output) else {
+            throw CocoaError(.fileWriteInapplicableStringEncoding, userInfo: [
+                NSLocalizedDescriptionKey: String(localized: "Couldn’t save using \(encoding.name)"),
+                NSFilePathErrorKey: url.path,
+            ])
+        }
+        try encoded.write(to: url, options: .atomic)
+        return items.count
+    }
+
     static func matches(in text: String, regex: NSRegularExpression, limit: Int) -> [LineMatch] {
         guard limit > 0 else { return [] }
         let string = text as NSString

@@ -39,4 +39,27 @@ public enum TextSearch {
         }
         return result
     }
+
+    /// 计算替换：返回升序、互不重叠的 (区间, 替换文本)。
+    /// - only：只替换这些区间上的命中（nil 为全部）；excluding：跳过这些区间上的命中
+    public static func replacements(in text: String, regex: NSRegularExpression, template: String,
+                                    only: Set<NSRange>? = nil, excluding: Set<NSRange> = []) -> [(range: NSRange, string: String)] {
+        var result: [(range: NSRange, string: String)] = []
+        regex.enumerateMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length)) { match, _, _ in
+            guard let match, match.range.length > 0 else { return }
+            if let only, !only.contains(match.range) { return }
+            if excluding.contains(match.range) { return }
+            result.append((match.range, regex.replacementString(for: match, in: text, offset: 0, template: template)))
+        }
+        return result
+    }
+
+    /// 按 replacements 的结果生成新文本
+    public static func apply(_ replacements: [(range: NSRange, string: String)], to text: String) -> String {
+        let result = NSMutableString(string: text)
+        for item in replacements.reversed() {
+            result.replaceCharacters(in: item.range, with: item.string)
+        }
+        return result as String
+    }
 }

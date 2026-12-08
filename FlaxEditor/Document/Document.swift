@@ -191,6 +191,21 @@ final class Document: NSDocument {
         updateChangeCount(.changeDone)
     }
 
+    /// 批量替换文本（文件夹替换用）：有编辑器时可撤销，否则直接改并标记为已修改
+    func applyReplacements(_ items: [(range: NSRange, string: String)], actionName: String) {
+        guard !items.isEmpty else { return }
+        if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
+            textView.replace(ranges: items.map(\.range), with: items.map(\.string), actionName: actionName)
+        } else {
+            textStorage.beginEditing()
+            for item in items.reversed() {
+                textStorage.replaceCharacters(in: item.range, with: item.string)
+            }
+            textStorage.endEditing()
+            updateChangeCount(.changeDone)
+        }
+    }
+
     private func applySaveCleanup() {
         let settings = EditorSettings.shared
         guard settings.trimsTrailingWhitespaceOnSave || settings.ensuresFinalNewlineOnSave else { return }
