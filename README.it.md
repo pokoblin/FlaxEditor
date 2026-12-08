@@ -60,6 +60,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - L’apertura rapida con ⌘P trova i file per corrispondenza approssimativa; fuori da una finestra di progetto cerca tra le schede aperte
 - Schede con modalità anteprima, passaggio alla scheda usata di recente (⌃Tab) e riapertura delle schede chiuse (⇧⌘T)
 - Ogni progetto ricorda le sue schede e le posizioni del cursore
+- **Vista › Dividi editor**: un secondo pannello a destra (⌘\) o in basso (⌥⌘\), sullo stesso file o su un altro; le schede e l’albero dei file offrono Apri nella divisione
 
 ### Palette dei comandi
 
@@ -88,6 +89,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - Rileva codifiche e fine riga (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) e li converte dalla barra di stato
 - I file grandi restano fluidi: indice delle righe incrementale, analisi lessicale in background, evidenziazione solo della parte visibile
 - ⌘Q esce senza chiedere di salvare; l’avvio successivo ripristina ogni finestra, scheda, posizione del cursore e dello scorrimento, la barra laterale, i documenti senza titolo e le modifiche non salvate
+- **File › Cronologia versioni…** confronta il documento con le versioni precedenti conservate da macOS e ne ripristina una in un solo passaggio annullabile; dopo un arresto anomalo, l’avvio successivo recupera le modifiche non salvate
 
 ### Aspetto e impostazioni
 
