@@ -113,9 +113,10 @@ enum SettingsTransfer {
         }
     }
 
-    /// 应用导入的设置，返回给用户看的摘要
+    /// 应用导入的设置，返回给用户看的摘要。
+    /// mirroring：同步时让本机与之一致，文件里没有的偏好恢复默认（文件只增不删）
     @discardableResult
-    static func apply(_ data: Data) throws -> String {
+    static func apply(_ data: Data, mirroring: Bool = false) throws -> String {
         let result = try SettingsArchive.decode(data, schema: schema)
         let archive = result.archive
         let defaults = UserDefaults.standard
@@ -138,6 +139,9 @@ enum SettingsTransfer {
             SyntaxStore.shared.reload()
         }
 
+        if mirroring {
+            for key in schema.keys where archive.preferences[key] == nil { defaults.removeObject(forKey: key) }
+        }
         for (key, value) in archive.preferences {
             switch value {
             case .bool(let v): defaults.set(v, forKey: key)

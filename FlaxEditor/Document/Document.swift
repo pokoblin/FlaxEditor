@@ -71,6 +71,29 @@ final class Document: NSDocument {
         if Thread.isMainThread { post() } else { DispatchQueue.main.async(execute: post) }
     }
 
+    /// 关闭没保存过的新文档：设置允许时先存进 iCloud Drive 草稿，存不了再照常询问
+    override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
+                           contextInfo: UnsafeMutableRawPointer?) {
+        guard DraftStore.canSave(self), let shouldCloseSelector else {
+            return super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+        }
+        DraftStore.save(self) { saved in
+            if saved {
+                // 回调签名：- (void)document:(NSDocument *)doc shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
+                let target = delegate as AnyObject
+                typealias Reply = @convention(c) (AnyObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
+                let reply = unsafeBitCast(target.method(for: shouldCloseSelector), to: Reply.self)
+                reply(target, shouldCloseSelector, self, true, contextInfo)
+            } else {
+                self.askToClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+            }
+        }
+    }
+
+    private func askToClose(withDelegate delegate: Any, shouldClose selector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        super.canClose(withDelegate: delegate, shouldClose: selector, contextInfo: contextInfo)
+    }
+
     override func close() {
         NotificationCenter.default.post(name: .documentWillClose, object: self)
         super.close()

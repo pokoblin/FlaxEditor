@@ -80,6 +80,8 @@ public struct SettingsArchive: Equatable {
         public var archive: SettingsArchive
         /// 跳过的字段（未知或类型不对），给用户看
         public var skipped: [String]
+        /// 导出时间（同步时比较新旧用）
+        public var exportedAt: Date? = nil
     }
 
     public static func decode(_ data: Data, schema: [String: ValueKind]) throws -> ImportResult {
@@ -111,7 +113,8 @@ public struct SettingsArchive: Equatable {
             }
             archive.files[path] = content
         }
-        return ImportResult(archive: archive, skipped: skipped.sorted())
+        let exportedAt = (root["exportedAt"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+        return ImportResult(archive: archive, skipped: skipped.sorted(), exportedAt: exportedAt)
     }
 
     /// 只接受「文件夹/文件名.json」，文件夹在白名单里，文件名不含路径和上级目录

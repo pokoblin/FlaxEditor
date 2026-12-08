@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.activate(ignoringOtherApps: true)
         if settings.launchBehavior == .restoreWindows { restoreLegacyWindows() }
         DispatchQueue.main.async { self.isLaunching = false }
+        SettingsSyncController.shared.start()
     }
 
     /// 启动时是否新建空白文档（按设置；之后点 Dock 图标时照常新建）。
@@ -39,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillTerminate(_ notification: Notification) {
         ProjectWindowController.saveAllSessions()
+        SettingsSyncController.shared.sync()
     }
 
     // MARK: 旧版本的窗口记录

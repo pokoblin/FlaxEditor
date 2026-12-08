@@ -267,7 +267,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     private func requestClose(_ id: String) {
         guard tabs.contains(id) else { return }
         guard let document = tabDocuments[id], document.isDocumentEdited else { return finishClose(id, discard: false) }
-        guard document.fileURL != nil else { return confirmDiscard(id, error: nil) }
+        guard document.fileURL != nil else {
+            guard DraftStore.canSave(document) else { return confirmDiscard(id, error: nil) }
+            // 存成草稿后标签换成草稿文件的路径
+            return DraftStore.save(document) { [weak self] saved in
+                guard let self else { return }
+                if saved, let newID = self.tabID(of: document) { self.finishClose(newID, discard: false) } else { self.confirmDiscard(id, error: nil) }
+            }
+        }
         document.autosave(withImplicitCancellability: false) { [weak self] error in
             DispatchQueue.main.async {
                 if let error { self?.confirmDiscard(id, error: error) } else { self?.finishClose(id, discard: false) }
@@ -764,6 +771,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     // MARK: 关闭窗口
 
     private var confirmedDiscardingUntitled = false
+    private var savingDrafts = false
+    /// 草稿已经存过一轮：再关窗口时剩下的（存不了的）照常询问
+    private var triedDrafts = false
+
+    /// 依次把文档存成草稿（每份存完再存下一份，文件名不会撞）
+    private func saveDrafts(_ documents: [Document], completion: @escaping () -> Void) {
+        guard let first = documents.first else { return completion() }
+        DraftStore.save(first) { [weak self] _ in
+            DispatchQueue.main.async { self?.saveDrafts(Array(documents.dropFirst()), completion: completion) }
+        }
+    }
 
     /// 关窗口时其他未命名标签的改动会丢：先确认（当前标签的文档由 AppKit 照常询问；⌘Q 退出不走这里）
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -771,6 +789,19 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
             $0 !== currentDocument && $0.fileURL == nil && $0.isDocumentEdited && !$0.textStorage.string.isEmpty
         }
         guard !unsaved.isEmpty, !confirmedDiscardingUntitled else { return true }
+        // 先存进 iCloud Drive 草稿，存不了的再询问
+        let drafts = unsaved.filter(DraftStore.canSave)
+        if !savingDrafts, !triedDrafts, !drafts.isEmpty {
+            savingDrafts = true
+            saveDrafts(drafts) { [weak self] in
+                self?.savingDrafts = false
+                self?.triedDrafts = true
+                sender.performClose(nil)
+                self?.triedDrafts = false
+            }
+            return false
+        }
+        guard !savingDrafts else { return false }
         let alert = NSAlert()
         alert.messageText = String(localized: "This window has untitled tabs with unsaved changes")
         alert.informativeText = String(localized: "If you close the window, their changes will be lost.")

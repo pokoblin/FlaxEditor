@@ -96,6 +96,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - 16 thèmes intégrés (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), thèmes JSON personnalisés, et des thèmes clair et sombre distincts qui suivent le système
 - Numéros de ligne, mise en évidence de la ligne courante, caractères invisibles, guides d’indentation, graisse de la police et hauteur de ligne réglables
 - Chaque changement dans les Réglages s’applique immédiatement ; réassignez n’importe quelle commande de menu ; exportez, importez ou réinitialisez tous les réglages
+- Synchronisation facultative via iCloud Drive : réglages, raccourcis et thèmes, syntaxes et extraits personnalisés vous suivent sur vos autres Mac, et les nouveaux documents fermés sans enregistrer vont dans **iCloud Drive › FlaxEditor › Drafts** au lieu d’être perdus (**Réglages › Général › iCloud Drive**)
 - Interface en anglais, japonais, chinois simplifié, chinois traditionnel, coréen, français, allemand, espagnol, italien, portugais (Brésil) et russe, ou Selon le système (**Réglages › Général › Langue**)
 
 ## Performances

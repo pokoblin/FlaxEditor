@@ -28,6 +28,31 @@ final class GeneralSettingsPane: SettingsPane {
         })
         let languageNote = label(String(localized: "Takes effect after restarting FlaxEditor"), secondary: true)
 
+        let sync = SettingsSyncController.shared
+        let syncStatus = label("", secondary: true)
+        let updateStatus = {
+            if !ICloudDrive.isAvailable {
+                syncStatus.stringValue = String(localized: "iCloud Drive is turned off on this Mac")
+            } else if sync.isEnabled, let error = sync.lastError {
+                syncStatus.stringValue = String(localized: "Couldn’t sync: \(error)")
+            } else if sync.isEnabled, let date = sync.lastSyncDate {
+                let when = date.formatted(.relative(presentation: .named))
+                syncStatus.stringValue = String(localized: "Saved in iCloud Drive › FlaxEditor. Last synced \(when)")
+            } else {
+                syncStatus.stringValue = String(localized: "Saved in iCloud Drive › FlaxEditor")
+            }
+        }
+        let syncSettings = checkbox(String(localized: "Sync settings with my other Macs"),
+                                    get: { sync.isEnabled }, set: { sync.isEnabled = $0; updateStatus() })
+        let drafts = checkbox(String(localized: "Save new documents to iCloud Drive when closing them"),
+                              get: { DraftStore.isEnabled }, set: { DraftStore.isEnabled = $0 })
+        let draftsNote = label(String(localized: "Untitled documents go to iCloud Drive › FlaxEditor › Drafts instead of asking whether to save"), secondary: true)
+        onRefresh {
+            syncSettings.isEnabled = ICloudDrive.isAvailable
+            drafts.isEnabled = ICloudDrive.isAvailable
+            updateStatus()
+        }
+
         let grid = form([
             (String(localized: "Language"), row([language, languageNote], spacing: 8)),
             (String(localized: "On Launch"), launch),
@@ -35,6 +60,7 @@ final class GeneralSettingsPane: SettingsPane {
             (String(localized: "New Document Encoding"), encoding),
             (String(localized: "New Document Line Endings"), lineEnding),
             (String(localized: "Opening Files"), column([gb, gbNote], spacing: 3)),
+            ("iCloud Drive", column([column([syncSettings, syncStatus], spacing: 3), column([drafts, draftsNote], spacing: 3)], spacing: 8)),
             (String(localized: "Settings"), column([
                 row([
                     button(String(localized: "Export Settings…")) { [weak self] in SettingsTransfer.export(from: self?.view.window) },
