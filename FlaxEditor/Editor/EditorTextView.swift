@@ -586,7 +586,8 @@ final class EditorTextView: NSTextView {
         var rules = textSource.editingRules
         if !EditorSettings.shared.smartIndent { rules.decreaseIndent = nil }
         return TypingAssist.insert(text, in: string as NSString, at: selections, rules: rules,
-                                   autoPair: Self.autoPairsBrackets, indentUnit: textSource.indentUnit, tabWidth: tabWidth)
+                                   autoPair: Self.autoPairsBrackets, surround: EditorSettings.shared.surroundsSelection,
+                                   indentUnit: textSource.indentUnit, tabWidth: tabWidth)
     }
 
     // MARK: 自动补全括号开关

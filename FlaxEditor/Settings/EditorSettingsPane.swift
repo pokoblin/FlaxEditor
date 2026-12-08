@@ -82,6 +82,7 @@ final class EditorSettingsPane: SettingsPane {
             ])),
             (String(localized: "Typing"), column([
                 checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
+                checkbox(String(localized: "Typing a quote or bracket wraps the selected text"), \.surroundsSelection),
                 checkbox(String(localized: "Smart indent (by language, on Return and closing brackets)"), \.smartIndent),
             ])),
             (String(localized: "Word Completion"), column([

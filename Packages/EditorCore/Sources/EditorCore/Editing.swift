@@ -16,6 +16,8 @@ public struct BracketPair: Equatable, Sendable {
 /// 按语言的编辑规则：自动补全的配对、回车 / 输入时的缩进规则
 public struct EditingRules: @unchecked Sendable {
     public var pairs: [BracketPair]
+    /// 选中文字后输入时只用来包住选区的符号（如 Markdown 的 * _ ~），自动补全不用
+    public var surroundOnly: [BracketPair] = []
     /// 光标前的文本匹配时，回车后多缩进一级
     public var increaseIndent: NSRegularExpression?
     /// 输入后当前行变得匹配时，这一行少缩进一级
@@ -44,6 +46,12 @@ public struct EditingRules: @unchecked Sendable {
     public static let plainText = EditingRules(pairs: pairs(["()", "[]", "{}", "\"\""]))
 
     func pair(opening character: Character) -> BracketPair? { pairs.first { $0.open == character } }
+    /// 选中文字后输入的符号能包住选区时的配对：语言的配对、通用的括号引号，加上 surroundOnly
+    func surroundPair(opening character: Character) -> BracketPair? {
+        pair(opening: character) ?? surroundOnly.first { $0.open == character }
+            ?? Self.surroundDefaults.first { $0.open == character }
+    }
+    static let surroundDefaults = pairs(["()", "[]", "{}", "\"\"", "''", "``"])
     func pair(closing character: Character) -> BracketPair? { pairs.first { $0.close == character } }
 }
 
@@ -53,15 +61,21 @@ public struct EditingRules: @unchecked Sendable {
 public enum TypingAssist {
     /// 输入 text（一个字符）。没有任何特殊处理时返回 nil（交给普通输入）。
     /// - autoPair：是否自动补全括号
+    /// - surround：有选区时输入引号、括号等是否包住选区
     /// - indentUnit：缩进单位；tabWidth 用于把空格缩进按级减少
     public static func insert(_ text: String, in string: NSString, at selections: [TextSelection], rules: EditingRules,
-                              autoPair: Bool, indentUnit: String, tabWidth: Int = 4) -> MultiCursor.Edit? {
+                              autoPair: Bool, surround: Bool = true, indentUnit: String, tabWidth: Int = 4) -> MultiCursor.Edit? {
         guard text.count == 1, let character = text.first else { return nil }
         var pieces: [MultiCursor.Piece] = []
         var special = false
         for selection in selections {
             var piece = MultiCursor.Piece(range: selection.range, string: text, selection: NSRange(location: (text as NSString).length, length: 0))
-            if autoPair, let paired = pairPiece(character, in: string, selection: selection, rules: rules) {
+            if selection.range.length > 0 {
+                if surround, let wrapped = surroundPiece(character, in: string, selection: selection, rules: rules) {
+                    piece = wrapped
+                    special = true
+                }
+            } else if autoPair, let paired = pairPiece(character, in: string, selection: selection, rules: rules) {
                 piece = paired
                 special = true
             } else if let outdented = outdentPiece(text, in: string, selection: selection, rules: rules, indentUnit: indentUnit, tabWidth: tabWidth) {
@@ -74,17 +88,19 @@ public enum TypingAssist {
         return MultiCursor.makeEdit(pieces: pieces)
     }
 
+    /// 有选区：用括号 / 引号包住，包好后仍选中原来的文字（再输入一次可以再包一层，如 **粗体**）
+    private static func surroundPiece(_ character: Character, in string: NSString, selection: TextSelection, rules: EditingRules) -> MultiCursor.Piece? {
+        let range = selection.range
+        guard let pair = rules.surroundPair(opening: character) else { return nil }
+        let inner = string.substring(with: range)
+        let open = String(pair.open) as NSString
+        return MultiCursor.Piece(range: range, string: String(pair.open) + inner + String(pair.close),
+                                 selection: NSRange(location: open.length, length: (inner as NSString).length))
+    }
+
     private static func pairPiece(_ character: Character, in string: NSString, selection: TextSelection, rules: EditingRules) -> MultiCursor.Piece? {
         let range = selection.range
         let text = String(character)
-        if range.length > 0 {
-            // 有选区：用括号 / 引号包住
-            guard let pair = rules.pair(opening: character) else { return nil }
-            let inner = string.substring(with: range)
-            let open = String(pair.open) as NSString
-            return MultiCursor.Piece(range: range, string: String(pair.open) + inner + String(pair.close),
-                                     selection: NSRange(location: open.length, length: (inner as NSString).length))
-        }
         let location = range.location
         let next = Self.character(in: string, at: location)
         let previous = location > 0 ? Self.character(in: string, before: location) : nil

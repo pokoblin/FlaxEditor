@@ -235,6 +235,8 @@ public struct SyntaxFile: Decodable {
     public var outline: [Outline]
     /// 自动补全的配对，如 ["()", "[]", "{}", "\"\""]；省略时用默认配对
     public var pairs: [String]?
+    /// 只用来包住选区的配对，如 Markdown 的 ["**", "__", "~~"]
+    public var surround: [String]?
     /// 省略时按括号缩进
     public var indent: Indent?
     /// tree-sitter 语法：字符串（语法名）或 {"grammar": 语法名, "extensions": {"tsx": "tsx", "scss": ""}}
@@ -258,6 +260,7 @@ public struct SyntaxFile: Decodable {
         blockComment = try container.decodeIfPresent(Block.self, forKey: Key("blockComment"))
         outline = try container.decodeIfPresent([Outline].self, forKey: Key("outline")) ?? []
         pairs = try container.decodeIfPresent([String].self, forKey: Key("pairs"))
+        surround = try container.decodeIfPresent([String].self, forKey: Key("surround"))
         indent = try container.decodeIfPresent(Indent.self, forKey: Key("indent"))
         if let name = try? container.decodeIfPresent(String.self, forKey: Key("treeSitter")) {
             treeSitter = TreeSitterSpec(grammar: name)
@@ -309,6 +312,7 @@ public struct SyntaxFile: Decodable {
         }
         var editing = EditingRules.standard
         if let pairs { editing.pairs = EditingRules.pairs(pairs) }
+        if let surround { editing.surroundOnly = EditingRules.pairs(surround) }
         if let indent {
             editing.increaseIndent = try compile(indent.increase, "increase")
             editing.decreaseIndent = try compile(indent.decrease, "decrease")

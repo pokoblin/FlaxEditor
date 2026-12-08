@@ -39624,6 +39624,70 @@
           }
         }
       }
+    },
+    "Typing a quote or bracket wraps the selected text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入引号或括号时包住选中的文字"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用符や括弧の入力で選択中のテキストを囲む"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入引號或括號時包住選取的文字"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "따옴표나 괄호를 입력하면 선택한 텍스트를 감싸기"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taper un guillemet ou une parenthèse entoure le texte sélectionné"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anführungszeichen oder Klammer umschließt den ausgewählten Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir una comilla o un paréntesis envuelve el texto seleccionado"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digitare una virgoletta o una parentesi racchiude il testo selezionato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digitar aspas ou parênteses envolve o texto selecionado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввод кавычки или скобки обрамляет выделенный текст"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

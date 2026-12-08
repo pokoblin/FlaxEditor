@@ -116,6 +116,7 @@ final class EditorSettings {
         static let selectionInstanceCaseSensitive = "selectionInstanceCaseSensitive"
         static let smartIndent = "smartIndent"
         static let autoPairBrackets = "autoPairBrackets"
+        static let surroundSelection = "surroundSelection"
         static let trimsTrailingWhitespace = "trimsTrailingWhitespaceOnSave"
         static let ensuresFinalNewline = "ensuresFinalNewlineOnSave"
         static let followsSystemAppearance = "followsSystemAppearance"
@@ -370,6 +371,12 @@ final class EditorSettings {
     var autoPairsBrackets: Bool {
         get { defaults.object(forKey: Key.autoPairBrackets) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.autoPairBrackets); notify() }
+    }
+
+    /// 选中文字后输入引号、括号等时包住选区
+    var surroundsSelection: Bool {
+        get { defaults.object(forKey: Key.surroundSelection) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.surroundSelection); notify() }
     }
 
     var trimsTrailingWhitespaceOnSave: Bool {

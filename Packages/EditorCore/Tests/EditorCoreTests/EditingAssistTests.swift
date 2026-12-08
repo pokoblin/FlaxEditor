@@ -61,6 +61,31 @@ final class EditingAssistTests: XCTestCase {
         XCTAssertEqual(type("\"", "say hi", [TextSelection(range: NSRange(location: 4, length: 2))])?.0, "say \"hi\"")
     }
 
+    func testSurroundIndependentOfAutoPair() {
+        let selection = [TextSelection(range: NSRange(location: 0, length: 2))]
+        // 关闭自动补全时仍包住选区；关闭包住时是普通输入
+        let edit = TypingAssist.insert("`", in: "hi" as NSString, at: selection, rules: rules, autoPair: false, indentUnit: "\t")
+        XCTAssertEqual(apply(edit, to: "hi").0, "`hi`")
+        XCTAssertNil(TypingAssist.insert("(", in: "hi" as NSString, at: selection, rules: rules, autoPair: true, surround: false, indentUnit: "\t"))
+        // 右括号、普通字符不包
+        XCTAssertNil(type(")", "hi", selection))
+        XCTAssertNil(type("*", "hi", selection))
+    }
+
+    func testMarkdownSurroundTwice() {
+        let markdown = SyntaxDefinitions.named("Markdown")!.editing
+        let (once, selections) = type("*", "a bold b", [TextSelection(range: NSRange(location: 2, length: 4))], rules: markdown)!
+        XCTAssertEqual(once, "a *bold* b")
+        let (twice, _) = type("*", once, selections.map { TextSelection(range: $0) }, rules: markdown)!
+        XCTAssertEqual(twice, "a **bold** b")
+        XCTAssertEqual(type("~", "x", [TextSelection(range: NSRange(location: 0, length: 1))], rules: markdown)?.0, "~x~")
+        // 没有选区时 * 不自动补全
+        XCTAssertNil(type("*", "a ", carets(2), rules: markdown))
+        // 多光标各自包住
+        let (multi, _) = type("_", "ab cd", [TextSelection(range: NSRange(location: 0, length: 2)), TextSelection(range: NSRange(location: 3, length: 2))], rules: markdown)!
+        XCTAssertEqual(multi, "_ab_ _cd_")
+    }
+
     func testPlainCharacterReturnsNil() {
         XCTAssertNil(type("a", "foo", carets(1)))
         // 关闭自动补全时括号也是普通输入

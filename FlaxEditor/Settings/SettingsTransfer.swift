@@ -11,7 +11,7 @@ enum SettingsTransfer {
         Key.theme: .string, Key.fontName: .string, Key.fontSize: .number, Key.fontWeight: .integer,
         Key.lineHeight: .number, Key.tabWidth: .integer, Key.insertsSpaces: .bool, Key.detectsIndentation: .bool,
         Key.wrapsLines: .bool, Key.showsLineNumbers: .bool, Key.highlightsCurrentLine: .bool,
-        Key.showsInvisibles: .bool, Key.showsIndentGuides: .bool, Key.showsStatistics: .bool, Key.statisticsMetric: .string, Key.smartIndent: .bool, Key.autoPairBrackets: .bool,
+        Key.showsInvisibles: .bool, Key.showsIndentGuides: .bool, Key.showsStatistics: .bool, Key.statisticsMetric: .string, Key.smartIndent: .bool, Key.autoPairBrackets: .bool, Key.surroundSelection: .bool,
         Key.trimsTrailingWhitespace: .bool, Key.ensuresFinalNewline: .bool,
         Key.followsSystemAppearance: .bool, Key.lightTheme: .string, Key.darkTheme: .string,
         Key.launchBehavior: .string, Key.closesWindowWithLastTab: .bool,
