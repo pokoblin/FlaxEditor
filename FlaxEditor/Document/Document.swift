@@ -20,6 +20,10 @@ final class Document: NSDocument {
 
     private(set) var fileEncoding: FileEncoding = .utf8
     private(set) var lineEnding: LineEnding = .lf
+    /// 打开时编码识别的可信程度（编辑器据此提示可能的乱码）
+    private(set) var encodingConfidence: FileEncoding.Confidence = .certain
+    /// 文件里混用的换行符及次数（保存后统一为 lineEnding，随即清空）
+    private(set) var mixedLineEndings: [LineEnding: Int]?
 
     /// 高亮语言；nil 为纯文本
     private(set) var syntax: SyntaxDefinition?
@@ -78,8 +82,8 @@ final class Document: NSDocument {
     // MARK: 读写
 
     override func read(from data: Data, ofType typeName: String) throws {
-        let (string, encoding) = FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
-        load(string: string, encoding: encoding)
+        let result = FileEncoding.detectWithConfidence(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
+        load(string: result.string, encoding: result.encoding, confidence: result.confidence)
     }
 
     /// 自动保存时当前编码表示不了的文本：不写文件，退出时放进窗口恢复数据，下次打开时还原（nil 表示没有）
@@ -100,7 +104,16 @@ final class Document: NSDocument {
             return
         }
         unsavedText = nil
-        super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+        super.save(to: url, ofType: typeName, for: saveOperation) { [weak self] error in
+            // 写出的文件换行符已统一，编码也按当前设置写出
+            if error == nil, let self, saveOperation != .autosaveElsewhereOperation,
+               self.mixedLineEndings != nil || self.encodingConfidence != .certain {
+                self.mixedLineEndings = nil
+                self.encodingConfidence = .certain
+                NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+            }
+            completionHandler(error)
+        }
     }
 
     // MARK: 打印
@@ -244,9 +257,11 @@ final class Document: NSDocument {
 
     override var shouldRunSavePanelWithAccessoryView: Bool { false }
 
-    private func load(string: String, encoding: FileEncoding) {
+    private func load(string: String, encoding: FileEncoding, confidence: FileEncoding.Confidence = .certain) {
         fileEncoding = encoding
+        encodingConfidence = confidence
         lineEnding = LineEnding.detect(in: string) ?? .lf
+        mixedLineEndings = LineEnding.mixedCounts(in: string)
         let normalized = string.normalizingLineEndings()
         textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: normalized)
         detectSyntax()

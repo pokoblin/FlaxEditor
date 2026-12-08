@@ -26,6 +26,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     var needsPreviewDividerPosition = false
     private var lineNumberView: LineNumberRulerView!
     private let findBar = FindBarView()
+    let noticeBar = NoticeBarView()
+    /// 用户关掉的提示（本次打开期间不再显示）
+    var dismissedNotices: Set<EditorNotice> = []
     let statusBar = StatusBarView()
     let findResultsView = FindResultsView()
     private let settings = EditorSettings.shared
@@ -159,7 +162,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         // 根视图：查找栏（可隐藏）/ 编辑区 /「全部查找」结果（可隐藏）/ 状态栏，手动约束便于切换
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
-        for subview in [findBar, splitView, findResultsView, statusBar] as [NSView] {
+        for subview in [noticeBar, findBar, splitView, findResultsView, statusBar] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
             NSLayoutConstraint.activate([
@@ -168,11 +171,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             ])
         }
         scrollTopToFindBar = splitView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
-        scrollTopToRoot = splitView.topAnchor.constraint(equalTo: root.topAnchor)
+        scrollTopToRoot = splitView.topAnchor.constraint(equalTo: noticeBar.bottomAnchor)
         scrollBottomToStatus = splitView.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
         scrollBottomToResults = splitView.bottomAnchor.constraint(equalTo: findResultsView.topAnchor)
         NSLayoutConstraint.activate([
-            findBar.topAnchor.constraint(equalTo: root.topAnchor),
+            noticeBar.topAnchor.constraint(equalTo: root.topAnchor),
+            findBar.topAnchor.constraint(equalTo: noticeBar.bottomAnchor),
             scrollTopToRoot,
             scrollBottomToStatus,
             findResultsView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
@@ -231,6 +235,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         updateStatus()
         scheduleStatistics()
         updateMarkdownPreview()
+        updateNotice()
     }
 
     override func viewDidLayout() {
@@ -388,6 +393,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         applySettings()
         highlighter.textDidReload()
         markdownPreview?.setText(document.textStorage.string, immediately: true)
+        updateNotice()
     }
 
     @objc private func documentSyntaxDidChange(_ notification: Notification) {
@@ -404,6 +410,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func documentFormatDidChange(_ notification: Notification) {
         updateStatus()
+        updateNotice()
     }
 
     @objc private func storageDidProcessEditing(_ notification: Notification) {
@@ -478,7 +485,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView?.lineIndex = lineIndex
     }
 
-    private func updateStatus() {
+    func updateStatus() {
         let text = document.textStorage.string as NSString
         let selection = textView.selectedRange()
         let location = min(selection.location, text.length)

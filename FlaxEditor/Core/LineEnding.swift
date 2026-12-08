@@ -32,6 +32,20 @@ enum LineEnding: String, CaseIterable {
 
     /// 统计出现次数最多的换行符；没有换行时返回 nil
     static func detect(in string: String) -> LineEnding? {
+        let counts = counts(in: string)
+        let best = counts.values.max() ?? 0
+        guard best > 0 else { return nil }
+        return LineEnding.allCases.first { counts[$0] == best }
+    }
+
+    /// 混用了不止一种换行符时返回各自的次数，否则 nil
+    static func mixedCounts(in string: String) -> [LineEnding: Int]? {
+        let counts = counts(in: string).filter { $0.value > 0 }
+        return counts.count > 1 ? counts : nil
+    }
+
+    /// 各种换行符的出现次数
+    static func counts(in string: String) -> [LineEnding: Int] {
         var lf = 0, crlf = 0, cr = 0
         var previousWasCR = false
         // CR、LF 在 UTF-8 里都是单字节，按 UTF-8 遍历比 UTF-16 视图快得多
@@ -49,12 +63,7 @@ enum LineEnding: String, CaseIterable {
             }
         }
         if previousWasCR { cr += 1 }
-
-        let best = max(lf, crlf, cr)
-        guard best > 0 else { return nil }
-        if best == lf { return .lf }
-        if best == crlf { return .crlf }
-        return .cr
+        return [.lf: lf, .crlf: crlf, .cr: cr]
     }
 }
 
