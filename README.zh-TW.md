@@ -12,7 +12,7 @@
 
 ![專案視窗：檔案樹、標籤頁和 Markdown 預覽](docs/screenshots/markdown-preview.png)
 
-FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以打開單一檔案或整個檔案夾，為 21 種語言提供語法突顯（其中 15 種使用 tree-sitter），能預覽 Markdown 並輸出為 PDF，所有指令都只需一次按鍵。沒有 Electron，沒有外掛，沒有背景服務。
+FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以打開單一檔案或整個檔案夾，為 36 種語言提供語法突顯（其中 15 種使用 tree-sitter），能預覽 Markdown 並輸出為 PDF，所有指令都只需一次按鍵。沒有 Electron，沒有外掛，沒有背景服務。
 
 ## 特色
 
@@ -42,7 +42,7 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 ### 語法突顯
 
 - tree-sitter 支援 Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS 和 YAML：每次編輯增量解析，只查詢可見範圍，Markdown 程式碼區塊和 HTML 的 `<script>` / `<style>` 中的嵌入語言也會上色
-- 其他語言（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile⋯）、超大檔案，以及在 **設定 › 語法** 中關閉 tree-sitter 時，使用正規表示式定義
+- 其他語言（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile、C#、PHP、Ruby、Lua、TOML、LaTeX⋯）、超大檔案，以及在 **設定 › 語法** 中關閉 tree-sitter 時，使用正規表示式定義
 - 可以用自己的 JSON 語法定義新增或覆寫語言，並將副檔名對應到它們
 
 ### Markdown 預覽與 PDF 輸出

@@ -95,3 +95,45 @@ public enum Folding {
         return byHeader.values.sorted { $0.range.location < $1.range.location }
     }
 }
+
+extension Folding {
+    /// 标题分节（Markdown 等）：每个标题折叠到下一个同级或更高级的标题之前，去掉末尾的空白行。
+    /// headings：标题所在位置和级别（数字越小级别越高）
+    public static func sections(in string: NSString, headings: [(location: Int, level: Int)]) -> [FoldRegion] {
+        let length = string.length
+        guard length > 0, !headings.isEmpty else { return [] }
+        let sorted = headings.sorted { $0.location < $1.location }
+        let starts = sorted.map { heading -> Int in
+            var start = 0
+            string.getLineStart(&start, end: nil, contentsEnd: nil, for: NSRange(location: min(heading.location, length), length: 0))
+            return start
+        }
+        // 从后往前找各标题之后第一个级别不低于它的标题（单调栈）
+        var limits = [Int](repeating: length, count: sorted.count)
+        var stack: [Int] = []
+        for index in sorted.indices.reversed() {
+            while let top = stack.last, sorted[top].level > sorted[index].level { stack.removeLast() }
+            if let top = stack.last { limits[index] = starts[top] }
+            stack.append(index)
+        }
+        var regions: [FoldRegion] = []
+        let whitespace = CharacterSet.whitespacesAndNewlines
+        for index in sorted.indices {
+            var contentsEnd = 0
+            string.getLineStart(nil, end: nil, contentsEnd: &contentsEnd, for: NSRange(location: starts[index], length: 0))
+            var end = limits[index]
+            while end > contentsEnd, let scalar = Unicode.Scalar(string.character(at: end - 1)), whitespace.contains(scalar) { end -= 1 }
+            guard end > contentsEnd else { continue }
+            regions.append(FoldRegion(headerStart: starts[index], range: NSRange(location: contentsEnd, length: end - contentsEnd)))
+        }
+        return regions
+    }
+
+    /// 合并两组折叠块：同一首行的以 preferred 为准；结果按 range.location 升序
+    public static func merge(_ base: [FoldRegion], preferring preferred: [FoldRegion]) -> [FoldRegion] {
+        guard !preferred.isEmpty else { return base }
+        var byHeader = Dictionary(base.map { ($0.headerStart, $0) }, uniquingKeysWith: { a, _ in a })
+        for region in preferred { byHeader[region.headerStart] = region }
+        return byHeader.values.sorted { $0.range.location < $1.range.location }
+    }
+}

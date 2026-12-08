@@ -1,0 +1,191 @@
+{
+  "name": "PHP",
+  "extensions": [
+    "php",
+    "phtml",
+    "php3",
+    "php4",
+    "php5",
+    "php7",
+    "php8",
+    "phpt"
+  ],
+  "interpreters": [
+    "php"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "comments": [
+    {
+      "begin": "//",
+      "end": "\n"
+    },
+    {
+      "regex": "#(?!\\[)[^\\n]*"
+    },
+    {
+      "begin": "/*",
+      "end": "*/",
+      "multiline": true
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiline": true
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "<\\?(?:php|=)?|\\?>"
+    },
+    {
+      "regex": "#\\[[A-Za-z_\\\\][\\w\\\\]*"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "abstract",
+        "and",
+        "as",
+        "break",
+        "callable",
+        "case",
+        "catch",
+        "class",
+        "clone",
+        "const",
+        "continue",
+        "declare",
+        "default",
+        "do",
+        "echo",
+        "else",
+        "elseif",
+        "empty",
+        "enddeclare",
+        "endfor",
+        "endforeach",
+        "endif",
+        "endswitch",
+        "endwhile",
+        "enum",
+        "extends",
+        "final",
+        "finally",
+        "fn",
+        "for",
+        "foreach",
+        "function",
+        "global",
+        "goto",
+        "if",
+        "implements",
+        "include",
+        "include_once",
+        "instanceof",
+        "insteadof",
+        "interface",
+        "isset",
+        "list",
+        "match",
+        "namespace",
+        "new",
+        "or",
+        "print",
+        "private",
+        "protected",
+        "public",
+        "readonly",
+        "require",
+        "require_once",
+        "return",
+        "static",
+        "switch",
+        "throw",
+        "trait",
+        "try",
+        "unset",
+        "use",
+        "var",
+        "while",
+        "xor",
+        "yield"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "null"
+      ],
+      "ignoreCase": true
+    },
+    {
+      "regex": "\\b__(?:CLASS|DIR|FILE|FUNCTION|LINE|METHOD|NAMESPACE|TRAIT)__\\b"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "array",
+        "bool",
+        "float",
+        "int",
+        "iterable",
+        "mixed",
+        "never",
+        "object",
+        "string",
+        "void",
+        "self",
+        "parent"
+      ]
+    },
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$+[A-Za-z_\\x7f-\\uffff][\\w\\x7f-\\uffff]*"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)[A-Za-z]{0,3}\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:(?:abstract|final|readonly)\\s+)*(?:class|interface|trait|enum)\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:(?:public|private|protected|static|abstract|final)\\s+)*function\\s+&?\\s*([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "function"
+    }
+  ]
+}

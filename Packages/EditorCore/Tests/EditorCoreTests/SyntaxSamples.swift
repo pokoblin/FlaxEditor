@@ -108,8 +108,78 @@ enum SyntaxSamples {
         # comment
         RUN echo "hi ${NAME}" && make --jobs=4
         """#),
+        ("C#", #"""
+        [Serializable] public sealed class Point { // c
+            public int X => $"{x}" == @"a\b" ? 0x1F : 'c';
+            async Task<bool> Run() { return null; } /* b */
+        }
+        """#),
+        ("PHP", #"""
+        <?php
+        function greet(string $name): ?string { // c
+            return "Hi $name" . 'x' ?? NULL; # hash
+        }
+        """#),
+        ("Ruby", #"""
+        class Dog < Animal # c
+          def bark!(n = 3) = puts "w#{n}", :loud, @name, nil
+        end
+        """#),
+        ("Lua", #"""
+        local function f(t) -- c
+          return #t > 0x10 and "s" or [[long]] --[[ block ]]
+        end
+        """#),
+        ("Perl", #"""
+        sub hello { my ($name) = @_; print "hi $name\n"; } # c
+        """#),
+        ("Scala", #"""
+        @main case class P(n: Int) { def f = s"v=$n" + 'c' } // c
+        """#),
+        ("Dart", #"""
+        @override Future<void> main() async { final s = r'a\b' + "x$y"; return null; } // c
+        """#),
+        ("R", #"""
+        f <- function(x = TRUE) { print(x %in% c(1L, NA)) } # c
+        """#),
+        ("Elixir", #"""
+        defmodule App.Web do # c
+          def run(x) when is_atom(x), do: {:ok, "v#{x}", nil}
+        end
+        """#),
+        ("Haskell", #"""
+        main :: IO () -- c
+        main = putStrLn "hi" >> pure () {- b -}
+        """#),
+        ("PowerShell", #"""
+        function Get-Item2 { param([string]$Path) Write-Host "p $Path" -eq $true } # c
+        """#),
+        ("TOML", #"""
+        [tool.poetry] # c
+        name = "app"
+        version.major = 1
+        on = true
+        """#),
+        ("INI", #"""
+        ; comment
+        [section]
+        key = "value"
+        flag = true
+        """#),
+        ("Diff", #"""
+        --- a/x.txt
+        +++ b/x.txt
+        @@ -1,2 +1,2 @@ title
+         same
+        -old
+        +new
+        """#),
+        ("LaTeX", #"""
+        \section{Intro} % c
+        Text $x^2$ and \textbf{b}.
+        \begin{equation} a \end{equation}
+        """#),
     ]
-
     /// 记号快照：每行「种类 文本」
     static func snapshot(_ definition: SyntaxDefinition, _ source: String) -> String {
         let text = source as NSString

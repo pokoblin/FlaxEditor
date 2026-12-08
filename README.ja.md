@@ -12,7 +12,7 @@
 
 ![ファイルツリー、タブ、Markdown プレビューを表示したプロジェクトウインドウ](docs/screenshots/markdown-preview.png)
 
-FlaxEditor は、コードとプレーンテキストのための小さく速いエディタです。単一のファイルもフォルダ全体も開け、21 言語をハイライトし（うち 15 言語は tree-sitter）、Markdown をプレビューして PDF に書き出せます。すべてのコマンドはキー操作ひとつで呼び出せます。Electron もプラグインもバックグラウンドサービスもありません。
+FlaxEditor は、コードとプレーンテキストのための小さく速いエディタです。単一のファイルもフォルダ全体も開け、36 言語をハイライトし（うち 15 言語は tree-sitter）、Markdown をプレビューして PDF に書き出せます。すべてのコマンドはキー操作ひとつで呼び出せます。Electron もプラグインもバックグラウンドサービスもありません。
 
 ## 特長
 
@@ -42,7 +42,7 @@ FlaxEditor は、コードとプレーンテキストのための小さく速い
 ### シンタックスハイライト
 
 - tree-sitter 対応：Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS、YAML。編集ごとに差分解析し、見えている範囲だけを問い合わせます。Markdown のコードブロックや HTML の `<script>` / `<style>` に埋め込まれた言語も色分けします
-- そのほかの言語（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile…）、非常に大きなファイル、**設定 › シンタックス** で tree-sitter をオフにしたときは正規表現による定義を使います
+- そのほかの言語（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile、C#、PHP、Ruby、Lua、TOML、LaTeX…）、非常に大きなファイル、**設定 › シンタックス** で tree-sitter をオフにしたときは正規表現による定義を使います
 - JSON のシンタックス定義で言語を追加・上書きし、拡張子を割り当てられます
 
 ### Markdown プレビューと PDF 書き出し

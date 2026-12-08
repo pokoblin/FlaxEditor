@@ -1,0 +1,86 @@
+{
+  "name": "LaTeX",
+  "extensions": [
+    "tex",
+    "sty",
+    "cls",
+    "ltx",
+    "dtx",
+    "ins",
+    "bbx",
+    "cbx"
+  ],
+  "lineComment": "%",
+  "comments": [
+    {
+      "regex": "(?<!\\\\)%[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "regex": "\\$\\$[\\s\\S]*?(?:\\$\\$|\\z)"
+    },
+    {
+      "regex": "\\\\\\[[\\s\\S]*?(?:\\\\\\]|\\z)"
+    },
+    {
+      "regex": "(?<!\\\\)\\$(?:[^$\\\\\\n]|\\\\.)+\\$"
+    },
+    {
+      "regex": "\\\\\\((?:[^\\n\\\\]|\\\\(?!\\)).)*\\\\\\)"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "\\\\(?:begin|end|documentclass|usepackage|RequirePackage|input|include|includeonly|newcommand|renewcommand|providecommand|newenvironment|renewenvironment|def|let|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|item|label|ref|eqref|cite|caption|title|author|date|maketitle|tableofcontents|bibliography|bibliographystyle)\\b\\*?"
+    }
+  ],
+  "types": [
+    {
+      "regex": "(?<=\\\\begin\\{)[^}\\n]*|(?<=\\\\end\\{)[^}\\n]*"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\\\(?:[A-Za-z@]+\\*?|.)"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b\\d+(?:\\.\\d+)?(?:pt|em|ex|cm|mm|in|bp|pc|sp|mu)?\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*\\\\part\\*?(?:\\[[^\\]\\n]*\\])?\\{([^}\\n]*)\\}",
+      "name": 1,
+      "kind": "heading"
+    },
+    {
+      "regex": "^[ \\t]*\\\\chapter\\*?(?:\\[[^\\]\\n]*\\])?\\{([^}\\n]*)\\}",
+      "name": 1,
+      "kind": "heading"
+    },
+    {
+      "regex": "^[ \\t]*\\\\section\\*?(?:\\[[^\\]\\n]*\\])?\\{([^}\\n]*)\\}",
+      "name": 1,
+      "kind": "heading"
+    },
+    {
+      "regex": "^[ \\t]*\\\\subsection\\*?(?:\\[[^\\]\\n]*\\])?\\{([^}\\n]*)\\}",
+      "name": 1,
+      "kind": "heading"
+    },
+    {
+      "regex": "^[ \\t]*\\\\subsubsection\\*?(?:\\[[^\\]\\n]*\\])?\\{([^}\\n]*)\\}",
+      "name": 1,
+      "kind": "heading"
+    }
+  ],
+  "pairs": [
+    "()",
+    "[]",
+    "{}",
+    "$$"
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "name": "Perl",
+  "extensions": [
+    "pl",
+    "pm",
+    "t",
+    "psgi",
+    "pod",
+    "cgi"
+  ],
+  "interpreters": [
+    "perl",
+    "perl5"
+  ],
+  "lineComment": "#",
+  "comments": [
+    {
+      "regex": "^=[A-Za-z]\\w*[\\s\\S]*?(?:^=cut\\b[^\\n]*|\\z)"
+    },
+    {
+      "regex": "(?<![$@%\\\\])#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "regex": "\\bq[qwx]?\\s*\\((?:[^()\\\\]|\\\\.)*\\)|\\bq[qwx]?\\s*\\{(?:[^{}\\\\]|\\\\.)*\\}|\\bq[qwx]?\\s*\\[(?:[^\\[\\]\\\\]|\\\\.)*\\]"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "my",
+        "our",
+        "local",
+        "state",
+        "sub",
+        "if",
+        "elsif",
+        "else",
+        "unless",
+        "while",
+        "until",
+        "for",
+        "foreach",
+        "last",
+        "next",
+        "redo",
+        "return",
+        "use",
+        "no",
+        "require",
+        "package",
+        "BEGIN",
+        "END",
+        "do",
+        "eval",
+        "and",
+        "or",
+        "not",
+        "xor",
+        "eq",
+        "ne",
+        "lt",
+        "gt",
+        "le",
+        "ge",
+        "cmp",
+        "x",
+        "goto",
+        "given",
+        "when",
+        "default"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "__FILE__",
+        "__LINE__",
+        "__PACKAGE__",
+        "__DATA__",
+        "__END__",
+        "undef"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "print",
+        "say",
+        "printf",
+        "sprintf",
+        "open",
+        "close",
+        "binmode",
+        "push",
+        "pop",
+        "shift",
+        "unshift",
+        "splice",
+        "split",
+        "join",
+        "map",
+        "grep",
+        "sort",
+        "reverse",
+        "keys",
+        "values",
+        "each",
+        "defined",
+        "delete",
+        "exists",
+        "die",
+        "warn",
+        "chomp",
+        "chop",
+        "chdir",
+        "length",
+        "substr",
+        "index",
+        "rindex",
+        "uc",
+        "lc",
+        "ucfirst",
+        "lcfirst",
+        "ref",
+        "bless",
+        "wantarray",
+        "scalar",
+        "sprintf",
+        "local",
+        "time",
+        "localtime",
+        "sleep",
+        "system",
+        "exec",
+        "exit",
+        "wait",
+        "readline",
+        "eof",
+        "mkdir",
+        "rmdir",
+        "unlink",
+        "rename"
+      ]
+    }
+  ],
+  "types": [
+    {
+      "regex": "\\b[A-Z]\\w*(?:::\\w+)+\\b"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "[$@%]\\{?\\^?[A-Za-z_]\\w*(?:::\\w+)*\\}?|\\$#?[A-Za-z_]\\w*|\\$[0-9&`'+!@/\\\\,;.<>_]"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)[A-Za-z]{0,3}\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*package\\s+([\\w:]+)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*sub\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "function"
+    }
+  ]
+}

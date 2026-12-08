@@ -1,0 +1,102 @@
+{
+  "name": "R",
+  "extensions": [
+    "r",
+    "rprofile",
+    "rhistory"
+  ],
+  "filenames": [
+    ".Rprofile"
+  ],
+  "interpreters": [
+    "Rscript",
+    "R"
+  ],
+  "lineComment": "#",
+  "strings": [
+    {
+      "regex": "[rR]\"(-*)[(\\[{][\\s\\S]*?[)\\]}]\\1\""
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "regex": "`[^`\\n]*`"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "if",
+        "else",
+        "repeat",
+        "while",
+        "function",
+        "for",
+        "in",
+        "next",
+        "break",
+        "return",
+        "library",
+        "require",
+        "source",
+        "switch"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "TRUE",
+        "FALSE",
+        "NULL",
+        "NA",
+        "NA_integer_",
+        "NA_real_",
+        "NA_complex_",
+        "NA_character_",
+        "Inf",
+        "NaN",
+        "T",
+        "F"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[A-Za-z.][\\w.]*(?=\\s*\\()"
+    }
+  ],
+  "operators": [
+    {
+      "regex": "<<?-|->>?|%[^%\\n]*%|\\|>"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d*)?(?:[eE][+-]?\\d+)?)[iL]?\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*([A-Za-z.][\\w.]*)[ \\t]*(?:<-|<<-|=)[ \\t]*function\\b",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^#+[ \\t]*(\\S.*?)[ \\t]*-{4,}[ \\t]*$",
+      "name": 1,
+      "kind": "mark",
+      "inComments": true
+    }
+  ]
+}

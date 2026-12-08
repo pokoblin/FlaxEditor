@@ -12,7 +12,7 @@
 
 ![Fenêtre de projet avec l’arborescence, les onglets et l’aperçu Markdown](docs/screenshots/markdown-preview.png)
 
-FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouvre un fichier seul ou un dossier entier, colore 21 langages (dont 15 avec tree-sitter), affiche un aperçu du Markdown et l’exporte en PDF, et met chaque commande à portée d’un raccourci. Pas d’Electron, pas de plugins, pas de services en arrière-plan.
+FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouvre un fichier seul ou un dossier entier, colore 36 langages (dont 15 avec tree-sitter), affiche un aperçu du Markdown et l’exporte en PDF, et met chaque commande à portée d’un raccourci. Pas d’Electron, pas de plugins, pas de services en arrière-plan.
 
 ## Points forts
 
@@ -42,7 +42,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 ### Coloration syntaxique
 
 - tree-sitter pour Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS et YAML : analyse incrémentale à chaque modification, seule la zone visible est interrogée, et les langages imbriqués sont colorés dans les blocs de code Markdown et dans les `<script>` / `<style>` HTML
-- Des définitions par expressions régulières pour les autres langages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile…), pour les très gros fichiers et lorsque tree-sitter est désactivé dans **Réglages › Syntaxe**
+- Des définitions par expressions régulières pour les autres langages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), pour les très gros fichiers et lorsque tree-sitter est désactivé dans **Réglages › Syntaxe**
 - Ajoutez ou remplacez des langages avec vos propres définitions JSON et associez-leur des extensions
 
 ### Aperçu Markdown et export PDF

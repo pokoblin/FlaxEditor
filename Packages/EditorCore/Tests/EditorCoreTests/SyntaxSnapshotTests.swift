@@ -383,3 +383,250 @@ final class ProtectedTokenizeTests: XCTestCase {
         }
     }
 }
+
+// MARK: - 第二批语言
+
+extension SyntaxSnapshotTests {
+    private func checkOutline(_ name: String, _ expected: [String], file: StaticString = #filePath, line: UInt = #line) {
+        guard let definition = SyntaxDefinitions.named(name),
+              let source = SyntaxSamples.sources.first(where: { $0.0 == name })?.1 else { return }
+        let items = definition.outline(source, tokens: definition.tokenize(source), tabWidth: 4)
+        XCTAssertEqual(items.map(\.title), expected, file: file, line: line)
+    }
+
+    func testCSharp() {
+        check("C#", ##"""
+        attribute [Serializable
+        keyword public
+        keyword sealed
+        keyword class
+        type Point
+        comment // c
+        keyword public
+        type int
+        type X
+        string "{x}"
+        string @"a\b"
+        number 0x1F
+        character 'c'
+        keyword async
+        type Task
+        type bool
+        command Run
+        keyword return
+        value null
+        comment /* b */
+        """##)
+        checkOutline("C#", ["Point", "Run"])
+    }
+
+    func testPHP() {
+        check("PHP", ##"""
+        attribute <?php
+        keyword function
+        command greet
+        type string
+        variable $name
+        type string
+        comment // c
+        keyword return
+        string "Hi $name"
+        string 'x'
+        value NULL
+        comment # hash
+        """##)
+        checkOutline("PHP", ["greet"])
+    }
+
+    func testRuby() {
+        check("Ruby", ##"""
+        keyword class
+        type Dog
+        type Animal
+        comment # c
+        keyword def
+        number 3
+        command puts
+        string "w#{n}"
+        value :loud
+        variable @name
+        value nil
+        keyword end
+        """##)
+        checkOutline("Ruby", ["Dog", "bark!"])
+    }
+
+    func testLua() {
+        check("Lua", ##"""
+        keyword local
+        keyword function
+        command f
+        comment -- c
+        keyword return
+        number 0x10
+        keyword and
+        string "s"
+        keyword or
+        string [[long]]
+        comment --[[ block ]]
+        keyword end
+        """##)
+        checkOutline("Lua", ["f"])
+    }
+
+    func testPerl() {
+        check("Perl", ##"""
+        keyword sub
+        keyword my
+        variable $name
+        variable @_
+        command print
+        string "hi $name\n"
+        comment # c
+        """##)
+        checkOutline("Perl", ["hello"])
+    }
+
+    func testScala() {
+        check("Scala", ##"""
+        attribute @main
+        keyword case
+        keyword class
+        type P
+        type Int
+        keyword def
+        string s"v=$n"
+        character 'c'
+        comment // c
+        """##)
+        checkOutline("Scala", ["P"])
+    }
+
+    func testDart() {
+        check("Dart", ##"""
+        attribute @override
+        type Future
+        type void
+        command main
+        keyword async
+        keyword final
+        string r'a\b'
+        string "x$y"
+        keyword return
+        value null
+        comment // c
+        """##)
+        checkOutline("Dart", ["main"])
+    }
+
+    func testR() {
+        check("R", ##"""
+        operator <-
+        keyword function
+        value TRUE
+        command print
+        operator %in%
+        command c
+        number 1L
+        value NA
+        comment # c
+        """##)
+        checkOutline("R", ["f"])
+    }
+
+    func testElixir() {
+        check("Elixir", ##"""
+        keyword defmodule
+        type App.Web
+        keyword do
+        comment # c
+        keyword def
+        command run
+        keyword when
+        command is_atom
+        keyword do
+        value :ok
+        string "v#{x}"
+        value nil
+        keyword end
+        """##)
+        checkOutline("Elixir", ["App.Web", "run"])
+    }
+
+    func testHaskell() {
+        check("Haskell", ##"""
+        operator ::
+        type IO
+        comment -- c
+        string "hi"
+        comment {- b -}
+        """##)
+        checkOutline("Haskell", ["main"])
+    }
+
+    func testPowerShell() {
+        check("PowerShell", ##"""
+        keyword function
+        keyword param
+        attribute [string]
+        variable $Path
+        command Write-Host
+        string "p $Path"
+        keyword -eq
+        value $true
+        comment # c
+        """##)
+        checkOutline("PowerShell", ["Get-Item2"])
+    }
+
+    func testTOML() {
+        check("TOML", ##"""
+        keyword [tool.poetry]
+        comment # c
+        property name
+        string "app"
+        property version.major
+        number 1
+        property on
+        value true
+        """##)
+        checkOutline("TOML", ["tool.poetry"])
+    }
+
+    func testINI() {
+        check("INI", ##"""
+        comment ; comment
+        keyword [section]
+        property key
+        string "value"
+        property flag
+        value true
+        """##)
+        checkOutline("INI", ["section"])
+    }
+
+    func testDiff() {
+        check("Diff", ##"""
+        type --- a/x.txt
+        type +++ b/x.txt
+        command @@ -1,2 +1,2 @@
+        keyword -old
+        attribute +new
+        """##)
+        checkOutline("Diff", ["x.txt", "title"])
+    }
+
+    func testLaTeX() {
+        check("LaTeX", ##"""
+        keyword \section
+        comment % c
+        string $x^2$
+        command \textbf
+        keyword \begin
+        type equation
+        keyword \end
+        type equation
+        """##)
+        checkOutline("LaTeX", ["Intro"])
+    }
+}

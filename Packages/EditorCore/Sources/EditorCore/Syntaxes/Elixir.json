@@ -1,0 +1,148 @@
+{
+  "name": "Elixir",
+  "extensions": [
+    "ex",
+    "exs",
+    "eex",
+    "heex",
+    "leex"
+  ],
+  "filenames": [
+    "mix.lock"
+  ],
+  "interpreters": [
+    "elixir"
+  ],
+  "lineComment": "#",
+  "strings": [
+    {
+      "regex": "\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)"
+    },
+    {
+      "regex": "'''[\\s\\S]*?(?:'''|\\z)"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    },
+    {
+      "regex": "~[A-Za-z]\\((?:[^()\\\\]|\\\\.)*\\)[A-Za-z]*|~[A-Za-z]\\[(?:[^\\[\\]\\\\]|\\\\.)*\\][A-Za-z]*|~[A-Za-z]\\{(?:[^{}\\\\]|\\\\.)*\\}[A-Za-z]*|~[A-Za-z]/(?:[^/\\\\\\n]|\\\\.)*/[A-Za-z]*|~[A-Za-z]\\|(?:[^|\\\\\\n]|\\\\.)*\\|[A-Za-z]*"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "\\?(?:\\\\.|[^\\s\\\\])"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "@[a-z_]\\w*"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "def",
+        "defp",
+        "defmodule",
+        "defmacro",
+        "defmacrop",
+        "defstruct",
+        "defprotocol",
+        "defimpl",
+        "defguard",
+        "defguardp",
+        "defdelegate",
+        "defexception",
+        "defoverridable",
+        "do",
+        "end",
+        "fn",
+        "if",
+        "else",
+        "unless",
+        "case",
+        "cond",
+        "with",
+        "for",
+        "receive",
+        "try",
+        "catch",
+        "rescue",
+        "after",
+        "raise",
+        "reraise",
+        "quote",
+        "unquote",
+        "unquote_splicing",
+        "import",
+        "require",
+        "alias",
+        "use",
+        "when",
+        "in",
+        "and",
+        "or",
+        "not"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "nil",
+        "__MODULE__",
+        "__DIR__",
+        "__ENV__",
+        "__CALLER__",
+        "__STACKTRACE__"
+      ]
+    },
+    {
+      "regex": "(?<![:\\w]):[A-Za-z_]\\w*[?!]?"
+    },
+    {
+      "regex": "\\b[a-z_]\\w*[?!]?:(?=\\s)"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_]\\w*[?!]?(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "regex": "\\b[A-Z]\\w*(?:\\.[A-Z]\\w*)*\\b"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:defmodule|defprotocol|defimpl)\\s+([A-Z][\\w.]*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:def|defp|defmacro|defmacrop|defguard|defguardp|defdelegate)\\s+([a-z_]\\w*[?!]?)",
+      "name": 1,
+      "kind": "function"
+    }
+  ],
+  "indent": {
+    "increase": "(?:\\bdo|\\bfn\\b.*->|->|[{(\\[])\\s*(?:#.*)?$",
+    "decrease": "^\\s*(?:end|else|rescue|catch|after)\\b|^\\s*[})\\]]"
+  }
+}

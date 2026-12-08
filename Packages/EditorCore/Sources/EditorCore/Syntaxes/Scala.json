@@ -1,0 +1,130 @@
+{
+  "name": "Scala",
+  "extensions": [
+    "scala",
+    "sc",
+    "sbt"
+  ],
+  "interpreters": [
+    "scala"
+  ],
+  "lineComment": "//",
+  "blockComment": {
+    "begin": "/*",
+    "end": "*/"
+  },
+  "strings": [
+    {
+      "regex": "\\b[a-z]?\"\"\"[\\s\\S]*?(?:\"\"\"|\\z)"
+    },
+    {
+      "regex": "\\b[a-z]+\"(?:[^\"\\\\\\n]|\\\\.)*(?:\"|$)"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "'(?:[^'\\\\\\n]|\\\\(?:[^\\n]|u[0-9a-fA-F]{4}))'"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "@[A-Za-z_][\\w.]*"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "abstract",
+        "case",
+        "catch",
+        "class",
+        "def",
+        "do",
+        "else",
+        "enum",
+        "export",
+        "extends",
+        "final",
+        "finally",
+        "for",
+        "forSome",
+        "given",
+        "if",
+        "implicit",
+        "import",
+        "lazy",
+        "match",
+        "new",
+        "object",
+        "override",
+        "package",
+        "private",
+        "protected",
+        "return",
+        "sealed",
+        "super",
+        "then",
+        "this",
+        "throw",
+        "trait",
+        "try",
+        "type",
+        "using",
+        "val",
+        "var",
+        "while",
+        "with",
+        "yield",
+        "derives",
+        "end",
+        "extension",
+        "inline",
+        "opaque",
+        "open",
+        "transparent",
+        "infix"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "null"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)[A-Za-z]{0,3}\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:@\\w+(?:\\([^)\\n]*\\))?\\s+)*(?:(?:private|protected|final|sealed|abstract|implicit|case|lazy|open|transparent)\\s+)*(?:class|trait|object|enum)\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*(?:@\\w+(?:\\([^)\\n]*\\))?\\s+)*(?:(?:private|protected|override|final|implicit|inline|transparent)(?:\\[[^\\]]*\\])?\\s+)*def\\s+([A-Za-z_]\\w*|[^\\s\\w\\[(:]+)",
+      "name": 1,
+      "kind": "function"
+    }
+  ]
+}

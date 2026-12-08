@@ -204,6 +204,22 @@ final class EditingAssistTests: XCTestCase {
         XCTAssertEqual(regions.map { text.substring(with: $0.range) }, ["\n  a\n"])
     }
 
+    func testFoldSectionsByHeadingLevel() {
+        let text = "# A\ntext\n\n## B\nb\n\n# C\nc\n\n" as NSString
+        let headings = [(location: 2, level: 0), (location: 13, level: 1), (location: 20, level: 0)]
+        let regions = Folding.sections(in: text, headings: headings)
+        XCTAssertEqual(regions.map { text.substring(with: $0.range) }, ["\ntext\n\n## B\nb", "\nb", "\nc"])
+        XCTAssertEqual(regions.map(\.headerStart), [0, 10, 18])
+        // 标题下没有内容的不折叠
+        XCTAssertEqual(Folding.sections(in: "# A\n\n# B\n", headings: [(0, 0), (5, 0)]), [])
+    }
+
+    func testFoldMergePrefersSections() {
+        let base = [FoldRegion(headerStart: 0, range: NSRange(location: 3, length: 2)), FoldRegion(headerStart: 9, range: NSRange(location: 12, length: 4))]
+        let preferred = [FoldRegion(headerStart: 0, range: NSRange(location: 3, length: 20))]
+        XCTAssertEqual(Folding.merge(base, preferring: preferred), [preferred[0], base[1]])
+    }
+
     func testFoldingPerformance() {
         let line = "    func x() {\n        let y = [1, 2]\n    }\n"
         let text = String(repeating: line, count: 25_000) as NSString // 约 1MB

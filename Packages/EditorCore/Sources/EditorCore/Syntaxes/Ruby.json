@@ -1,0 +1,202 @@
+{
+  "name": "Ruby",
+  "extensions": [
+    "rb",
+    "rake",
+    "gemspec",
+    "ru",
+    "rbw",
+    "jbuilder",
+    "podspec"
+  ],
+  "filenames": [
+    "Gemfile",
+    "Rakefile",
+    "Podfile",
+    "Fastfile",
+    "Appfile",
+    "Brewfile",
+    "Vagrantfile",
+    "Guardfile",
+    "Dangerfile",
+    "Steepfile",
+    ".irbrc",
+    ".pryrc"
+  ],
+  "interpreters": [
+    "ruby",
+    "jruby",
+    "macruby",
+    "rake"
+  ],
+  "lineComment": "#",
+  "comments": [
+    {
+      "regex": "^=begin\\b[\\s\\S]*?(?:^=end\\b[^\\n]*|\\z)"
+    },
+    {
+      "regex": "#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "begin": "`",
+      "end": "`",
+      "escape": "\\"
+    },
+    {
+      "regex": "%[qQwWiI]?\\((?:[^()\\\\]|\\\\.)*\\)|%[qQwWiI]?\\[(?:[^\\[\\]\\\\]|\\\\.)*\\]|%[qQwWiI]?\\{(?:[^{}\\\\]|\\\\.)*\\}"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "BEGIN",
+        "END",
+        "alias",
+        "and",
+        "begin",
+        "break",
+        "case",
+        "class",
+        "def",
+        "defined?",
+        "do",
+        "else",
+        "elsif",
+        "end",
+        "ensure",
+        "for",
+        "if",
+        "in",
+        "module",
+        "next",
+        "not",
+        "or",
+        "redo",
+        "rescue",
+        "retry",
+        "return",
+        "super",
+        "then",
+        "undef",
+        "unless",
+        "until",
+        "when",
+        "while",
+        "yield",
+        "private",
+        "protected",
+        "public",
+        "module_function",
+        "attr_reader",
+        "attr_writer",
+        "attr_accessor",
+        "require",
+        "require_relative",
+        "include",
+        "extend",
+        "prepend",
+        "raise",
+        "lambda",
+        "proc",
+        "loop"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "nil",
+        "self",
+        "__FILE__",
+        "__LINE__",
+        "__method__",
+        "__dir__"
+      ]
+    },
+    {
+      "regex": "(?<![:\\w]):[A-Za-z_]\\w*[?!=]?"
+    },
+    {
+      "regex": "\\b[a-z_]\\w*:(?=\\s)"
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "puts",
+        "print",
+        "p",
+        "pp",
+        "gets",
+        "format",
+        "sprintf",
+        "printf",
+        "catch",
+        "throw",
+        "sleep",
+        "exit",
+        "abort",
+        "freeze",
+        "each",
+        "map",
+        "select",
+        "reject",
+        "reduce",
+        "inject",
+        "each_with_index",
+        "times",
+        "new"
+      ]
+    }
+  ],
+  "types": [
+    {
+      "regex": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "@@?[A-Za-z_]\\w*"
+    },
+    {
+      "regex": "\\$(?:[A-Za-z_]\\w*|[0-9!@&`'+~=/\\\\,;.<>_*$?:\\\"])"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?)[A-Za-z]{0,3}\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:class|module)\\s+(?:<<\\s*)?([A-Z][\\w:]*)",
+      "name": 1,
+      "kind": "type"
+    },
+    {
+      "regex": "^[ \\t]*def\\s+(?:self\\.)?([A-Za-z_]\\w*[?!=]?|[+\\-*/%<=>!~\\[\\]]+)",
+      "name": 1,
+      "kind": "function"
+    }
+  ],
+  "indent": {
+    "increase": "^\\s*(?:def|class|module|if|unless|while|until|for|begin|case|else|elsif|when|rescue|ensure)\\b(?!.*\\bend\\s*$).*$|\\bdo\\s*(?:\\|[^|]*\\|)?\\s*$|\\{\\s*(?:\\|[^|]*\\|)?\\s*$|[(\\[]\\s*$",
+    "decrease": "^\\s*(?:end|else|elsif|when|rescue|ensure)\\b"
+  }
+}

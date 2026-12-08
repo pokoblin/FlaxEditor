@@ -1,0 +1,130 @@
+{
+  "name": "PowerShell",
+  "extensions": [
+    "ps1",
+    "psm1",
+    "psd1"
+  ],
+  "interpreters": [
+    "pwsh",
+    "powershell"
+  ],
+  "lineComment": "#",
+  "blockComment": {
+    "begin": "<#",
+    "end": "#>"
+  },
+  "comments": [
+    {
+      "begin": "<#",
+      "end": "#>",
+      "multiline": true
+    },
+    {
+      "regex": "#[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "regex": "@\"[\\s\\S]*?^\"@"
+    },
+    {
+      "regex": "@'[\\s\\S]*?^'@"
+    },
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "`",
+      "multiline": true
+    },
+    {
+      "regex": "'(?:[^']|'')*'"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "\\[[A-Za-z_][\\w.]*(?:\\[\\])?\\]"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "begin",
+        "break",
+        "catch",
+        "class",
+        "continue",
+        "data",
+        "define",
+        "do",
+        "dynamicparam",
+        "else",
+        "elseif",
+        "end",
+        "enum",
+        "exit",
+        "filter",
+        "finally",
+        "for",
+        "foreach",
+        "from",
+        "function",
+        "hidden",
+        "if",
+        "in",
+        "param",
+        "process",
+        "return",
+        "static",
+        "switch",
+        "throw",
+        "trap",
+        "try",
+        "until",
+        "using",
+        "var",
+        "while",
+        "workflow"
+      ],
+      "ignoreCase": true
+    },
+    {
+      "regex": "(?i)-(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|replace|split|join|and|or|not|xor|is|isnot|as|band|bor)\\b"
+    }
+  ],
+  "values": [
+    {
+      "regex": "(?i)\\$(?:true|false|null)\\b"
+    }
+  ],
+  "commands": [
+    {
+      "regex": "\\b[A-Z][a-z]+-[A-Z][A-Za-z]+\\b"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$(?:\\{[^}\\n]*\\}|[A-Za-z_][\\w:]*|[?^$_])"
+    },
+    {
+      "regex": "(?<=\\s)-[A-Za-z][\\w]*"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?:[kKmMgGtTpP][bB])?\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?i:function|filter|workflow)\\s+([A-Za-z_][\\w-]*)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*(?i:class|enum)\\s+([A-Za-z_]\\w*)",
+      "name": 1,
+      "kind": "type"
+    }
+  ]
+}

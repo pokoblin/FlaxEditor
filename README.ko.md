@@ -12,7 +12,7 @@
 
 ![파일 트리, 탭, Markdown 미리보기를 보여주는 프로젝트 윈도우](docs/screenshots/markdown-preview.png)
 
-FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니다. 파일 하나나 폴더 전체를 열 수 있고, 21개 언어의 구문을 강조하며(그중 15개는 tree-sitter 사용), Markdown을 미리 보고 PDF로 내보낼 수 있습니다. 모든 명령은 키 한 번으로 실행됩니다. Electron도, 플러그인도, 백그라운드 서비스도 없습니다.
+FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니다. 파일 하나나 폴더 전체를 열 수 있고, 36개 언어의 구문을 강조하며(그중 15개는 tree-sitter 사용), Markdown을 미리 보고 PDF로 내보낼 수 있습니다. 모든 명령은 키 한 번으로 실행됩니다. Electron도, 플러그인도, 백그라운드 서비스도 없습니다.
 
 ## 주요 특징
 
@@ -42,7 +42,7 @@ FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니
 ### 구문 강조
 
 - tree-sitter 지원 언어: Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS, YAML. 편집할 때마다 증분 파싱하고 보이는 영역만 질의하며, Markdown 코드 블록과 HTML `<script>` / `<style>` 안의 내장 언어도 색을 입힙니다
-- 그 밖의 언어(Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile…), 아주 큰 파일, **설정 › 구문**에서 tree-sitter를 끈 경우에는 정규 표현식 정의를 사용합니다
+- 그 밖의 언어(Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), 아주 큰 파일, **설정 › 구문**에서 tree-sitter를 끈 경우에는 정규 표현식 정의를 사용합니다
 - 직접 만든 JSON 구문 정의로 언어를 추가하거나 덮어쓰고 확장자를 연결할 수 있습니다
 
 ### Markdown 미리보기와 PDF 내보내기

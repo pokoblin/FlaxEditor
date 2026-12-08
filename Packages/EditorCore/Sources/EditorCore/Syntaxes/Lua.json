@@ -1,0 +1,150 @@
+{
+  "name": "Lua",
+  "extensions": [
+    "lua",
+    "luau",
+    "rockspec"
+  ],
+  "filenames": [
+    ".luacheckrc"
+  ],
+  "interpreters": [
+    "lua",
+    "luajit"
+  ],
+  "lineComment": "--",
+  "blockComment": {
+    "begin": "--[[",
+    "end": "]]"
+  },
+  "comments": [
+    {
+      "regex": "--\\[(=*)\\[[\\s\\S]*?(?:\\]\\1\\]|\\z)"
+    },
+    {
+      "regex": "--[^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "begin": "\"",
+      "end": "\"",
+      "escape": "\\"
+    },
+    {
+      "begin": "'",
+      "end": "'",
+      "escape": "\\"
+    },
+    {
+      "regex": "\\[(=*)\\[[\\s\\S]*?(?:\\]\\1\\]|\\z)"
+    }
+  ],
+  "keywords": [
+    {
+      "words": [
+        "and",
+        "break",
+        "do",
+        "else",
+        "elseif",
+        "end",
+        "for",
+        "function",
+        "goto",
+        "if",
+        "in",
+        "local",
+        "not",
+        "or",
+        "repeat",
+        "return",
+        "then",
+        "until",
+        "while"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "nil",
+        "self",
+        "_G",
+        "_ENV",
+        "_VERSION"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "words": [
+        "assert",
+        "collectgarbage",
+        "dofile",
+        "error",
+        "getmetatable",
+        "ipairs",
+        "load",
+        "loadfile",
+        "next",
+        "pairs",
+        "pcall",
+        "print",
+        "rawequal",
+        "rawget",
+        "rawlen",
+        "rawset",
+        "require",
+        "select",
+        "setmetatable",
+        "tonumber",
+        "tostring",
+        "type",
+        "xpcall",
+        "unpack"
+      ]
+    },
+    {
+      "regex": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    }
+  ],
+  "types": [
+    {
+      "words": [
+        "string",
+        "table",
+        "math",
+        "io",
+        "os",
+        "coroutine",
+        "debug",
+        "utf8",
+        "package"
+      ]
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "\\b(?:0[xX][0-9a-fA-F]+(?:\\.[0-9a-fA-F]*)?(?:[pP][+-]?\\d+)?|\\d+(?:\\.\\d*)?(?:[eE][+-]?\\d+)?)\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*(?:local[ \\t]+)?function[ \\t]+([A-Za-z_][\\w.:]*)",
+      "name": 1,
+      "kind": "function"
+    },
+    {
+      "regex": "^[ \\t]*(?:local[ \\t]+)?([A-Za-z_][\\w.]*)[ \\t]*=[ \\t]*function\\b",
+      "name": 1,
+      "kind": "function"
+    }
+  ],
+  "indent": {
+    "increase": "(?:\\b(?:then|do|repeat|else)|\\bfunction\\b[^)]*\\)|[{(\\[])\\s*(?:--.*)?$",
+    "decrease": "^\\s*(?:end|else|elseif|until)\\b|^\\s*[})\\]]"
+  }
+}

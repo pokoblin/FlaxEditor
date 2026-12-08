@@ -1,0 +1,86 @@
+{
+  "name": "INI",
+  "extensions": [
+    "ini",
+    "cfg",
+    "conf",
+    "cnf",
+    "properties",
+    "prefs",
+    "desktop",
+    "service",
+    "inf",
+    "reg",
+    "gitconfig",
+    "editorconfig",
+    "npmrc"
+  ],
+  "filenames": [
+    ".editorconfig",
+    ".gitconfig",
+    ".gitmodules",
+    ".npmrc",
+    ".yarnrc",
+    ".pypirc",
+    ".flake8",
+    "setup.cfg",
+    "tox.ini",
+    ".pylintrc",
+    ".coveragerc",
+    "gradle.properties",
+    "local.properties"
+  ],
+  "lineComment": ";",
+  "comments": [
+    {
+      "regex": "^[ \\t]*[;#][^\\n]*"
+    }
+  ],
+  "strings": [
+    {
+      "regex": "\\\"(?:[^\\\"\\\\\\n]|\\\\.)*(?:\\\"|$)"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "^[ \\t]*\\[[^\\]\\n]*\\]"
+    }
+  ],
+  "properties": [
+    {
+      "regex": "(?<=^[ \\t]{0,64})[^\\s=:;#\\[][^=:\\n]*?(?=[ \\t]*[=:])"
+    }
+  ],
+  "values": [
+    {
+      "words": [
+        "true",
+        "false",
+        "yes",
+        "no",
+        "on",
+        "off",
+        "none",
+        "null"
+      ],
+      "ignoreCase": true
+    }
+  ],
+  "variables": [
+    {
+      "regex": "\\$\\{[^}\\n]*\\}|%\\([^)\\n]*\\)s|%[A-Za-z_]\\w*%"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "(?<=[=:][ \\t]{0,64})[+-]?\\d+(?:\\.\\d+)?\\b"
+    }
+  ],
+  "outline": [
+    {
+      "regex": "^[ \\t]*\\[[ \\t]*([^\\]\\n]+?)[ \\t]*\\]",
+      "name": 1,
+      "kind": "key"
+    }
+  ]
+}

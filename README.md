@@ -12,7 +12,7 @@
 
 ![Project window with the file tree, tabs and Markdown preview](docs/screenshots/markdown-preview.png)
 
-FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 21 languages (15 of them with tree-sitter), previews Markdown and exports it as PDF, and keeps every command a keystroke away. No Electron, no plugins, no background services.
+FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 36 languages (15 of them with tree-sitter), previews Markdown and exports it as PDF, and keeps every command a keystroke away. No Electron, no plugins, no background services.
 
 ## Highlights
 
@@ -42,7 +42,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 ### Syntax highlighting
 
 - tree-sitter for Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, and embedded languages are colored in Markdown code blocks and in HTML `<script>` / `<style>`
-- Regular-expression definitions for the other languages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile…), for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
+- Regular-expression definitions for the other languages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
 - Add or override languages with your own JSON syntax definitions and map extensions to them
 
 ### Markdown preview and PDF export

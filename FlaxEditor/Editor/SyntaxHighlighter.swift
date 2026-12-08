@@ -175,8 +175,13 @@ final class SyntaxHighlighter {
             let result = definition.tokenize(text, in: range, protectedOnly: protectedOnly, isCancelled: cancelled)
             // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
             let outline = cancelled() ? [] : definition.outline(text, tokens: result, tabWidth: tabWidth, isCancelled: cancelled)
-            let folds = cancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
+            var folds = cancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
                                                            skipping: SyntaxDefinition.protectedRanges(result), isCancelled: cancelled)
+            // 有标题的语言（Markdown、LaTeX 等）还能按标题分节折叠
+            let headings = outline.filter { $0.kind == "heading" }.map { (location: $0.range.location, level: $0.level) }
+            if !headings.isEmpty, !cancelled() {
+                folds = Folding.merge(folds, preferring: Folding.sections(in: text as NSString, headings: headings))
+            }
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition === definition else { return }
                 self.onOutlineChange?(outline)
