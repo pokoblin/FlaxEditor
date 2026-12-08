@@ -48,6 +48,8 @@ final class EditorSettingsPane: SettingsPane {
                                set: { [settings] in settings.insertsSpaces = $0 })
         let detect = checkbox(String(localized: "Detect from the file’s existing indentation"), \.detectsIndentation)
 
+        let reflowWidth = popup([60, 72, 76, 80, 88, 100, 120].map { ("\($0)", $0) },
+                                get: { [settings] in settings.reflowWidth }, set: { [settings] in settings.reflowWidth = $0 })
         let minPrefix = popup(EditorSettings.completionMinPrefixRange.map { ("\($0)", $0) },
                               get: { [settings] in settings.completionMinPrefix }, set: { [settings] in settings.completionMinPrefix = $0 })
         let instanceMinLength = popup(EditorSettings.selectionInstanceMinLengthRange.map { ("\($0)", $0) },
@@ -85,6 +87,7 @@ final class EditorSettingsPane: SettingsPane {
                 checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
                 checkbox(String(localized: "Typing a quote or bracket wraps the selected text"), \.surroundsSelection),
                 checkbox(String(localized: "Smart indent (by language, on Return and closing brackets)"), \.smartIndent),
+                row([label(String(localized: "Reflow Paragraph wraps at")), reflowWidth, label(String(localized: "columns"))], spacing: 4),
             ])),
             (String(localized: "Word Completion"), column([
                 row([checkbox(String(localized: "Show while typing, after"), \.completionEnabled), minPrefix, label(String(localized: "characters typed"))], spacing: 4),

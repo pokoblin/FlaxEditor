@@ -186,6 +186,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Duplicate Lines"), #selector(vc.duplicateLines(_:)), "d", [.command, .shift]))
         menu.addItem(item(String(localized: "Delete Lines"), #selector(vc.deleteLines(_:)), "k", [.command, .shift]))
         menu.addItem(item(String(localized: "Join Lines"), #selector(vc.joinLines(_:)), "j", [.command, .control]))
+        menu.addItem(item(String(localized: "Reflow Paragraph"), #selector(vc.reflowParagraph(_:)), "q", [.control]))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Trim Trailing Whitespace"), #selector(vc.trimTrailingWhitespace(_:))))
         menu.addItem(item(String(localized: "Delete Blank Lines"), #selector(vc.removeBlankLines(_:))))

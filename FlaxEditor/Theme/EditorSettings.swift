@@ -62,6 +62,7 @@ final class EditorSettings {
             Key.showsInvisibles: false,
             Key.showsIndentGuides: true,
             Key.showsStickyScroll: true,
+            Key.reflowWidth: 80,
             Key.showsStatistics: false,
             Key.statisticsMetric: "words",
             Key.highlightsSelectionInstances: true,
@@ -108,6 +109,7 @@ final class EditorSettings {
         static let showsInvisibles = "showsInvisibles"
         static let showsIndentGuides = "showsIndentGuides"
         static let showsStickyScroll = "showsStickyScroll"
+        static let reflowWidth = "reflowWidth"
         static let showsStatistics = "showsStatistics"
         static let statisticsMetric = "statisticsMetric"
         static let highlightsSelectionInstances = "highlightsSelectionInstances"
@@ -278,6 +280,12 @@ final class EditorSettings {
     var showsLineNumbers: Bool {
         get { defaults.bool(forKey: Key.showsLineNumbers) }
         set { defaults.set(newValue, forKey: Key.showsLineNumbers); notify() }
+    }
+
+    /// 重排段落的宽度（显示列数）
+    var reflowWidth: Int {
+        get { min(max(defaults.integer(forKey: Key.reflowWidth), 20), 400) }
+        set { defaults.set(min(max(newValue, 20), 400), forKey: Key.reflowWidth); notify() }
     }
 
     var tabWidth: Int {

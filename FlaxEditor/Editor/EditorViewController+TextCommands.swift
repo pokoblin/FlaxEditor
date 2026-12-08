@@ -99,6 +99,16 @@ extension EditorViewController {
         apply(LineProcessing.joinLines(text, selectedRanges: selections), actionName: String(localized: "Join Lines"))
     }
 
+    /// ⌃Q：按设置里的宽度重排段落；代码文件里只排注释
+    @objc func reflowParagraph(_ sender: Any?) {
+        let syntax = document.syntax
+        let prose = syntax == nil || ["Markdown", "LaTeX"].contains(syntax?.name ?? "")
+        let options = Reflow.Options(width: EditorSettings.shared.reflowWidth, tabWidth: EditorSettings.shared.tabWidth,
+                                     lineComment: syntax?.lineComment, hasBlockComment: syntax?.blockComment != nil,
+                                     markdown: syntax?.name == "Markdown", commentsOnly: !prose)
+        apply(Reflow.reflow(text, selectedRanges: selections, options: options), actionName: String(localized: "Reflow Paragraph"))
+    }
+
     // MARK: 清理 / 过滤
 
     @objc func trimTrailingWhitespace(_ sender: Any?) {
