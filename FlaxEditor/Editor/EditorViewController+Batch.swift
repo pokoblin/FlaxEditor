@@ -40,6 +40,15 @@ extension EditorViewController {
         runTransform(actionName: String(localized: "Minify JSON")) { try TextTransforms.formatJSON($0, indent: nil) }
     }
 
+    @objc func formatXML(_ sender: Any?) {
+        let unit = indentUnit
+        runTransform(actionName: String(localized: "Format XML")) { try TextTransforms.formatXML($0, indent: unit) }
+    }
+
+    @objc func minifyXML(_ sender: Any?) {
+        runTransform(actionName: String(localized: "Minify XML")) { try TextTransforms.formatXML($0, indent: nil) }
+    }
+
     /// 有选区时变换选中文字，否则全文；出错时不改原文并提示位置
     private func runTransform(actionName: String, _ transform: (String) throws -> String) {
         do {
@@ -247,7 +256,7 @@ extension EditorViewController {
 
     func validateBatchCommand(_ menuItem: NSMenuItem) -> Bool? {
         switch menuItem.action {
-        case #selector(transformText(_:)), #selector(formatJSON(_:)), #selector(minifyJSON(_:)),
+        case #selector(transformText(_:)), #selector(formatJSON(_:)), #selector(minifyJSON(_:)), #selector(formatXML(_:)), #selector(minifyXML(_:)),
              #selector(convertIndentationToSpaces(_:)), #selector(convertIndentationToTabs(_:)), #selector(mergeBlankLines(_:)),
              #selector(sortLinesByLength(_:)), #selector(sortLinesByLengthDescending(_:)), #selector(addLinePrefixSuffix(_:)),
              #selector(numberLines(_:)), #selector(wrapSelection(_:)), #selector(wrapSelectionCustom(_:)):

@@ -116,6 +116,50 @@ final class TextTransformTests: XCTestCase {
         XCTAssertEqual(try t("ＡＢＣ\u{AD}ß", .nfkcCasefold), "abcss")
     }
 
+    func testHTMLEntities() throws {
+        XCTAssertEqual(try t("<a href=\"x\">Tom & 'Jerry'</a>", .htmlEncode), "&lt;a href=&quot;x&quot;&gt;Tom &amp; &#39;Jerry&#39;&lt;/a&gt;")
+        XCTAssertEqual(try t("&lt;b&gt; &amp;amp; &#20013;&#x6587; &copy; &bogus; & x", .htmlDecode), "<b> &amp; 中文 © &bogus; & x")
+    }
+
+    func testJSONStringEscaping() throws {
+        XCTAssertEqual(try t("say \"hi\"\n\ttab\\ 中\u{1}", .jsonEscape), #"say \"hi\"\n\ttab\\ 中\u0001"#)
+        XCTAssertEqual(try t(#"say \"hi\"\n\ttab\\ \u4e2d\ud83d\ude00\/"#, .jsonUnescape), "say \"hi\"\n\ttab\\ 中😀/")
+        XCTAssertThrowsError(try t(#"bad \x"#, .jsonUnescape)) { XCTAssertEqual(($0 as? TextTransformError)?.offset, 4) }
+        XCTAssertThrowsError(try t(#"\u12"#, .jsonUnescape))
+    }
+
+    func testFormatXML() throws {
+        let xml = #"<?xml version="1.0"?><root a="1>2"><!-- c --><item id="1">text</item><empty/><list><x>1</x> <y><![CDATA[<z>]]></y></list><e></e></root>"#
+        let pretty = try TextTransforms.formatXML(xml, indent: "  ")
+        XCTAssertEqual(pretty, """
+        <?xml version="1.0"?>
+        <root a="1>2">
+          <!-- c -->
+          <item id="1">text</item>
+          <empty/>
+          <list>
+            <x>1</x>
+            <y>
+              <![CDATA[<z>]]>
+            </y>
+          </list>
+          <e></e>
+        </root>
+        """)
+        XCTAssertEqual(try TextTransforms.formatXML(pretty, indent: nil), xml.replacingOccurrences(of: "</x> <y>", with: "</x><y>"))
+    }
+
+    func testFormatXMLErrors() {
+        func offset(_ s: String) -> Int? {
+            do { _ = try TextTransforms.formatXML(s, indent: "  "); return nil } catch { return (error as? TextTransformError)?.offset }
+        }
+        XCTAssertEqual(offset("<a><b></a>"), 6)
+        XCTAssertEqual(offset("<a>text"), 0)
+        XCTAssertEqual(offset("<a></a></b>"), 7)
+        XCTAssertEqual(offset("<a><!-- x </a>"), 3)
+        XCTAssertNil(offset("<!DOCTYPE note [<!ENTITY a \"b\">]><note/>"))
+    }
+
     func testURLAndBase64() throws {
         XCTAssertEqual(try t("a b/中?x=1&y", .urlEncode), "a%20b%2F%E4%B8%AD%3Fx%3D1%26y")
         XCTAssertEqual(try t("a%20b+c%E4%B8%AD", .urlDecode), "a b c中")

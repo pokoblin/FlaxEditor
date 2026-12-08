@@ -79,7 +79,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 ### Outils de texte
 
 - Lignes : trier (aussi par motif ou par longueur), supprimer ou compter les doublons, inverser, mélanger, filtrer, changer la casse, numéroter, ajouter un préfixe ou un suffixe
-- Texte › Transformer : pleine chasse ↔ demi-chasse, normalisation Unicode (NFC, NFD, NFKC, NFKD, NFKC Casefold), encodage / décodage URL et Base64, formater ou minifier du JSON, indentation en espaces ou en tabulations, fusion des lignes vides
+- Texte › Transformer : pleine chasse ↔ demi-chasse, normalisation Unicode (NFC, NFD, NFKC, NFKD, NFKC Casefold), encodage / décodage URL et Base64, entités HTML et échappement de chaînes JSON, formater ou minifier du JSON et du XML, indentation en espaces ou en tabulations, fusion des lignes vides
 - Entourer la sélection de guillemets, de parenthèses ou de toute paire personnalisée
 - Décompte facultatif dans la barre d’état : caractères, mots, lignes ou octets, pour la sélection s’il y en a une
 

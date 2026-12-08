@@ -16,6 +16,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
     case toFullwidth, toHalfwidth, toFullwidthAlphanumerics, toHalfwidthAlphanumerics
     case nfc, nfd, nfkc, nfkd, nfkcCasefold
     case urlEncode, urlDecode, base64Encode, base64Decode
+    case htmlEncode, htmlDecode, jsonEscape, jsonUnescape
 }
 
 /// 文本变换的纯函数层：「文本 › 变换」菜单
@@ -60,7 +61,130 @@ public enum TextTransforms {
                 throw TextTransformError(L("The decoded data isn’t UTF-8 text"))
             }
             return decoded
+        case .htmlEncode:
+            return encodeHTMLEntities(string)
+        case .htmlDecode:
+            return decodeHTMLEntities(string)
+        case .jsonEscape:
+            return escapeJSONString(string)
+        case .jsonUnescape:
+            return try unescapeJSONString(string)
         }
+    }
+
+    // MARK: HTML 实体、JSON 字符串转义
+
+    static func encodeHTMLEntities(_ string: String) -> String {
+        var result = ""
+        result.reserveCapacity(string.utf8.count)
+        for character in string {
+            switch character {
+            case "&": result += "&amp;"
+            case "<": result += "&lt;"
+            case ">": result += "&gt;"
+            case "\"": result += "&quot;"
+            case "'": result += "&#39;"
+            default: result.append(character)
+            }
+        }
+        return result
+    }
+
+    private static let namedEntities: [String: String] = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{A0}",
+        "copy": "©", "reg": "®", "trade": "™", "hellip": "…", "mdash": "—", "ndash": "–",
+        "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”", "laquo": "«", "raquo": "»",
+        "middot": "·", "bull": "•", "deg": "°", "times": "×", "divide": "÷", "plusmn": "±",
+        "euro": "€", "pound": "£", "yen": "¥", "cent": "¢", "sect": "§", "para": "¶",
+        "larr": "←", "rarr": "→", "uarr": "↑", "darr": "↓", "harr": "↔",
+    ]
+
+    /// &amp; 等常用命名实体和 &#123; / &#x1F; 数字实体；认不出的原样保留
+    static func decodeHTMLEntities(_ string: String) -> String {
+        guard string.contains("&") else { return string }
+        var result = ""
+        var rest = Substring(string)
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[..<amp]
+            let tail = rest[rest.index(after: amp)...]
+            if let semicolon = tail.prefix(32).firstIndex(of: ";") {
+                let name = tail[..<semicolon]
+                var decoded: String?
+                if name.hasPrefix("#x") || name.hasPrefix("#X") {
+                    decoded = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+                } else if name.hasPrefix("#") {
+                    decoded = UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+                } else {
+                    decoded = namedEntities[String(name)]
+                }
+                if let decoded {
+                    result += decoded
+                    rest = tail[tail.index(after: semicolon)...]
+                    continue
+                }
+            }
+            result.append("&")
+            rest = tail
+        }
+        result += rest
+        return result
+    }
+
+    /// 转成 JSON 字符串字面量里的写法（不加两边的引号；非 ASCII 字符不转）
+    static func escapeJSONString(_ string: String) -> String {
+        var result = ""
+        result.reserveCapacity(string.utf8.count)
+        for scalar in string.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            case "\u{08}": result += "\\b"
+            case "\u{0C}": result += "\\f"
+            case _ where scalar.value < 0x20:
+                result += String(format: "\\u%04X", scalar.value)
+            default:
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
+    }
+
+    /// 还原 JSON 字符串里的转义（\n、\"、\uXXXX 及代理对）
+    static func unescapeJSONString(_ string: String) throws -> String {
+        let units = Array(string.utf16)
+        var output: [UInt16] = []
+        output.reserveCapacity(units.count)
+        var index = 0
+        func hex(at position: Int) -> UInt16? {
+            guard position + 4 <= units.count else { return nil }
+            return UInt16(String(utf16CodeUnits: Array(units[position..<position + 4]), count: 4), radix: 16)
+        }
+        while index < units.count {
+            let unit = units[index]
+            guard unit == 0x5C else { output.append(unit); index += 1; continue }
+            guard index + 1 < units.count else { throw TextTransformError(L("Invalid escape sequence"), offset: index) }
+            let next = units[index + 1]
+            switch next {
+            case 0x22, 0x5C, 0x2F: output.append(next)
+            case 0x6E: output.append(0x0A)
+            case 0x72: output.append(0x0D)
+            case 0x74: output.append(0x09)
+            case 0x62: output.append(0x08)
+            case 0x66: output.append(0x0C)
+            case 0x75:
+                guard let value = hex(at: index + 2) else { throw TextTransformError(L("Invalid escape sequence"), offset: index) }
+                output.append(value)
+                index += 6
+                continue
+            default:
+                throw TextTransformError(L("Invalid escape sequence"), offset: index)
+            }
+            index += 2
+        }
+        return String(utf16CodeUnits: output, count: output.count)
     }
 
     /// 半角 ASCII → 全角（U+FF01–U+FF5E，空格 → U+3000）
@@ -141,6 +265,18 @@ public enum TextTransforms {
     public static func formatJSON(_ string: String, indent: String?) throws -> String {
         var formatter = JSONFormatter(string, indent: indent)
         return try formatter.run()
+    }
+
+    // MARK: XML
+
+    /// 格式化（indent 非 nil）或压缩（indent 为 nil）XML：标签、属性、注释、CDATA 原样保留，
+    /// 只调整标签之间的空白；只含文字的元素留在一行
+    public static func formatXML(_ string: String, indent: String?) throws -> String {
+        var parser = XMLFormatter(string)
+        let nodes = try parser.parse()
+        var output = ""
+        XMLFormatter.write(nodes, indent: indent, depth: 0, into: &output)
+        return output
     }
 
     // MARK: 行变换（有选区时为选区覆盖的整行，否则全文）
@@ -434,5 +570,154 @@ struct JSONFormatter {
         }
         index += units.count
         output += word
+    }
+}
+
+
+/// XML 格式化：先切成节点树（不解析属性和实体），再按层级输出
+struct XMLFormatter {
+    indirect enum Node {
+        /// start 为开始标签原文；selfClosing 时没有 end
+        case element(name: String, start: String, children: [Node], end: String?)
+        case text(String)
+        /// 注释、CDATA、处理指令、DOCTYPE：原样输出
+        case raw(String)
+    }
+
+    private let chars: [unichar]
+    private var index = 0
+
+    init(_ string: String) { chars = Array(string.utf16) }
+
+    private func text(_ range: Range<Int>) -> String { String(utf16CodeUnits: Array(chars[range]), count: range.count) }
+
+    private func hasPrefix(_ prefix: String, at position: Int) -> Bool {
+        let units = Array(prefix.utf16)
+        guard position + units.count <= chars.count else { return false }
+        return Array(chars[position..<position + units.count]) == units
+    }
+
+    /// 从 position 起找 terminator，返回其后的位置
+    private func find(_ terminator: String, from position: Int) -> Int? {
+        let units = Array(terminator.utf16)
+        var i = position
+        while i + units.count <= chars.count {
+            if chars[i] == units[0], Array(chars[i..<i + units.count]) == units { return i + units.count }
+            i += 1
+        }
+        return nil
+    }
+
+    /// 标签结尾的 >（跳过引号里的 >）
+    private func tagEnd(from position: Int) -> Int? {
+        var i = position
+        var quote: unichar?
+        while i < chars.count {
+            let c = chars[i]
+            if let q = quote { if c == q { quote = nil } } else if c == 0x22 || c == 0x27 { quote = c } else if c == 0x3E { return i + 1 }
+            i += 1
+        }
+        return nil
+    }
+
+    private func tagName(_ range: Range<Int>) -> String {
+        var end = range.lowerBound
+        while end < range.upperBound {
+            let c = chars[end]
+            if c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x2F || c == 0x3E { break }
+            end += 1
+        }
+        return text(range.lowerBound..<end)
+    }
+
+    mutating func parse() throws -> [Node] {
+        var stack: [(name: String, start: String, offset: Int, children: [Node])] = [("", "", 0, [])]
+        func append(_ node: Node) { stack[stack.count - 1].children.append(node) }
+        while index < chars.count {
+            let start = index
+            guard chars[index] == 0x3C else {
+                while index < chars.count, chars[index] != 0x3C { index += 1 }
+                append(.text(text(start..<index)))
+                continue
+            }
+            if hasPrefix("<!--", at: index) {
+                guard let end = find("-->", from: index + 4) else { throw TextTransformError(L("The comment isn’t closed"), offset: start) }
+                index = end
+                append(.raw(text(start..<end)))
+            } else if hasPrefix("<![CDATA[", at: index) {
+                guard let end = find("]]>", from: index + 9) else { throw TextTransformError(L("The CDATA section isn’t closed"), offset: start) }
+                index = end
+                append(.raw(text(start..<end)))
+            } else if hasPrefix("<?", at: index) {
+                guard let end = find("?>", from: index + 2) else { throw TextTransformError(L("The tag isn’t closed"), offset: start) }
+                index = end
+                append(.raw(text(start..<end)))
+            } else if hasPrefix("<!", at: index) {
+                // DOCTYPE 可能带 [ ] 内部子集
+                var i = index + 2
+                var depth = 0
+                while i < chars.count {
+                    if chars[i] == 0x5B { depth += 1 } else if chars[i] == 0x5D { depth -= 1 } else if chars[i] == 0x3E, depth <= 0 { break }
+                    i += 1
+                }
+                guard i < chars.count else { throw TextTransformError(L("The tag isn’t closed"), offset: start) }
+                index = i + 1
+                append(.raw(text(start..<index)))
+            } else if hasPrefix("</", at: index) {
+                guard let end = tagEnd(from: index + 2) else { throw TextTransformError(L("The tag isn’t closed"), offset: start) }
+                index = end
+                let name = tagName(start + 2..<end - 1)
+                guard stack.count > 1 else { throw TextTransformError(L("Unexpected closing tag </%@>", name), offset: start) }
+                let open = stack.removeLast()
+                guard open.name == name else { throw TextTransformError(L("Expected </%@>", open.name), offset: start) }
+                append(.element(name: open.name, start: open.start, children: open.children, end: text(start..<end)))
+            } else {
+                guard let end = tagEnd(from: index + 1) else { throw TextTransformError(L("The tag isn’t closed"), offset: start) }
+                index = end
+                let name = tagName(start + 1..<end - 1)
+                let raw = text(start..<end)
+                if end - start >= 2, chars[end - 2] == 0x2F {
+                    append(.element(name: name, start: raw, children: [], end: nil))
+                } else {
+                    stack.append((name, raw, start, []))
+                }
+            }
+        }
+        if stack.count > 1, let open = stack.last {
+            throw TextTransformError(L("The element <%@> isn’t closed", open.name), offset: open.offset)
+        }
+        return stack[0].children
+    }
+
+    private static func isBlank(_ string: String) -> Bool { string.allSatisfy(\.isWhitespace) }
+
+    static func write(_ nodes: [Node], indent: String?, depth: Int, into output: inout String) {
+        let nodes = nodes.filter { if case .text(let string) = $0 { return !isBlank(string) }; return true }
+        for node in nodes {
+            if let indent {
+                if !output.isEmpty { output += "\n" }
+                output += String(repeating: indent, count: depth)
+            }
+            switch node {
+            case .raw(let string):
+                output += string
+            case .text(let string):
+                output += indent == nil ? string : string.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .element(_, let start, let children, let end):
+                output += start
+                guard let end else { continue }
+                let content = children.filter { if case .text(let string) = $0 { return !isBlank(string) }; return true }
+                if content.isEmpty {
+                    output += end
+                } else if content.count == 1, case .text(let string) = content[0] {
+                    output += indent == nil ? string : string.trimmingCharacters(in: .whitespacesAndNewlines)
+                    output += end
+                } else {
+                    write(content, indent: indent, depth: depth + 1, into: &output)
+                    if let indent { output += "\n" + String(repeating: indent, count: depth) }
+                    output += end
+                }
+            }
+        }
     }
 }

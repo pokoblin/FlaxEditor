@@ -79,7 +79,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 ### Text tools
 
 - Lines: sort (also by pattern or length), remove or count duplicates, reverse, shuffle, filter, change case, number lines, add a prefix or suffix
-- Text › Transform: fullwidth ↔ halfwidth, Unicode normalization (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL and Base64 encode / decode, format or minify JSON, indentation to spaces or tabs, merge blank lines
+- Text › Transform: fullwidth ↔ halfwidth, Unicode normalization (NFC, NFD, NFKC, NFKD, NFKC Casefold), URL and Base64 encode / decode, HTML entities and JSON string escapes, format or minify JSON and XML, indentation to spaces or tabs, merge blank lines
 - Wrap the selection in quotes, brackets or any custom pair
 - Optional word count in the status bar: characters, words, lines or bytes, for the selection when there is one
 
