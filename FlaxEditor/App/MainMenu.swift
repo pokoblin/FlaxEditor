@@ -285,6 +285,8 @@ enum MainMenu {
         DynamicMenus.shared.syntaxMenu = syntaxes
         DynamicMenus.shared.menuNeedsUpdate(syntaxes)
         menu.addItem(submenuItem(syntaxes))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Format Markdown Tables"), #selector(EditorViewController.formatMarkdownTables(_:)), "t", [.command, .option]))
         return menu
     }
 

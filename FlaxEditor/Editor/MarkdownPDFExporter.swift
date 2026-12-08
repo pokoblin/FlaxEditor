@@ -25,6 +25,7 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
     private var headings: [(level: Int, text: String)] = []
     private var temporaryURL: URL?
     private var finished = false
+    private let richContent = MarkdownRichContent()
 
     /// 导出 text 到 destination；documentURL 用于解析相对路径的图片。完成后在主线程回调
     /// 字体和字号沿用预览工具条的设置（字号按预览的缩放比例换算）
@@ -133,7 +134,10 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
             self.collectHeadings()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: proceed)
-        webView.callAsyncJavaScript(MarkdownPDFExport.waitForImagesScript, arguments: [:], in: nil, in: .defaultClient) { _ in proceed() }
+        // 先渲染 Mermaid 图和公式，再等图片
+        richContent.render(in: webView, html: html) { [weak self] in
+            self?.webView.callAsyncJavaScript(MarkdownPDFExport.waitForImagesScript, arguments: [:], in: nil, in: .defaultClient) { _ in proceed() }
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(error) }

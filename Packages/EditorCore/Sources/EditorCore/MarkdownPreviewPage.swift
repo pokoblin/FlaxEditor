@@ -126,6 +126,12 @@ public enum MarkdownPreviewPage {
         .markdown-alert-important { --alert-color: var(--alert-important); }
         .markdown-alert-warning { --alert-color: var(--alert-warning); }
         .markdown-alert-caution { --alert-color: var(--alert-caution); }
+        pre.mermaid { white-space: pre; font-size: .88em; }
+        .mermaid-diagram { margin: 0 0 16px; text-align: center; overflow-x: auto; }
+        .mermaid-diagram svg { max-width: 100%; height: auto; }
+        .math-display { display: block; margin: .6em 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
+        .math-block { margin: 0 0 16px; }
+        .math-error, .mermaid-error { color: var(--alert-caution); }
         """
         for kind in TokenKind.allCases {
             css += "\n.tk-\(kind.rawValue) { color: var(--tk-\(kind.rawValue)); }"
@@ -150,6 +156,69 @@ public enum MarkdownPreviewPage {
         \(body)
         </body></html>
         """
+    }
+
+    /// Mermaid 图和 KaTeX 公式的渲染（与 script 同在 defaultClient，库按需另行注入）。
+    /// fxRender() 处理页面里还没渲染的元素，fxAddStyle(id, css) 加一段样式。
+    public static let richContentScript = """
+    (() => {
+      if (window.fxRender) return;
+      let counter = 0;
+      window.fxAddStyle = (id, css) => {
+        if (document.getElementById(id)) return;
+        const style = document.createElement('style');
+        style.id = id;
+        style.textContent = css;
+        document.head.appendChild(style);
+      };
+      function isDark() {
+        const hex = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().replace('#', '');
+        if (hex.length < 6) return window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.substr(i, 2), 16) / 255);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5;
+      }
+      window.fxRender = async () => {
+        if (window.katex) {
+          for (const el of document.querySelectorAll('.math-inline:not([data-fx]), .math-display:not([data-fx])')) {
+            el.setAttribute('data-fx', '1');
+            try {
+              window.katex.render(el.textContent, el, { displayMode: el.classList.contains('math-display'), throwOnError: false });
+            } catch (e) {
+              el.classList.add('math-error');
+            }
+          }
+        }
+        const diagrams = Array.from(document.querySelectorAll('pre.mermaid:not([data-fx])'));
+        if (window.mermaid && diagrams.length) {
+          window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: isDark() ? 'dark' : 'default',
+                                      fontFamily: getComputedStyle(document.body).fontFamily, suppressErrorRendering: true });
+          for (const el of diagrams) {
+            el.setAttribute('data-fx', '1');
+            try {
+              const { svg } = await window.mermaid.render('fx-mermaid-' + (++counter), el.textContent);
+              if (!el.isConnected) continue;
+              const div = document.createElement('div');
+              div.className = 'mermaid-diagram';
+              for (const name of ['data-l', 'data-le']) {
+                if (el.hasAttribute(name)) div.setAttribute(name, el.getAttribute(name));
+              }
+              div.innerHTML = svg;
+              el.replaceWith(div);
+            } catch (e) {
+              el.classList.add('mermaid-error');
+              el.title = String((e && e.message) || e);
+            }
+          }
+        }
+        if (window.fx && window.fx.invalidate) window.fx.invalidate();
+        return true;
+      };
+    })();
+    """
+
+    /// 内容里有没有要交给 Mermaid / KaTeX 的元素
+    public static func richContentNeeds(_ html: String) -> (mermaid: Bool, math: Bool) {
+        (html.contains("<pre class=\"mermaid\""), html.contains("class=\"math-"))
     }
 
     /// 同步滚动与增量更新（注入到 WKContentWorld.defaultClient；消息处理器名 "flax"）
@@ -282,6 +351,7 @@ public enum MarkdownPreviewPage {
           }
         },
         topLine() { return yToLine(window.scrollY); },
+        invalidate() { anchors = null; },
         scrollY() { return window.scrollY; },
         setScrollY(y) { scrollProgrammatically(y); },
       };

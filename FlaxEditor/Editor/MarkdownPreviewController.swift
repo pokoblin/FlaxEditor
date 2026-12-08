@@ -34,6 +34,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     private var generation = 0
     private var renderWork: DispatchWorkItem?
     private var isPageReady = false
+    private let richContent = MarkdownRichContent()
     private var pendingScroll: (line: Double, atBottom: Bool)?
     private var themeCSS = ""
     private var loadedRemoteImages = false
@@ -108,6 +109,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         let blocks = result.blocks.map { ["h": $0.html, "s": $0.startLine] as [String: Any] }
         evaluate("fx.update(p)", arguments: ["p": ["flat": result.isFlat, "blocks": blocks]]) { [weak self] in
             self?.onContentUpdate?()
+            self?.renderRichContent()
         }
     }
 
@@ -122,6 +124,11 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         return components.url!
     }
 
+    /// Mermaid 图和公式（库按需注入）
+    private func renderRichContent() {
+        richContent.render(in: webView, html: content.blocks.map(\.html).joined())
+    }
+
     private func pageHTML() -> String {
         MarkdownPreviewPage.html(body: content.bodyHTML, themeCSS: themeCSS, allowsRemoteImages: loadedRemoteImages)
     }
@@ -129,6 +136,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     /// 重新载入整页（打开时、换了文件夹、远程图片设置改了）
     private func loadPage() {
         isPageReady = false
+        richContent.reset()
         themeCSS = makeThemeCSS()
         loadedRemoteImages = settings.markdownLoadsRemoteImages
         webView.load(URLRequest(url: pageURL))
@@ -203,6 +211,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
             let blocks = content.blocks.map { ["h": $0.html, "s": $0.startLine] as [String: Any] }
             evaluate("fx.update(p)", arguments: ["p": ["flat": content.isFlat, "blocks": blocks]]) { [weak self] in
                 guard let self else { return }
+                self.renderRichContent()
                 if let pending = self.pendingScroll {
                     self.pendingScroll = nil
                     self.scroll(toLine: pending.line, atBottom: pending.atBottom)

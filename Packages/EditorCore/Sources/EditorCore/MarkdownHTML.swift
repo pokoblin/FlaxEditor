@@ -52,7 +52,8 @@ public final class MarkdownHTMLRenderer {
     }
 
     public func render(_ source: String) -> MarkdownPreviewContent {
-        let document = Markdown.Document(parsing: source, options: [.disableSmartOpts])
+        let (prepared, formulas) = MarkdownMath.extract(source)
+        let document = Markdown.Document(parsing: prepared, options: [.disableSmartOpts])
         let flat = Self.containsHTMLBlock(document)
         var writer = HTMLWriter(highlight: { [weak self] code, language in self?.highlightedCode(code, language: language) })
         var blocks: [MarkdownPreviewBlock] = []
@@ -61,7 +62,7 @@ public final class MarkdownHTMLRenderer {
             writer.base = flat ? 0 : start
             writer.out = ""
             writer.block(child, tight: false)
-            blocks.append(MarkdownPreviewBlock(html: writer.out, startLine: start, endLine: end))
+            blocks.append(MarkdownPreviewBlock(html: MarkdownMath.restore(writer.out, formulas: formulas), startLine: start, endLine: end))
         }
         codeCache = codeCache.filter { writer.usedCodeKeys.contains($0.key) }
         return MarkdownPreviewContent(blocks: blocks, isFlat: flat)
@@ -305,6 +306,17 @@ private struct HTMLWriter {
         let language = (code.language ?? "").split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "{" }).first.map(String.init) ?? ""
         var source = code.code
         if source.hasSuffix("\n") { source.removeLast() }
+        // Mermaid 图和 ```math 公式交给页面里的渲染脚本；渲染前（或失败时）显示原文
+        switch language.lowercased() {
+        case "mermaid":
+            out += "<pre class=\"mermaid\"\(lineAttributes(code))>\(HTMLEscaping.text(source))</pre>\n"
+            return
+        case "math", "latex", "tex", "katex":
+            out += "<div class=\"math-block\"\(lineAttributes(code))><span class=\"math-display\">\(HTMLEscaping.text(source))</span></div>\n"
+            return
+        default:
+            break
+        }
         let classAttribute = language.isEmpty ? "" : " class=\"language-\(HTMLEscaping.attribute(language))\""
         out += "<pre\(lineAttributes(code))><code\(classAttribute)>"
         if let result = highlight(source, language) {

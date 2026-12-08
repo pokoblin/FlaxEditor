@@ -35,7 +35,7 @@ extension EditorViewController: NSSplitViewDelegate {
         switch menuItem.action {
         case #selector(cycleMarkdownPreview(_:)):
             return isMarkdown
-        case #selector(exportMarkdownPDF(_:)):
+        case #selector(exportMarkdownPDF(_:)), #selector(formatMarkdownTables(_:)):
             return isMarkdown
         case #selector(changeMarkdownPreviewMode(_:)):
             menuItem.state = isMarkdown && MarkdownPreviewMode.allCases.firstIndex(of: previewMode) == menuItem.tag ? .on : .off
