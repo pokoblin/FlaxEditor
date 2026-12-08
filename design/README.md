@@ -1,6 +1,6 @@
 # App icon
 
-`AppIcon-1024.png` is the master image of the FlaxEditor icon (A2 Graphite: a graphite squircle, three text lines and a mint caret). It is drawn by `make_icon.py` with helpers from `icon_lib.py`.
+`AppIcon-1024.png` is the master image of the FlaxEditor icon (Liquid Glass, dark appearance: a graphite squircle with clear glass braces around a mint glass caret). It is drawn by `make_icon.py` with helpers from `icon_lib.py`.
 
 ## Regenerate
 
