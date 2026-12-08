@@ -174,6 +174,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return result
     }
 
+    /// 选两个文件对比；只选一个时与当前文档对比
+    @objc func compareFiles(_ sender: Any?) {
+        let current = NSDocumentController.shared.currentDocument as? Document
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.message = current == nil
+            ? String(localized: "Choose two files to compare.")
+            : String(localized: "Choose a file to compare with “\(current!.displayName ?? "")”, or two files to compare.")
+        panel.prompt = String(localized: "Compare")
+        guard panel.runModal() == .OK else { return }
+        let urls = panel.urls
+        if urls.count >= 2 {
+            DiffWindowController.show(left: .file(urls[0]), right: .file(urls[1]))
+        } else if let url = urls.first, let current {
+            DiffWindowController.show(left: .file(url), right: .document(current))
+        }
+    }
+
     @objc func showHelp(_ sender: Any?) {
         if let url = URL(string: "https://github.com/pokoblin/FlaxEditor#readme") { NSWorkspace.shared.open(url) }
     }

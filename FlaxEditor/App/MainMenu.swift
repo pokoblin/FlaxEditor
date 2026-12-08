@@ -75,6 +75,8 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Rename…"), #selector(NSDocument.rename(_:))))
         menu.addItem(item(String(localized: "Move To…"), #selector(NSDocument.move(_:))))
         menu.addItem(item(String(localized: "Revert to Saved"), #selector(NSDocument.revertToSaved(_:))))
+        menu.addItem(item(String(localized: "Compare with Saved Version"), #selector(EditorViewController.compareWithSaved(_:))))
+        menu.addItem(item(String(localized: "Compare Files…"), #selector(AppDelegate.compareFiles(_:))))
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Export as PDF…"), #selector(EditorViewController.exportMarkdownPDF(_:))))
         menu.addItem(item(String(localized: "Page Setup…"), #selector(NSDocument.runPageLayout(_:))))

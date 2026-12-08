@@ -120,6 +120,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
         sidebar.fileTree.onOpenFile = { [weak self] url in self?.openFile(url, preview: true) }
         sidebar.fileTree.onPinFile = { [weak self] url in self?.openFile(url) }
+        sidebar.fileTree.onCompareFile = { [weak self] url in
+            guard let current = self?.currentDocument else { return NSSound.beep() }
+            DiffWindowController.show(left: .file(url), right: .document(current))
+        }
         sidebar.search.project = self
 
         let center = NotificationCenter.default
