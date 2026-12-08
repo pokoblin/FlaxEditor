@@ -12,6 +12,8 @@ extension Notification.Name {
     static let documentEditedDidChange = Notification.Name("FlaxDocumentEditedDidChange")
     /// 文件位置改变（另存为、移动）；userInfo["old"] 为原 URL
     static let documentFileURLDidChange = Notification.Name("FlaxDocumentFileURLDidChange")
+    /// 文档即将关闭（分屏里显示它的编辑器跟着收起）
+    static let documentWillClose = Notification.Name("FlaxDocumentWillClose")
 }
 
 final class Document: NSDocument {
@@ -67,6 +69,11 @@ final class Document: NSDocument {
     private func postEditedChange() {
         let post = { NotificationCenter.default.post(name: .documentEditedDidChange, object: self) }
         if Thread.isMainThread { post() } else { DispatchQueue.main.async(execute: post) }
+    }
+
+    override func close() {
+        NotificationCenter.default.post(name: .documentWillClose, object: self)
+        super.close()
     }
 
     override func makeWindowControllers() {
@@ -164,7 +171,7 @@ final class Document: NSDocument {
 
     /// 独立窗口的编辑器（项目窗口里的文档由项目窗口记录）
     private var standaloneEditor: EditorViewController? {
-        windowControllers.lazy.compactMap { ($0 as? DocumentWindowController)?.contentViewController as? EditorViewController }.first
+        windowControllers.lazy.compactMap { ($0 as? DocumentWindowController)?.editor }.first
     }
 
     override func encodeRestorableState(with coder: NSCoder) {

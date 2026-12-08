@@ -890,6 +890,15 @@ extension EditorViewController: FindBarViewDelegate {
 // MARK: - 菜单校验
 
 extension EditorViewController {
+    /// 分屏副栏显示的是别的文档时，保存、打印、版本等文档命令交给这一栏的文档，而不是窗口的文档
+    override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        if let windowDocument = view.window?.windowController?.document as? Document, windowDocument !== document,
+           document.responds(to: action) {
+            return document
+        }
+        return super.supplementalTarget(forAction: action, sender: sender)
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(changeLineEnding(_:)):

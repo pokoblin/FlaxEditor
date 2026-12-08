@@ -10,7 +10,15 @@ final class DocumentController: NSDocumentController {
             return
         }
         guard displayDocument, let project = ProjectWindowController.project(containing: url) else {
-            return super.openDocument(withContentsOf: url, display: displayDocument, completionHandler: completionHandler)
+            return super.openDocument(withContentsOf: url, display: displayDocument) { document, wasOpen, error in
+                // 只在分屏里打开过的文档没有窗口：这次要显示就给它建窗口
+                if displayDocument, wasOpen, let document = document as? Document, document.windowControllers.isEmpty,
+                   ProjectWindowController.owner(of: document) == nil {
+                    document.makeWindowControllers()
+                    document.showWindows()
+                }
+                completionHandler(document, wasOpen, error)
+            }
         }
         super.openDocument(withContentsOf: url, display: false) { document, wasOpen, error in
             if let document = document as? Document { project.show(document) }

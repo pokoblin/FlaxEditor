@@ -12,6 +12,7 @@ struct TabBarItem: Equatable {
 protocol TabBarViewDelegate: AnyObject {
     func tabBar(_ bar: TabBarView, select id: String)
     func tabBar(_ bar: TabBarView, close ids: [String])
+    func tabBar(_ bar: TabBarView, openInSplit id: String)
     func tabBar(_ bar: TabBarView, pin id: String)
     func tabBar(_ bar: TabBarView, moveFrom source: Int, to destination: Int)
 }
@@ -132,6 +133,8 @@ final class TabBarView: NSView {
         add(String(localized: "Close Others"), #selector(closeOthersFromMenu(_:)), enabled: items.count > 1)
         add(String(localized: "Close Tabs to the Right"), #selector(closeRightFromMenu(_:)), enabled: index < items.count - 1)
         menu.addItem(.separator())
+        add(String(localized: "Open in Split"), #selector(openInSplitFromMenu(_:)))
+        menu.addItem(.separator())
         let isFile = id.hasPrefix("/")
         add(String(localized: "Show in Finder"), #selector(revealInFinder(_:)), enabled: isFile)
         add(String(localized: "Copy Path"), #selector(copyPath(_:)), enabled: isFile)
@@ -141,6 +144,11 @@ final class TabBarView: NSView {
     @objc private func closeFromMenu(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         delegate?.tabBar(self, close: [id])
+    }
+
+    @objc private func openInSplitFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        delegate?.tabBar(self, openInSplit: id)
     }
 
     @objc private func closeOthersFromMenu(_ sender: NSMenuItem) {

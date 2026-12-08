@@ -120,6 +120,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
         sidebar.fileTree.onOpenFile = { [weak self] url in self?.openFile(url, preview: true) }
         sidebar.fileTree.onPinFile = { [weak self] url in self?.openFile(url) }
+        sidebar.fileTree.onOpenInSplit = { [weak self] url in
+            guard let self, self.currentDocument != nil else { return NSSound.beep() }
+            self.editorContainer.split.openInSplit(url)
+        }
         sidebar.fileTree.onCompareFile = { [weak self] url in
             guard let current = self?.currentDocument else { return NSSound.beep() }
             DiffWindowController.show(left: .file(url), right: .document(current))
@@ -154,7 +158,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         if let document = NSDocumentController.shared.document(for: url) as? Document,
            let other = document.windowControllers.first(where: { !($0 is ProjectWindowController) }) {
             other.showWindow(nil)
-            if let range, let editor = other.contentViewController as? EditorViewController {
+            if let range, let editor = (other as? DocumentWindowController)?.editor {
                 editor.reveal(range: range)
             }
             return
@@ -363,6 +367,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     func tabBar(_ bar: TabBarView, select id: String) {
         tabs.select(id)
         displayCurrent()
+    }
+
+    func tabBar(_ bar: TabBarView, openInSplit id: String) {
+        guard let document = tabDocuments[id], currentDocument != nil else { return NSSound.beep() }
+        editorContainer.split.split(vertical: editorContainer.split.isSplit ? editorContainer.split.isVertical : true, document: document)
     }
 
     func tabBar(_ bar: TabBarView, close ids: [String]) {
@@ -807,12 +816,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     }
 }
 
-/// 右侧编辑区：顶部标签栏 + 当前文档的编辑器，没有文档时显示提示
+/// 右侧编辑区：顶部标签栏 + 当前文档的编辑器（可分屏），没有文档时显示提示
 final class EditorContainerViewController: NSViewController {
     let tabBar = TabBarView()
+    let split = SplitEditorViewController()
     private let content = NSView()
     private let placeholder = NSTextField(labelWithString: "")
-    private var current: NSViewController?
 
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
@@ -820,12 +829,15 @@ final class EditorContainerViewController: NSViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(updatePlaceholder), name: .shortcutsDidChange, object: nil)
         placeholder.font = .systemFont(ofSize: 13)
         placeholder.textColor = .tertiaryLabelColor
-        for subview in [tabBar, content, placeholder] as [NSView] {
+        addChild(split)
+        split.view.isHidden = true
+        for subview in [tabBar, content, placeholder, split.view] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
         }
         root.addSubview(tabBar)
         root.addSubview(content)
         content.addSubview(placeholder)
+        content.addSubview(split.view)
         NSLayoutConstraint.activate([
             tabBar.topAnchor.constraint(equalTo: root.topAnchor),
             tabBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -837,25 +849,18 @@ final class EditorContainerViewController: NSViewController {
             content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             placeholder.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             placeholder.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            split.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            split.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            split.view.topAnchor.constraint(equalTo: content.topAnchor),
+            split.view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         view = root
     }
 
-    func show(_ controller: NSViewController) {
-        guard controller !== current else { return }
-        removeCurrent()
-        addChild(controller)
-        let view = controller.view
-        view.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(view)
-        NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            view.topAnchor.constraint(equalTo: content.topAnchor),
-            view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-        ])
+    func show(_ editor: EditorViewController) {
+        split.setPrimary(editor)
+        split.view.isHidden = false
         placeholder.isHidden = true
-        current = controller
     }
 
     /// 「⇧⌘O 快速打开」，跟随自定义快捷键
@@ -869,14 +874,9 @@ final class EditorContainerViewController: NSViewController {
     }
 
     func showPlaceholder() {
-        removeCurrent()
+        split.unsplit()
+        split.setPrimary(nil)
+        split.view.isHidden = true
         placeholder.isHidden = false
-    }
-
-    private func removeCurrent() {
-        guard let current else { return }
-        current.view.removeFromSuperview()
-        current.removeFromParent()
-        self.current = nil
     }
 }

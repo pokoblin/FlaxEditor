@@ -13,11 +13,14 @@ final class DocumentWindowController: NSWindowController {
         window.tabbingIdentifier = "FlaxEditorDocument"
         super.init(window: window)
 
-        contentViewController = EditorViewController(document: document)
+        contentViewController = SplitEditorViewController(primary: EditorViewController(document: document))
         window.setContentSize(NSSize(width: 860, height: 620))
         shouldCascadeWindows = true
         window.center()
     }
+
+    /// 窗口的主编辑器（分屏时为左 / 上那一栏）
+    var editor: EditorViewController? { (contentViewController as? SplitEditorViewController)?.primary }
 
     /// 系统标签栏的「+」和 ⌘T：新建文档，作为本窗口的标签打开（tabbingMode 为 preferred）
     override func newWindowForTab(_ sender: Any?) {

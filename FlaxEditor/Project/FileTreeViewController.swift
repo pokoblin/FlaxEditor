@@ -26,6 +26,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     var onPinFile: ((URL) -> Void)?
     /// 右键「与当前文件对比」
     var onCompareFile: ((URL) -> Void)?
+    var onOpenInSplit: ((URL) -> Void)?
 
     private let root: FileNode
     /// 已加载子项的目录：路径 → 节点（文件变化时按路径定位）
@@ -206,10 +207,19 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         guard outlineView.clickedRow >= 0 else { return }
         menu.addItem(withTitle: String(localized: "Show in Finder"), action: #selector(revealInFinder(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: String(localized: "Copy Path"), action: #selector(copyPath(_:)), keyEquivalent: "").target = self
+        if let node = clickedNode, !node.isDirectory, onOpenInSplit != nil {
+            menu.addItem(.separator())
+            menu.addItem(withTitle: String(localized: "Open in Split"), action: #selector(openInSplit(_:)), keyEquivalent: "").target = self
+        }
         if let node = clickedNode, !node.isDirectory, onCompareFile != nil {
             menu.addItem(.separator())
             menu.addItem(withTitle: String(localized: "Compare with Current File"), action: #selector(compareWithCurrent(_:)), keyEquivalent: "").target = self
         }
+    }
+
+    @objc private func openInSplit(_ sender: Any?) {
+        guard let node = clickedNode else { return }
+        onOpenInSplit?(node.url)
     }
 
     @objc private func compareWithCurrent(_ sender: Any?) {
