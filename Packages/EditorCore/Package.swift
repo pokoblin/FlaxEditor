@@ -17,6 +17,7 @@ let grammars: [(url: String, version: Version, products: [String])] = [
     ("https://github.com/tree-sitter/tree-sitter-html", "0.23.2", ["TreeSitterHTML"]),
     ("https://github.com/tree-sitter/tree-sitter-css", "0.23.2", ["TreeSitterCSS"]),
     ("https://github.com/tree-sitter-grammars/tree-sitter-yaml", "0.7.0", ["TreeSitterYAML"]),
+    ("https://github.com/tree-sitter/tree-sitter-scala", "0.26.14", ["TreeSitterScala"]),
 ]
 
 func packageName(_ url: String) -> String { String(url.split(separator: "/").last!) }

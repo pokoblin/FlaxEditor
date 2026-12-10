@@ -137,6 +137,15 @@
       }
     },
     {
+      "identity" : "tree-sitter-scala",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter-scala",
+      "state" : {
+        "revision" : "c79c32802938e735c11877af1cff14a3ef88488e",
+        "version" : "0.26.14"
+      }
+    },
+    {
       "identity" : "tree-sitter-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/alex-pinkus/tree-sitter-swift",

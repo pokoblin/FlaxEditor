@@ -179,6 +179,52 @@ enum SyntaxSamples {
         Text $x^2$ and \textbf{b}.
         \begin{equation} a \end{equation}
         """#),
+        ("AsciiDoc", #"""
+        = Document Title
+        :toc: left
+        // line comment
+        == Section *One*
+
+        NOTE: See <<intro>> and link:https://x.y[site] with {toc}.
+
+        * item with *bold* and _em_ and `code`
+        . step
+        Term:: definition
+
+        [source,ruby]
+        ----
+        puts "== not a heading"
+        ----
+
+        ////
+        block comment
+        ////
+        """#),
+        ("WebVTT", #"""
+        WEBVTT - Sample
+
+        NOTE this is
+        a comment
+
+        STYLE
+        ::cue { color: red }
+
+        intro
+        00:00:01.000 --> 00:00:04.000 align:start position:10%
+        <v Roger>Hello &amp; <i>welcome</i></v>
+
+        00:01:05.500 --> 01:00:06.000
+        Line 2 <00:01:06.000>later
+        """#),
+        ("SRT", #"""
+        1
+        00:00:01,000 --> 00:00:04,000 X1:10 Y1:20
+        <i>Hello</i> {\an8}top
+
+        2
+        00:00:05,000 --> 00:00:06,500
+        World 42
+        """#),
     ]
     /// 记号快照：每行「种类 文本」
     static func snapshot(_ definition: SyntaxDefinition, _ source: String) -> String {

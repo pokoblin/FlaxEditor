@@ -630,3 +630,72 @@ extension SyntaxSnapshotTests {
         checkOutline("LaTeX", ["Intro"])
     }
 }
+
+// MARK: - 文档与字幕
+
+extension SyntaxSnapshotTests {
+    func testAsciiDoc() {
+        check("AsciiDoc", ##"""
+        keyword = Document Title
+        property :toc:
+        comment // line comment
+        keyword == Section *One*
+        command NOTE:
+        attribute <<intro>>
+        attribute link:https://x.y[site]
+        variable {toc}
+        number *
+        type *bold*
+        value _em_
+        string `code`
+        number .
+        property Term::
+        attribute [source,ruby]
+        string ----⏎puts "== not a heading"⏎----
+        comment ////⏎block comment⏎////
+        """##)
+        // 代码块里的 == 不算标题
+        checkOutline("AsciiDoc", ["Document Title", "Section *One*"])
+    }
+
+    func testWebVTT() {
+        check("WebVTT", ##"""
+        keyword WEBVTT - Sample
+        comment NOTE this is⏎a comment
+        keyword STYLE
+        variable intro
+        number 00:00:01.000
+        operator -->
+        number 00:00:04.000
+        property align:
+        property position:
+        attribute <v Roger>
+        character &amp;
+        attribute <i>
+        attribute </i>
+        attribute </v>
+        number 00:01:05.500
+        operator -->
+        number 01:00:06.000
+        number 00:01:06.000
+        """##)
+    }
+
+    func testSRT() {
+        check("SRT", ##"""
+        variable 1
+        number 00:00:01,000
+        operator -->
+        number 00:00:04,000
+        property X1:
+        property Y1:
+        attribute <i>
+        attribute </i>
+        attribute {\an8}
+        variable 2
+        number 00:00:05,000
+        operator -->
+        number 00:00:06,500
+        """##)
+    }
+}

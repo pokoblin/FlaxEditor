@@ -12,7 +12,7 @@
 
 ![Finestra di progetto con l’albero dei file, le schede e l’anteprima Markdown](docs/screenshots/markdown-preview.png)
 
-FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singoli file o intere cartelle, evidenzia 36 linguaggi (15 con tree-sitter), mostra l’anteprima del Markdown e lo esporta in PDF, e tiene ogni comando a portata di tasto. Niente Electron, niente plugin, niente servizi in background.
+FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singoli file o intere cartelle, evidenzia 39 linguaggi (16 con tree-sitter), mostra l’anteprima del Markdown e lo esporta in PDF, e tiene ogni comando a portata di tasto. Niente Electron, niente plugin, niente servizi in background.
 
 ## In breve
 

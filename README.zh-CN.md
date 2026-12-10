@@ -12,7 +12,7 @@
 
 ![项目窗口：文件树、标签和 Markdown 预览](docs/screenshots/markdown-preview.png)
 
-FlaxEditor 是一款小巧、快速的代码和纯文本编辑器。它可以打开单个文件或整个文件夹，为 36 种语言提供语法高亮（其中 15 种使用 tree-sitter），能预览 Markdown 并导出为 PDF，所有命令都只需一次按键。没有 Electron，没有插件，没有后台服务。
+FlaxEditor 是一款小巧、快速的代码和纯文本编辑器。它可以打开单个文件或整个文件夹，为 39 种语言提供语法高亮（其中 16 种使用 tree-sitter），能预览 Markdown 并导出为 PDF，所有命令都只需一次按键。没有 Electron，没有插件，没有后台服务。
 
 ## 亮点
 

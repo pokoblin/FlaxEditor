@@ -170,6 +170,17 @@ final class TreeSitterTests: XCTestCase {
                         "function println!", "function Some"])
     }
 
+    func testScala() {
+        check("scala", """
+        @main case class P(n: Int) extends Base { def f(x: Int): String = if x > 0 then s"v=$n" else null } // c
+        object O { private final val x = 1.5 }
+        """, contains: ["keyword case", "keyword class", "type P", "keyword extends", "type Base", "keyword def",
+                        "function f", "type String", "keyword if", "operator >", "number 0", "keyword then",
+                        "function s", "value null", "comment // c", "keyword object", "type O", "keyword private",
+                        "keyword final", "keyword val", "number 1.5"])
+        XCTAssertEqual(TreeSitterGrammars.canonicalName("sbt"), "scala")
+    }
+
     func testCAndCpp() {
         check("c", """
         #include <stdio.h>

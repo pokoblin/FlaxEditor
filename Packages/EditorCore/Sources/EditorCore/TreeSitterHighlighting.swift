@@ -13,6 +13,7 @@ import TreeSitterMarkdown
 import TreeSitterMarkdownInline
 import TreeSitterPython
 import TreeSitterRust
+import TreeSitterScala
 import TreeSitterSwift
 import TreeSitterTSX
 import TreeSitterTypeScript
@@ -25,13 +26,14 @@ import TreeSitterYAML
 public enum TreeSitterGrammars {
     /// 支持的语法名
     public static let names = ["swift", "python", "javascript", "typescript", "tsx", "json", "go", "rust", "c", "cpp",
-                               "bash", "markdown", "markdown_inline", "html", "css", "yaml"]
+                               "bash", "markdown", "markdown_inline", "html", "css", "yaml", "scala"]
 
     /// 显示用的名称
     public static func displayName(_ name: String) -> String {
         ["swift": "Swift", "python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "tsx": "TSX",
          "json": "JSON", "go": "Go", "rust": "Rust", "c": "C", "cpp": "C++", "bash": "Bash", "markdown": "Markdown",
-         "markdown_inline": "Markdown (inline)", "html": "HTML", "css": "CSS", "yaml": "YAML"][name] ?? name
+         "markdown_inline": "Markdown (inline)", "html": "HTML", "css": "CSS", "yaml": "YAML",
+         "scala": "Scala"][name] ?? name
     }
 
     static func language(_ name: String) -> OpaquePointer? {
@@ -52,6 +54,7 @@ public enum TreeSitterGrammars {
         case "html": return tree_sitter_html()
         case "css": return tree_sitter_css()
         case "yaml": return tree_sitter_yaml()
+        case "scala": return tree_sitter_scala()
         default: return nil
         }
     }
@@ -67,6 +70,7 @@ public enum TreeSitterGrammars {
             "sh": "bash", "shell": "bash", "zsh": "bash", "console": "bash", "shellscript": "bash",
             "c++": "cpp", "cc": "cpp", "cxx": "cpp", "hpp": "cpp", "h": "c", "objc": "c",
             "yml": "yaml", "md": "markdown", "jsonc": "json", "json5": "json", "htm": "html", "xhtml": "html",
+            "sc": "scala", "sbt": "scala",
         ]
         return aliases[lower]
     }
@@ -128,7 +132,7 @@ public enum TreeSitterGrammars {
             "string.special": .character, "string.regexp": .character, "string.regex": .character,
             "string.special.regex": .character, "string.special.url": .character, "text.uri": .character,
             "markup.link.url": .character, "string.special.key": .property,
-            "keyword": .keyword, "conditional": .keyword, "repeat": .keyword, "include": .keyword,
+            "keyword": .keyword, "type.qualifier": .keyword, "storageclass": .keyword, "conditional": .keyword, "repeat": .keyword, "include": .keyword,
             "exception": .keyword, "import": .keyword, "charset": .keyword, "media": .keyword,
             "keyframes": .keyword, "supports": .keyword, "keyword.operator": .keyword,
             "text.title": .keyword, "markup.heading": .keyword,

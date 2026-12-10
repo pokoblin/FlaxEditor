@@ -26,6 +26,7 @@ Manager at the exact versions below and compiled into the app.
 | [tree-sitter-grammars/tree-sitter-markdown](https://github.com/tree-sitter-grammars/tree-sitter-markdown) (block, inline) | 0.5.4 | Copyright (c) 2021 Matthias Deiml | MIT |
 | [tree-sitter/tree-sitter-html](https://github.com/tree-sitter/tree-sitter-html) | 0.23.2 | Copyright (c) 2014 Max Brunsfeld | MIT |
 | [tree-sitter/tree-sitter-css](https://github.com/tree-sitter/tree-sitter-css) | 0.23.2 | Copyright (c) 2018 Max Brunsfeld | MIT |
+| [tree-sitter/tree-sitter-scala](https://github.com/tree-sitter/tree-sitter-scala) | 0.26.14 | Copyright (c) 2018 Max Brunsfeld and GitHub | MIT |
 | [tree-sitter-grammars/tree-sitter-yaml](https://github.com/tree-sitter-grammars/tree-sitter-yaml) | 0.7.0 | Copyright (c) 2024 tree-sitter-grammars contributors, (c) 2019-2021 Ika | MIT |
 
 ### Query files

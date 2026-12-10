@@ -1,5 +1,6 @@
 {
   "name": "Scala",
+  "treeSitter": "scala",
   "extensions": [
     "scala",
     "sc",

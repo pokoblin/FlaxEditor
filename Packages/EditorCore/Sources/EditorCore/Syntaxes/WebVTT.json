@@ -1,0 +1,53 @@
+{
+  "name": "WebVTT",
+  "extensions": [
+    "vtt",
+    "webvtt"
+  ],
+  "comments": [
+    {
+      "regex": "^NOTE(?=[ \\t]|$)[^\\n]*(?:\\n.+)*"
+    }
+  ],
+  "characters": [
+    {
+      "regex": "&(?:amp|lt|gt|lrm|rlm|nbsp|#\\d+|#[xX][0-9a-fA-F]+);"
+    }
+  ],
+  "attributes": [
+    {
+      "regex": "</?(?:c|i|b|u|v|lang|ruby|rt)(?:\\.[\\w.-]+)?(?:[ \\t][^>\\n]*)?>"
+    }
+  ],
+  "keywords": [
+    {
+      "regex": "^WEBVTT(?=[ \\t]|$)[^\\n]*"
+    },
+    {
+      "regex": "^(?:STYLE|REGION)[ \\t]*$"
+    }
+  ],
+  "variables": [
+    {
+      "regex": "^[^\\n]+(?=\\n(?:\\d{2,}:)?\\d{2}:\\d{2}\\.\\d{3}[ \\t]+-->)"
+    }
+  ],
+  "numbers": [
+    {
+      "regex": "(?:\\d{2,}:)?\\d{2}:\\d{2}\\.\\d{3}"
+    }
+  ],
+  "properties": [
+    {
+      "regex": "(?<=-->[^\\n]{1,200})\\b(?:vertical|line|position|size|align|region):"
+    },
+    {
+      "regex": "^(?:id|width|lines|regionanchor|viewportanchor|scroll):"
+    }
+  ],
+  "operators": [
+    {
+      "regex": "-->"
+    }
+  ]
+}
