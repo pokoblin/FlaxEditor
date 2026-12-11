@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check localizations
+        run: python3 scripts/check-localizations.py
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: Packages/EditorCore/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('Packages/EditorCore/Package.resolved') }}
+      - name: EditorCore tests
+        working-directory: Packages/EditorCore
+        run: swift test
+
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug \
+            -destination "generic/platform=macOS" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build -quiet

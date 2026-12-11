@@ -16,6 +16,8 @@ SPEC = re.compile(r"%(?:(\d+)\$)?(lld|ld|d|@|lf|f|llu|lu|u)")
 CJK = re.compile(r"[぀-ヿ一-鿿가-힯]")
 # 语言选单里各语言用自己的写法，不翻译
 NATIVE_NAMES = {'"日本語"', '"简体中文"', '"繁體中文"', '"한국어"'}
+# 这些文件里的中日韩文是数据（如常用字表），不是界面文字
+DATA_FILES = {"Packages/EditorCore/Sources/EditorCore/TextPlausibility.swift"}
 
 
 def literals(src):
@@ -103,7 +105,7 @@ def main():
                 path = os.path.join(dirpath, name)
                 src = open(path, encoding="utf-8").read()
                 rel = os.path.relpath(path, ROOT)
-                for lit in literals(src):
+                for lit in ([] if rel in DATA_FILES else literals(src)):
                     if CJK.search(lit) and lit not in NATIVE_NAMES:
                         problems.append(f"{rel}：写死的中日文 {lit[:60]}")
                 for match in re.finditer(r'(?:String\(localized:\s*|\bL\(\s*)"', src):
