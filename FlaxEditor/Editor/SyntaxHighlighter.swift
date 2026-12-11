@@ -85,9 +85,8 @@ final class SyntaxHighlighter {
     private var pending: DispatchWorkItem?
     /// tokens 覆盖全文时那份文本的长度（-1 表示 tokens 不能拿来做增量分词）
     private var tokensBaseLength = -1
-    /// tokens 之后的编辑合并成一次：前后没改动的长度（相对 tokens 对应的文本与当前文本）
-    private var pendingPrefix = Int.max
-    private var pendingSuffix = Int.max
+    /// tokens 之后的编辑（合并成一次）
+    private var pendingEdit = CoalescedEdit()
     /// 下一次解析整篇分词（兜底）
     private var needsFullTokenize = false
     private var structureWork: DispatchWorkItem?
@@ -101,9 +100,8 @@ final class SyntaxHighlighter {
     private var tsGeneration = 0
     /// 会话里的文本长度（已排队的编辑都算上）
     private var tsBaseLength = 0
-    /// 尚未交给会话的编辑：前后未改动的长度（相对 tsBaseLength 的文本与当前文本）
-    private var tsPendingPrefix = Int.max
-    private var tsPendingSuffix = Int.max
+    /// 尚未交给会话的编辑（相对 tsBaseLength 长的文本）
+    private var tsPendingEdit = CoalescedEdit()
     private var tsFlushScheduled = false
     private var tsTokens: [SyntaxToken] = []
     private var tsTokensVersion = -1
@@ -123,16 +121,13 @@ final class SyntaxHighlighter {
     /// 文本被编辑
     func textDidChange(editedRange: NSRange, changeInLength: Int) {
         let length = storage.length
-        pendingPrefix = min(pendingPrefix, editedRange.location)
-        pendingSuffix = min(pendingSuffix, length - NSMaxRange(editedRange))
+        pendingEdit.record(editedRange: editedRange, newLength: length)
         structureWork?.cancel()
         fullTokenizeWork?.cancel()
         invalidate(delay: Self.editDelay)
         guard tsGrammar != nil, !tsReconfigurePending else { return }
         if length > Self.treeSitterLimit { return scheduleReconfigure() }
-        // 合并成一次编辑：前后两段没改过的文字取最短
-        tsPendingPrefix = min(tsPendingPrefix, editedRange.location)
-        tsPendingSuffix = min(tsPendingSuffix, length - NSMaxRange(editedRange))
+        tsPendingEdit.record(editedRange: editedRange, newLength: length)
         if !tsFlushScheduled {
             tsFlushScheduled = true
             DispatchQueue.main.async { [weak self] in self?.flushTreeSitterEdits() }
@@ -185,11 +180,9 @@ final class SyntaxHighlighter {
         let counter = version
         let protectedOnly = treeSitterWillColor
         // 能增量：已有全文分词结果，种类一致，之后有编辑
-        var edit: (range: NSRange, change: Int)?
-        if !needsFullTokenize, tokensBaseLength >= 0, tokensProtectedOnly == protectedOnly, pendingPrefix != .max {
-            let prefix = min(pendingPrefix, length)
-            let suffix = min(pendingSuffix, length - prefix, tokensBaseLength - prefix)
-            edit = (NSRange(location: prefix, length: length - suffix - prefix), length - tokensBaseLength)
+        var edit: (range: NSRange, changeInLength: Int)?
+        if !needsFullTokenize, tokensBaseLength >= 0, tokensProtectedOnly == protectedOnly {
+            edit = pendingEdit.edit(baseLength: tokensBaseLength, newLength: length)
         }
         needsFullTokenize = false
         let previous = tokens
@@ -197,7 +190,7 @@ final class SyntaxHighlighter {
             let cancelled = { counter.value != current }
             var result: [SyntaxToken]
             if let edit, let incremental = definition.retokenize(text, previous: previous, editedRange: edit.range,
-                                                                  changeInLength: edit.change, protectedOnly: protectedOnly,
+                                                                  changeInLength: edit.changeInLength, protectedOnly: protectedOnly,
                                                                   isCancelled: cancelled) {
                 result = incremental.tokens
             } else {
@@ -212,8 +205,7 @@ final class SyntaxHighlighter {
                 self.tokensProtectedOnly = protectedOnly
                 self.parsedRange = NSRange(location: 0, length: length)
                 self.tokensBaseLength = length
-                self.pendingPrefix = .max
-                self.pendingSuffix = .max
+                self.pendingEdit.reset()
                 self.applyVisible()
                 if edit != nil {
                     // 打字中：大纲和折叠等停顿稍久再算，再晚些整篇分词兜底
@@ -304,8 +296,7 @@ final class SyntaxHighlighter {
                 self.tokensProtectedOnly = protectedOnly
                 self.parsedRange = range
                 self.tokensBaseLength = -1
-                self.pendingPrefix = .max
-                self.pendingSuffix = .max
+                self.pendingEdit.reset()
                 self.applyVisible()
             }
         }
@@ -358,8 +349,7 @@ final class SyntaxHighlighter {
         tsTokens = []
         tsTokensVersion = -1
         tsRange = NSRange(location: 0, length: 0)
-        tsPendingPrefix = .max
-        tsPendingSuffix = .max
+        tsPendingEdit.reset()
         tsQuerying = false
         let grammar = desiredGrammar()
         let box = tsBox
@@ -401,15 +391,11 @@ final class SyntaxHighlighter {
 
     private func flushTreeSitterEdits() {
         tsFlushScheduled = false
-        guard tsGrammar != nil, !tsReconfigurePending, tsPendingPrefix != .max else { return }
+        guard tsGrammar != nil, !tsReconfigurePending, !tsPendingEdit.isEmpty else { return }
         let text = (storage.string as NSString).copy() as! NSString
         let length = text.length
-        let prefix = min(tsPendingPrefix, length)
-        let suffix = min(tsPendingSuffix, length - prefix, tsBaseLength - prefix)
-        let edited = NSRange(location: prefix, length: length - suffix - prefix)
-        let change = length - tsBaseLength
-        tsPendingPrefix = .max
-        tsPendingSuffix = .max
+        guard let (edited, change) = tsPendingEdit.edit(baseLength: tsBaseLength, newLength: length) else { return }
+        tsPendingEdit.reset()
         tsBaseLength = length
         let generation = tsGeneration
         let current = version.value
@@ -428,7 +414,7 @@ final class SyntaxHighlighter {
     /// 没有用 tree-sitter 或正在重新配置时返回 nil。
     func enclosingSyntaxRanges(of ranges: [NSRange]) -> [[NSRange]]? {
         guard tsGrammar != nil, !tsReconfigurePending else { return nil }
-        if tsPendingPrefix != .max { flushTreeSitterEdits() }
+        if !tsPendingEdit.isEmpty { flushTreeSitterEdits() }
         let box = tsBox
         let length = storage.length
         return tsQueue.sync {

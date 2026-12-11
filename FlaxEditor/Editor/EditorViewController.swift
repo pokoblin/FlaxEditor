@@ -451,18 +451,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if document.syntax == nil, document.textStorage.editedRange.location < firstLineEnd {
             DispatchQueue.main.async { [weak self] in self?.document.detectSyntax() }
         }
-        if var scopes = findScopes {
+        if let scopes = findScopes {
             // 范围随编辑平移：编辑在前面的整体移动，落在范围里的跟着伸缩
-            let edited = storage.editedRange, change = storage.changeInLength
-            let oldEnd = NSMaxRange(edited) - change
-            scopes = scopes.compactMap { scope in
-                if oldEnd <= scope.location { return NSRange(location: scope.location + change, length: scope.length) }
-                if edited.location >= NSMaxRange(scope) { return scope }
-                let start = min(scope.location, edited.location)
-                let end = max(NSMaxRange(scope) + change, NSMaxRange(edited))
-                return end > start ? NSRange(location: start, length: end - start) : nil
-            }
-            findScopes = scopes
+            findScopes = RangeShifting.shift(scopes, editedRange: storage.editedRange, changeInLength: storage.changeInLength)
         }
         if !batchHighlights.isEmpty { batchHighlights = [] }
         if !findBar.isHidden { scheduleFindRefresh() }
