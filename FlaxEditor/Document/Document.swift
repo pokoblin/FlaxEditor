@@ -12,6 +12,10 @@ extension Notification.Name {
     static let documentEditedDidChange = Notification.Name("FlaxDocumentEditedDidChange")
     /// 文件位置改变（另存为、移动）；userInfo["old"] 为原 URL
     static let documentFileURLDidChange = Notification.Name("FlaxDocumentFileURLDidChange")
+    /// 磁盘上的文件被别的程序改了，而文档有未保存的改动（或这种状态解除了）
+    static let documentChangedOnDiskDidChange = Notification.Name("FlaxDocumentChangedOnDiskDidChange")
+    /// 即将从磁盘重新读入（编辑器先记下选区和滚动位置）
+    static let documentWillReloadFromDisk = Notification.Name("FlaxDocumentWillReloadFromDisk")
     /// 文档即将关闭（分屏里显示它的编辑器跟着收起）
     static let documentWillClose = Notification.Name("FlaxDocumentWillClose")
 }
@@ -127,6 +131,43 @@ final class Document: NSDocument {
         addWindowController(DocumentWindowController(document: self))
     }
 
+    // MARK: 文件在别处被修改
+
+    /// 磁盘上的文件比文档新，但文档有未保存的改动，没有自动重新读入
+    private(set) var changedOnDisk = false {
+        didSet { if changedOnDisk != oldValue { NotificationCenter.default.post(name: .documentChangedOnDiskDidChange, object: self) } }
+    }
+
+    /// 文件被别的程序改动（git checkout、格式化工具等）。NSDocument 自己不会重新读入，这里补上：
+    /// 没有未保存的改动就直接重新读入，有就交给编辑器提示
+    nonisolated override func presentedItemDidChange() {
+        super.presentedItemDidChange()
+        performOnMain { [self] in fileDidChangeOnDisk() }
+    }
+
+    private func fileDidChangeOnDisk() {
+        guard let url = fileURL, let known = fileModificationDate,
+              let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+              date > known else { return }
+        if isDocumentEdited {
+            changedOnDisk = true
+        } else {
+            reloadFromDisk()
+        }
+    }
+
+    /// 丢掉文档里的内容，从磁盘重新读入
+    func reloadFromDisk() {
+        guard let url = fileURL, let type = fileType else { return }
+        NotificationCenter.default.post(name: .documentWillReloadFromDisk, object: self)
+        do {
+            try revert(toContentsOf: url, ofType: type)
+            changedOnDisk = false
+        } catch {
+            presentError(error)
+        }
+    }
+
     // MARK: 读写
 
     nonisolated override func read(from data: Data, ofType typeName: String) throws {
@@ -163,6 +204,8 @@ final class Document: NSDocument {
             if error == nil, saveOperation == .autosaveElsewhereOperation, let self, self.fileURL == nil {
                 DispatchQueue.main.async { ProjectWindowController.owner(of: self)?.window?.invalidateRestorableState() }
             }
+            // 存盘覆盖了磁盘上的版本
+            if error == nil, let self, saveOperation != .autosaveElsewhereOperation { self.changedOnDisk = false }
             // 写出的文件换行符已统一，编码也按当前设置写出
             if error == nil, let self, saveOperation != .autosaveElsewhereOperation,
                self.mixedLineEndings != nil || self.encodingConfidence != .certain {

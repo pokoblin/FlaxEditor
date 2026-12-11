@@ -29,6 +29,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     let noticeBar = NoticeBarView()
     /// 用户关掉的提示（本次打开期间不再显示）
     var dismissedNotices: Set<EditorNotice> = []
+    /// 从磁盘重新读入前的选区和滚动位置
+    private var positionBeforeReload: (selection: NSRange, scrollOrigin: NSPoint)?
     let statusBar = StatusBarView()
     let findResultsView = FindResultsView()
     private let settings = EditorSettings.shared
@@ -225,6 +227,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         center.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
         center.addObserver(self, selector: #selector(documentDidReloadText(_:)), name: .documentDidReloadText, object: document)
         center.addObserver(self, selector: #selector(documentFormatDidChange(_:)), name: .documentFormatDidChange, object: document)
+        center.addObserver(self, selector: #selector(documentWillReloadFromDisk(_:)), name: .documentWillReloadFromDisk, object: document)
+        center.addObserver(self, selector: #selector(documentChangedOnDiskDidChange(_:)), name: .documentChangedOnDiskDidChange, object: document)
         center.addObserver(self, selector: #selector(documentSyntaxDidChange(_:)), name: .documentSyntaxDidChange, object: document)
         center.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)), name: .syntaxDefinitionsDidChange, object: nil)
         center.addObserver(self, selector: #selector(storageDidProcessEditing(_:)), name: NSTextStorage.didProcessEditingNotification, object: document.textStorage)
@@ -416,6 +420,20 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         applySettings()
         highlighter.textDidReload()
         markdownPreview?.setText(self.document.textStorage.string, immediately: true)
+        updateNotice()
+        // 别的程序改了文件后重新读入：留在原来的位置
+        if let position = positionBeforeReload {
+            positionBeforeReload = nil
+            applyRestoration(selection: position.selection, scrollOrigin: position.scrollOrigin)
+        }
+    }
+
+    @objc private func documentWillReloadFromDisk(_ notification: Notification) {
+        positionBeforeReload = restorationSnapshot()
+    }
+
+    @objc private func documentChangedOnDiskDidChange(_ notification: Notification) {
+        if document.changedOnDisk { dismissedNotices.remove(.changedOnDisk) }
         updateNotice()
     }
 

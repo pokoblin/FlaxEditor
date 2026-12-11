@@ -4,7 +4,12 @@ extension EditorViewController {
     /// 打开文件后的提示：编码是猜的（或可能乱码）时提供重新解读 / 转为 UTF-8；换行符混用时提供统一并保存
     func updateNotice() {
         guard isViewLoaded else { return }
-        if document.fileURL != nil, document.encodingConfidence != .certain, !dismissedNotices.contains(.encoding) {
+        if document.changedOnDisk, !dismissedNotices.contains(.changedOnDisk) {
+            let message = String(localized: "This file was changed by another app. You also have unsaved changes here.")
+            let reload = NSButton(title: String(localized: "Discard Changes and Reload"), target: self, action: #selector(reloadFromDiskFromNotice(_:)))
+            noticeBar.show(message, style: .warning, actions: [reload])
+            noticeBar.onClose = { [weak self] in self?.dismissNotice(.changedOnDisk) }
+        } else if document.fileURL != nil, document.encodingConfidence != .certain, !dismissedNotices.contains(.encoding) {
             let name = document.fileEncoding.name
             let doubtful = document.encodingConfidence == .doubtful
             let message = doubtful
@@ -70,6 +75,10 @@ extension EditorViewController {
         }
     }
 
+    @objc private func reloadFromDiskFromNotice(_ sender: Any?) {
+        document.reloadFromDisk()
+    }
+
     @objc private func convertNoticeToUTF8(_ sender: Any?) {
         document.setFileEncoding(.utf8)
         document.save(nil)
@@ -82,5 +91,5 @@ extension EditorViewController {
 }
 
 enum EditorNotice: Hashable {
-    case encoding, lineEndings
+    case encoding, lineEndings, changedOnDisk
 }
