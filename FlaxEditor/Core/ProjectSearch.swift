@@ -59,13 +59,15 @@ nonisolated enum ProjectSearch {
     static func matches(in text: String, regex: NSRegularExpression, limit: Int) -> [LineMatch] {
         guard limit > 0 else { return [] }
         let string = text as NSString
-        var lineIndex: LineIndex?
+        var cachedIndex: LineIndex?
         var result: [LineMatch] = []
         regex.enumerateMatches(in: text, range: NSRange(location: 0, length: string.length)) { match, _, stop in
             guard let range = match?.range, range.length > 0 else { return }
-            if lineIndex == nil { lineIndex = LineIndex(string: string) }
-            let line = lineIndex!.line(at: range.location)
-            let (snippet, snippetRange) = makeSnippet(string, line: lineIndex!, lineNumber: line, match: range)
+            // 有匹配才建行索引
+            let lineIndex = cachedIndex ?? LineIndex(string: string)
+            cachedIndex = lineIndex
+            let line = lineIndex.line(at: range.location)
+            let (snippet, snippetRange) = makeSnippet(string, line: lineIndex, lineNumber: line, match: range)
             result.append(LineMatch(line: line, snippet: snippet, snippetRange: snippetRange, range: range))
             if result.count >= limit { stop.pointee = true }
         }

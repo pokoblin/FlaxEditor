@@ -186,9 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = current == nil
-            ? String(localized: "Choose two files to compare.")
-            : String(localized: "Choose a file to compare with “\(current!.displayName ?? "")”, or two files to compare.")
+        panel.message = current.map { String(localized: "Choose a file to compare with “\($0.displayName ?? "")”, or two files to compare.") }
+            ?? String(localized: "Choose two files to compare.")
         panel.prompt = String(localized: "Compare")
         guard panel.runModal() == .OK else { return }
         let urls = panel.urls

@@ -144,7 +144,7 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
             if settings.usesTreeSitter, !grammars.isEmpty, grammars.allSatisfy(TreeSitterGrammars.names.contains), failures.isEmpty {
                 field.stringValue = "tree-sitter"
                 field.textColor = .labelColor
-                let skipped = definition.treeSitter!.extensions.filter { $0.value.isEmpty }.keys.sorted().map { "." + $0 }
+                let skipped = (definition.treeSitter?.extensions ?? [:]).filter { $0.value.isEmpty }.keys.sorted().map { "." + $0 }
                 if !skipped.isEmpty {
                     field.toolTip = String(localized: "Regex is used for \(skipped.joined(separator: " "))")
                 }

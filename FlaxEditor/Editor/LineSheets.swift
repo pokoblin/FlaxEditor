@@ -56,7 +56,7 @@ class CompactSheetController: NSWindowController, NSTextFieldDelegate {
         retainedSelf = self
         sheetParent = parent
         window.layoutIfNeeded()
-        window.setContentSize(window.contentView!.fittingSize)
+        if let content = window.contentView { window.setContentSize(content.fittingSize) }
         updatePreview()
         parent.beginSheet(window) { [weak self] _ in self?.retainedSelf = nil }
     }
