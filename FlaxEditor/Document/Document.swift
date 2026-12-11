@@ -39,6 +39,7 @@ final class Document: NSDocument {
 
     override init() {
         super.init()
+        textStorage.delegate = WideGlyphFontFixer.shared
         // 新文档用设置里的默认编码和换行符；打开的文件随后按内容识别
         fileEncoding = EditorSettings.shared.newDocumentEncoding
         lineEnding = EditorSettings.shared.newDocumentLineEnding
@@ -176,6 +177,7 @@ final class Document: NSDocument {
         view.textStorage?.setAttributedString(NSAttributedString(string: textStorage.string, attributes: [
             .font: EditorSettings.shared.font, .foregroundColor: NSColor.black, .paragraphStyle: paragraph,
         ]))
+        if let storage = view.textStorage { WideGlyphFontFixer.fix(storage, in: NSRange(location: 0, length: storage.length), font: EditorSettings.shared.font) }
         if let layoutManager = view.layoutManager, let container = view.textContainer {
             layoutManager.ensureLayout(for: container)
             view.setFrameSize(NSSize(width: width, height: ceil(layoutManager.usedRect(for: container).height)))

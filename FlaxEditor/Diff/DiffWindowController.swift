@@ -399,6 +399,7 @@ private final class DiffPane {
         let layoutManager = NSLayoutManager()
         layoutManager.addTextContainer(container)
         let storage = NSTextStorage()
+        storage.delegate = WideGlyphFontFixer.shared
         storage.addLayoutManager(layoutManager)
         textView = DiffTextView(frame: NSRect(x: 0, y: 0, width: 500, height: 500), textContainer: container)
         textView.side = side
