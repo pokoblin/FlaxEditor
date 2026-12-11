@@ -7,6 +7,9 @@ import EditorCore
 /// 超大文件（UTF-16 长度超过 fullParseLimit）只解析可见区前后一段，滚动出范围再补解析；
 /// 跨越这段边界的块注释、多行字符串可能着色不准，换来打字和滚动不卡。
 ///
+/// 正则分词在打字时是增量的：只从改动处的上一行重新扫描，扫到和旧结果重合就停；
+/// 大纲和折叠块要看全文，等停顿稍久再算。打字告一段落后再整篇分词一次，兜住增量分词看不到的情况。
+///
 /// 语法定义带 tree-sitter 语法、设置里开着时，上色改用 tree-sitter：每次编辑增量解析，
 /// 只查询可见区附近的高亮；正则分词照旧在后台跑，但只找注释、字符串和字符，给大纲、折叠和括号匹配用。
 /// 语法加载失败或文件超过 treeSitterLimit 时退回正则上色。
@@ -17,6 +20,10 @@ final class SyntaxHighlighter {
     private static let windowMargin = 60_000
     private static let applyMargin = 4_000
     private static let editDelay: TimeInterval = 0.15
+    /// 停顿多久后重算大纲和折叠块
+    private static let structureDelay: TimeInterval = 0.5
+    /// 增量分词后停顿多久再整篇分词兜底
+    private static let fullTokenizeDelay: TimeInterval = 2
 
     private weak var textView: NSTextView?
     private let storage: NSTextStorage
@@ -27,6 +34,7 @@ final class SyntaxHighlighter {
             guard definition !== oldValue else { return }
             tokens = []
             parsedRange = NSRange(location: 0, length: 0)
+            tokensBaseLength = -1
             clearAll()
             if definition == nil { onOutlineChange?([]) }
             protectedCache = nil
@@ -75,6 +83,15 @@ final class SyntaxHighlighter {
     private var tokensProtectedOnly = false
     private var parsedRange = NSRange(location: 0, length: 0)
     private var pending: DispatchWorkItem?
+    /// tokens 覆盖全文时那份文本的长度（-1 表示 tokens 不能拿来做增量分词）
+    private var tokensBaseLength = -1
+    /// tokens 之后的编辑合并成一次：前后没改动的长度（相对 tokens 对应的文本与当前文本）
+    private var pendingPrefix = Int.max
+    private var pendingSuffix = Int.max
+    /// 下一次解析整篇分词（兜底）
+    private var needsFullTokenize = false
+    private var structureWork: DispatchWorkItem?
+    private var fullTokenizeWork: DispatchWorkItem?
 
     // tree-sitter：会话只在 tsQueue 上使用；其余状态都在主线程
     private let tsQueue = DispatchQueue(label: "FlaxEditor.TreeSitter", qos: .userInitiated)
@@ -105,9 +122,13 @@ final class SyntaxHighlighter {
 
     /// 文本被编辑
     func textDidChange(editedRange: NSRange, changeInLength: Int) {
+        let length = storage.length
+        pendingPrefix = min(pendingPrefix, editedRange.location)
+        pendingSuffix = min(pendingSuffix, length - NSMaxRange(editedRange))
+        structureWork?.cancel()
+        fullTokenizeWork?.cancel()
         invalidate(delay: Self.editDelay)
         guard tsGrammar != nil, !tsReconfigurePending else { return }
-        let length = storage.length
         if length > Self.treeSitterLimit { return scheduleReconfigure() }
         // 合并成一次编辑：前后两段没改过的文字取最短
         tsPendingPrefix = min(tsPendingPrefix, editedRange.location)
@@ -157,14 +178,112 @@ final class SyntaxHighlighter {
     private func parse() {
         guard let definition else { return parseFoldsOnly() }
         let length = storage.length
-        let range: NSRange
-        if length <= Self.fullParseLimit {
-            range = NSRange(location: 0, length: length)
-        } else {
-            guard let window = textView?.visibleCharacterRange(margin: Self.windowMargin) else { return }
-            range = window
-        }
+        guard length <= Self.fullParseLimit else { return parseWindow(definition) }
         // textStorage.string 是内部可变字符串，交给后台前先复制
+        let text = (storage.string as NSString).copy() as! NSString as String
+        let current = version.value
+        let counter = version
+        let protectedOnly = treeSitterWillColor
+        // 能增量：已有全文分词结果，种类一致，之后有编辑
+        var edit: (range: NSRange, change: Int)?
+        if !needsFullTokenize, tokensBaseLength >= 0, tokensProtectedOnly == protectedOnly, pendingPrefix != .max {
+            let prefix = min(pendingPrefix, length)
+            let suffix = min(pendingSuffix, length - prefix, tokensBaseLength - prefix)
+            edit = (NSRange(location: prefix, length: length - suffix - prefix), length - tokensBaseLength)
+        }
+        needsFullTokenize = false
+        let previous = tokens
+        queue.async { [weak self] in
+            let cancelled = { counter.value != current }
+            var result: [SyntaxToken]
+            if let edit, let incremental = definition.retokenize(text, previous: previous, editedRange: edit.range,
+                                                                  changeInLength: edit.change, protectedOnly: protectedOnly,
+                                                                  isCancelled: cancelled) {
+                result = incremental.tokens
+            } else {
+                result = definition.tokenize(text, protectedOnly: protectedOnly, isCancelled: cancelled)
+            }
+            DispatchQueue.main.async {
+                guard let self, counter.value == current, self.definition === definition else { return }
+                let changed = result != self.tokens || protectedOnly != self.tokensProtectedOnly || self.tokensVersion < 0
+                self.protectedCache = nil
+                self.tokens = result
+                self.tokensVersion = current
+                self.tokensProtectedOnly = protectedOnly
+                self.parsedRange = NSRange(location: 0, length: length)
+                self.tokensBaseLength = length
+                self.pendingPrefix = .max
+                self.pendingSuffix = .max
+                self.applyVisible()
+                if edit != nil {
+                    // 打字中：大纲和折叠等停顿稍久再算，再晚些整篇分词兜底
+                    self.scheduleStructure(delay: Self.structureDelay)
+                    self.scheduleFullTokenize()
+                } else if changed || self.structureVersion != current {
+                    self.scheduleStructure(delay: 0)
+                }
+            }
+        }
+    }
+
+    /// 大纲和折叠块对应的文本版本
+    private var structureVersion = -1
+
+    /// 按当前分词结果重算大纲和折叠块（全文）
+    private func scheduleStructure(delay: TimeInterval) {
+        structureWork?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.computeStructure() }
+        structureWork = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    private func computeStructure() {
+        guard let definition, tokensVersion == version.value else { return }
+        let text = (storage.string as NSString).copy() as! NSString as String
+        let tokens = self.tokens
+        let current = version.value
+        let counter = version
+        let tabWidth = EditorSettings.shared.tabWidth
+        queue.async { [weak self] in
+            let cancelled = { counter.value != current }
+            let structure = Self.structure(of: text, tokens: tokens, definition: definition, tabWidth: tabWidth, isCancelled: cancelled)
+            DispatchQueue.main.async {
+                guard let self, counter.value == current, self.definition === definition else { return }
+                self.structureVersion = current
+                self.onOutlineChange?(structure.outline)
+                self.onFoldRegionsChange?(structure.folds)
+            }
+        }
+    }
+
+    private func scheduleFullTokenize() {
+        fullTokenizeWork?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.needsFullTokenize = true
+            self.parse()
+        }
+        fullTokenizeWork = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fullTokenizeDelay, execute: item)
+    }
+
+    private static func structure(of text: String, tokens: [SyntaxToken], definition: SyntaxDefinition, tabWidth: Int,
+                                  isCancelled: () -> Bool) -> (outline: [OutlineItem], folds: [FoldRegion]) {
+        // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
+        let outline = isCancelled() ? [] : definition.outline(text, tokens: tokens, tabWidth: tabWidth, isCancelled: isCancelled)
+        var folds = isCancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
+                                                         skipping: SyntaxDefinition.protectedRanges(tokens), isCancelled: isCancelled)
+        // 有标题的语言（Markdown、LaTeX 等）还能按标题分节折叠
+        let headings = outline.filter { $0.kind == "heading" }.map { (location: $0.range.location, level: $0.level) }
+        if !headings.isEmpty, !isCancelled() {
+            folds = Folding.merge(folds, preferring: Folding.sections(in: text as NSString, headings: headings))
+        }
+        return (outline, folds)
+    }
+
+    /// 超大文件：只解析可见区前后一段，大纲和折叠一起算
+    private func parseWindow(_ definition: SyntaxDefinition) {
+        guard let range = textView?.visibleCharacterRange(margin: Self.windowMargin) else { return }
         let text = (storage.string as NSString).copy() as! NSString as String
         let current = version.value
         let counter = version
@@ -173,24 +292,20 @@ final class SyntaxHighlighter {
         queue.async { [weak self] in
             let cancelled = { counter.value != current }
             let result = definition.tokenize(text, in: range, protectedOnly: protectedOnly, isCancelled: cancelled)
-            // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
-            let outline = cancelled() ? [] : definition.outline(text, tokens: result, tabWidth: tabWidth, isCancelled: cancelled)
-            var folds = cancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
-                                                           skipping: SyntaxDefinition.protectedRanges(result), isCancelled: cancelled)
-            // 有标题的语言（Markdown、LaTeX 等）还能按标题分节折叠
-            let headings = outline.filter { $0.kind == "heading" }.map { (location: $0.range.location, level: $0.level) }
-            if !headings.isEmpty, !cancelled() {
-                folds = Folding.merge(folds, preferring: Folding.sections(in: text as NSString, headings: headings))
-            }
+            let structure = Self.structure(of: text, tokens: result, definition: definition, tabWidth: tabWidth, isCancelled: cancelled)
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition === definition else { return }
-                self.onOutlineChange?(outline)
-                self.onFoldRegionsChange?(folds)
+                self.onOutlineChange?(structure.outline)
+                self.onFoldRegionsChange?(structure.folds)
+                self.structureVersion = current
                 self.protectedCache = nil
                 self.tokens = result
                 self.tokensVersion = current
                 self.tokensProtectedOnly = protectedOnly
                 self.parsedRange = range
+                self.tokensBaseLength = -1
+                self.pendingPrefix = .max
+                self.pendingSuffix = .max
                 self.applyVisible()
             }
         }

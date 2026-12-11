@@ -120,4 +120,38 @@ final class SyntaxHighlightingTests: XCTestCase {
             XCTAssertLessThan(elapsed, 3)
         }
     }
+
+    /// 打字停顿后后台要做的全部工作（分词、大纲、折叠），即改一个字到重新上色的耗时。结果打印到测试输出。
+    func testPerformanceEditPipeline() {
+        for (name, sample) in [("Swift", SyntaxSamples.sources[0].1), ("JavaScript", SyntaxSamples.sources[2].1)] {
+            var source = ""
+            while source.utf8.count < 1_000_000 { source += sample + "\n" }
+            let definition = SyntaxDefinitions.named(name)!
+            let text = source as NSString
+            for protectedOnly in [false, true] {
+                var start = Date()
+                let tokens = definition.tokenize(source, protectedOnly: protectedOnly)
+                let tokenizeMs = Date().timeIntervalSince(start) * 1000
+                start = Date()
+                _ = definition.outline(source, tokens: tokens)
+                let outlineMs = Date().timeIntervalSince(start) * 1000
+                start = Date()
+                _ = Folding.regions(in: text, skipping: SyntaxDefinition.protectedRanges(tokens))
+                let foldMs = Date().timeIntervalSince(start) * 1000
+                // 中间插入一个字符后的增量分词
+                let edited = text.mutableCopy() as! NSMutableString
+                let location = (text.length / 2) - (text.length / 2) % 100
+                edited.insert("x", at: location)
+                start = Date()
+                let incremental = definition.retokenize(edited as String, previous: tokens,
+                                                        editedRange: NSRange(location: location, length: 1), changeInLength: 1,
+                                                        protectedOnly: protectedOnly)
+                let incrementalMs = Date().timeIntervalSince(start) * 1000
+                print(String(format: "PERF edit pipeline %@ %d bytes%@: tokenize %.0f ms, incremental %.1f ms, outline %.0f ms, folds %.0f ms",
+                             name, source.utf8.count, protectedOnly ? " (comments/strings only)" : "",
+                             tokenizeMs, incrementalMs, outlineMs, foldMs))
+                XCTAssertEqual(incremental?.tokens, definition.tokenize(edited as String, protectedOnly: protectedOnly))
+            }
+        }
+    }
 }

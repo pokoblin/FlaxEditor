@@ -156,6 +156,91 @@ public final class SyntaxDefinition: @unchecked Sendable {
         return tokens
     }
 
+    /// 增量分词的结果
+    public struct Retokenized: Sendable {
+        public let tokens: [SyntaxToken]
+        /// 新文本里重新扫描过的范围（之外的记号沿用旧结果，只平移位置）
+        public let rescanned: NSRange
+    }
+
+    /// 文本改动后的增量分词：从改动所在行开始重新扫描，扫到和旧结果重合（同一位置、同一种类的记号）就停，
+    /// 后面的记号直接平移。previous 必须是改动前全文的 tokenize 结果（protectedOnly 相同）；
+    /// editedRange 是新文本里改过的范围，changeInLength 是长度变化。被取消时返回 nil。
+    ///
+    /// 只在改动所在行之前就没匹配上、改动之后才能匹配的跨行结构（例如前面有一个没闭合的块注释开头，
+    /// 这次输入了结束符）不会被发现，调用方要在空闲时再做一次全文分词兜底。
+    public func retokenize(_ text: String, previous: [SyntaxToken], editedRange: NSRange, changeInLength: Int,
+                           protectedOnly: Bool = false, isCancelled: () -> Bool = { false }) -> Retokenized? {
+        guard let regex = protectedOnly ? protectedRegex : regex else { return Retokenized(tokens: [], rescanned: NSRange(location: 0, length: 0)) }
+        let string = text as NSString
+        let length = string.length
+        let editStart = min(editedRange.location, length)
+        let editEnd = min(NSMaxRange(editedRange), length)
+        // 从改动所在行的上一行行首开始（有的规则会向前看到下一行，如字幕序号）；
+        // 有旧记号跨过行首（块注释、多行字符串）就从那个记号开头开始
+        var start = string.lineRange(for: NSRange(location: editStart, length: 0)).location
+        if start > 0 { start = string.lineRange(for: NSRange(location: start - 1, length: 0)).location }
+        // 只在改动所在行之后的行里判断重合：同一行后面的匹配可能会回看到改过的字
+        // 行首之前的旧记号全部保留：第一个结束位置超过 start 的记号之前都不动
+        var keep = Self.firstIndex(in: previous) { NSMaxRange($0.range) > start }
+        if keep < previous.count, previous[keep].range.location < start {
+            start = previous[keep].range.location
+        }
+        // 与旧结果对齐：旧文本里位置 >= oldResume 的记号平移 changeInLength 后就是新文本里的位置
+        let oldResume = editEnd - changeInLength
+        let convergeFrom = NSMaxRange(string.lineRange(for: NSRange(location: editEnd, length: 0)))
+        var tokens = Array(previous[..<keep])
+        var converged: Int?
+        var count = 0
+        let rules = protectedOnly ? protectedRules : rules
+        let groupIndices = protectedOnly ? protectedGroupIndices : groupIndices
+        var cancelled = false
+        regex.enumerateMatches(in: text, options: [.withTransparentBounds, .withoutAnchoringBounds],
+                               range: NSRange(location: start, length: length - start)) { match, _, stop in
+            guard let match, match.range.length > 0 else { return }
+            count += 1
+            if count & 0xFFF == 0, isCancelled() { cancelled = true; stop.pointee = true; return }
+            guard let index = rules.indices.first(where: { match.range(at: groupIndices[$0]).location != NSNotFound }) else { return }
+            let kind = rules[index].kind
+            let recorded = !protectedOnly || kind.isProtected
+            // 改动之后的行里出现和旧结果一样的记号：扫描状态已重合
+            if recorded, match.range.location >= convergeFrom {
+                let oldLocation = match.range.location - changeInLength
+                keep = Self.firstIndex(in: previous, from: keep) { $0.range.location >= oldLocation }
+                if keep < previous.count, previous[keep].range.location == oldLocation,
+                   previous[keep].range.length == match.range.length, previous[keep].kind == kind,
+                   oldLocation >= oldResume {
+                    converged = keep
+                    stop.pointee = true
+                    return
+                }
+            }
+            if recorded { tokens.append(SyntaxToken(range: match.range, kind: kind)) }
+        }
+        if cancelled { return nil }
+        let rescanEnd: Int
+        if let converged {
+            rescanEnd = previous[converged].range.location + changeInLength
+            tokens.reserveCapacity(tokens.count + previous.count - converged)
+            for token in previous[converged...] {
+                tokens.append(SyntaxToken(range: NSRange(location: token.range.location + changeInLength, length: token.range.length), kind: token.kind))
+            }
+        } else {
+            rescanEnd = length
+        }
+        return Retokenized(tokens: tokens, rescanned: NSRange(location: start, length: rescanEnd - start))
+    }
+
+    /// 有序记号里第一个满足条件的下标（条件对前面的记号为假、后面为真）
+    private static func firstIndex(in tokens: [SyntaxToken], from lower: Int = 0, where predicate: (SyntaxToken) -> Bool) -> Int {
+        var low = lower, high = tokens.count
+        while low < high {
+            let mid = (low + high) / 2
+            if predicate(tokens[mid]) { high = mid } else { low = mid + 1 }
+        }
+        return low
+    }
+
     /// 合并后捕获组序号会变，规则里的 \1 这类反向引用要加上偏移
     static func renumberBackreferences(_ pattern: String, offset: Int) -> String {
         var result = ""
