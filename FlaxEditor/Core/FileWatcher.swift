@@ -3,7 +3,7 @@ import Foundation
 
 /// FSEvents 目录监听。回调在主线程，参数为发生变化的目录路径（无尾部 /）和是否需要整体重扫。
 final class FileWatcher {
-    private var stream: FSEventStreamRef?
+    nonisolated(unsafe) private var stream: FSEventStreamRef?
     private let handler: (_ directories: [String], _ needsRescan: Bool) -> Void
 
     init(path: String, latency: TimeInterval = 0.3,
@@ -35,7 +35,7 @@ final class FileWatcher {
         }
     }
 
-    func stop() {
+    nonisolated func stop() {
         guard let stream else { return }
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)

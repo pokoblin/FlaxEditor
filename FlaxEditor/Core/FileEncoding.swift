@@ -2,7 +2,7 @@ import Foundation
 import EditorCore
 
 /// 文件编码 + 是否带 BOM
-struct FileEncoding: Equatable {
+nonisolated struct FileEncoding: Equatable {
     var encoding: String.Encoding
     var withBOM: Bool = false
 
@@ -160,7 +160,7 @@ struct FileEncoding: Equatable {
     }
 }
 
-extension String.Encoding {
+nonisolated extension String.Encoding {
     static let gb18030 = String.Encoding(cf: .GB_18030_2000)
     static let big5 = String.Encoding(cf: .big5)
     static let eucKR = String.Encoding(cf: .EUC_KR)

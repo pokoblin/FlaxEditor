@@ -78,7 +78,8 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     }
 
     deinit {
-        webView?.configuration.userContentController.removeAllScriptMessageHandlers()
+        guard let webView else { return }
+        performOnMain { webView.configuration.userContentController.removeAllScriptMessageHandlers() }
     }
 
     // MARK: 内容
@@ -89,11 +90,12 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
         renderWork?.cancel()
         generation += 1
         let generation = generation
-        let renderer = renderer
+        // 渲染器有缓存，只在串行的 renderQueue 上用
+        let renderer = UncheckedSendable(renderer)
         let work = DispatchWorkItem { [weak self] in
             let text = text()
             Self.renderQueue.async {
-                let result = renderer.render(text)
+                let result = renderer.value.render(text)
                 DispatchQueue.main.async {
                     guard let self, self.generation == generation else { return }
                     self.show(result)
@@ -232,7 +234,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     // MARK: 链接
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { return decisionHandler(.cancel) }
         let isPage = url.scheme == MarkdownPreviewPage.scheme && url.path == pageURL.path
         if navigationAction.navigationType == .linkActivated {
@@ -460,17 +462,19 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
             return finish(task, url: url, data: data, mimeType: "text/html", encoding: "utf-8")
         }
         let path = url.path
+        // 任务只在主线程上使用；后台只读文件
+        let task = UncheckedSendable(task)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var isDirectory: ObjCBool = false
             let data = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
                 ? try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) : nil
             let type = UTType(filenameExtension: (path as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             DispatchQueue.main.async {
-                guard let self, !self.stopped.contains(ObjectIdentifier(task)) else { return }
+                guard let self, !self.stopped.contains(ObjectIdentifier(task.value)) else { return }
                 if let data {
-                    self.finish(task, url: url, data: data, mimeType: type, encoding: nil)
+                    self.finish(task.value, url: url, data: data, mimeType: type, encoding: nil)
                 } else {
-                    task.didFailWithError(URLError(.fileDoesNotExist))
+                    task.value.didFailWithError(URLError(.fileDoesNotExist))
                 }
             }
         }

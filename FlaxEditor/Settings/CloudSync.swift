@@ -80,18 +80,21 @@ final class SettingsSyncController {
         guard isEnabled, ICloudDrive.isAvailable, observers.isEmpty else { return }
         let center = NotificationCenter.default
         // 同步自己写偏好（含套用云端设置）时也会发通知：那时不再排队
-        let schedule: (Notification) -> Void = { [weak self] _ in
-            guard let self, !self.isSyncing else { return }
-            self.scheduleSync()
+        // 观察者都在主队列上回调
+        let schedule: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.isSyncing else { return }
+                self.scheduleSync()
+            }
         }
         observers = [
             center.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main, using: schedule),
             center.addObserver(forName: .shortcutsDidChange, object: nil, queue: .main, using: schedule),
-            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.sync() },
-            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.sync() },
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sync() } },
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sync() } },
         ]
         // 主题 / 语法 / 片段文件改动不发通知：定时补一次
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.sync() }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.sync() } }
         watchFolder()
         sync()
     }

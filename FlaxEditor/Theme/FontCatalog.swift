@@ -45,7 +45,7 @@ final class FontCatalog {
     }
 
     /// 所有字体族（隐藏的系统字体除外），族里任一字体为等宽即算等宽
-    private static func readFamilies() -> [Family] {
+    nonisolated private static func readFamilies() -> [Family] {
         let collection = CTFontCollectionCreateFromAvailableFonts(nil)
         let descriptors = (CTFontCollectionCreateMatchingFontDescriptors(collection) as? [CTFontDescriptor]) ?? []
         var monospaced: [String: Bool] = [:]

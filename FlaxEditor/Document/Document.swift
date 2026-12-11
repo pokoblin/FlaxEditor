@@ -35,7 +35,7 @@ final class Document: NSDocument {
     /// 单词补全用的全文单词索引（后台维护）
     private(set) lazy var words = DocumentWordIndex(document: self)
 
-    override class var autosavesInPlace: Bool { true }
+    nonisolated override class var autosavesInPlace: Bool { true }
 
     override init() {
         super.init()
@@ -58,13 +58,18 @@ final class Document: NSDocument {
         if textStorage.editedMask.contains(.editedCharacters) { textGeneration &+= 1 }
     }
 
-    override var fileURL: URL? {
+    nonisolated override var fileURL: URL? {
         didSet {
-            if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
-            if fileURL != oldValue {
-                NotificationCenter.default.post(name: .documentFileURLDidChange, object: self,
-                                                userInfo: oldValue.map { ["old": $0] } ?? [:])
-            }
+            let old = oldValue, new = fileURL
+            performOnMain { [self] in fileURLDidChange(from: old, to: new) }
+        }
+    }
+
+    private func fileURLDidChange(from oldValue: URL?, to fileURL: URL?) {
+        if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
+        if fileURL != oldValue {
+            NotificationCenter.default.post(name: .documentFileURLDidChange, object: self,
+                                            userInfo: oldValue.map { ["old": $0] } ?? [:])
         }
     }
 
@@ -79,8 +84,7 @@ final class Document: NSDocument {
     }
 
     private func postEditedChange() {
-        let post = { NotificationCenter.default.post(name: .documentEditedDidChange, object: self) }
-        if Thread.isMainThread { post() } else { DispatchQueue.main.async(execute: post) }
+        performOnMain { [self] in NotificationCenter.default.post(name: .documentEditedDidChange, object: self) }
     }
 
     /// 关闭没保存过的新文档：设置允许时先存进 iCloud Drive 草稿，存不了再照常询问
@@ -125,9 +129,12 @@ final class Document: NSDocument {
 
     // MARK: 读写
 
-    override func read(from data: Data, ofType typeName: String) throws {
-        let result = FileEncoding.detectWithConfidence(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
-        load(string: result.string, encoding: result.encoding, confidence: result.confidence)
+    nonisolated override func read(from data: Data, ofType typeName: String) throws {
+        // 文件不并发读取（canConcurrentlyReadDocuments 为 false），AppKit 在主线程调用
+        performOnMainAndWait {
+            let result = FileEncoding.detectWithConfidence(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
+            load(string: result.string, encoding: result.encoding, confidence: result.confidence)
+        }
     }
 
     /// 自动保存时当前编码表示不了的文本：不写文件，退出时放进窗口恢复数据，下次打开时还原（nil 表示没有）

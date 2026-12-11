@@ -1,14 +1,14 @@
 import Foundation
 
 /// 目录中的一项
-struct FileEntry: Equatable {
+nonisolated struct FileEntry: Equatable {
     let url: URL
     let name: String
     let isDirectory: Bool
 }
 
 /// 项目目录扫描：忽略规则、排序、列目录、递归列出全部文件
-enum ProjectFiles {
+nonisolated enum ProjectFiles {
     /// 侧栏、快速打开、文件夹内搜索都会跳过的名称
     static let ignoredNames: Set<String> = [
         ".git", ".svn", ".hg", ".DS_Store",

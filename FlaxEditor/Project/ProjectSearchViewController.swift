@@ -23,14 +23,14 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     /// 可跨线程读取的取消标记
-    private final class Job {
+    nonisolated private final class Job: @unchecked Sendable {
         private let lock = NSLock()
         private var cancelled = false
         var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
         func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     }
 
-    static let maxResults = 2000
+    nonisolated static let maxResults = 2000
 
     weak var project: ProjectWindowController?
 
@@ -202,10 +202,11 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         statusLabel.stringValue = String(localized: "Searching…")
         let root = project.rootURL
         let unsaved = project.unsavedTexts()
+        let prefersGB18030 = EditorSettings.shared.prefersGB18030
         project.fileList { [weak self] files in
             guard self?.job === job else { return }
             DispatchQueue.global(qos: .userInitiated).async {
-                Self.search(files: files, root: root, unsaved: unsaved, regex: regex, job: job) { batch in
+                Self.search(files: files, root: root, unsaved: unsaved, regex: regex, prefersGB18030: prefersGB18030, job: job) { batch in
                     guard let self, self.job === job else { return }
                     self.append(batch)
                 } completion: { reachedLimit in
@@ -221,15 +222,15 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
 
     /// 后台逐文件搜索，每个有命中的文件回调一次（主线程）。
     /// unsaved：已打开且有未保存改动的文件，用编辑器里的文本代替磁盘内容
-    private static func search(files: [String], root: URL, unsaved: [String: String], regex: NSRegularExpression, job: Job,
-                               found: @escaping ((URL, String, [LineMatch])) -> Void,
-                               completion: @escaping (Bool) -> Void) {
+    nonisolated private static func search(files: [String], root: URL, unsaved: [String: String], regex: NSRegularExpression, prefersGB18030: Bool, job: Job,
+                                           found: @escaping @MainActor ((URL, String, [LineMatch])) -> Void,
+                                           completion: @escaping @MainActor (Bool) -> Void) {
         var total = 0
         for path in files {
             if job.isCancelled { return }
             if total >= maxResults { break }
             let url = root.appendingPathComponent(path)
-            guard let text = unsaved[path] ?? ProjectSearch.readText(at: url) else { continue }
+            guard let text = unsaved[path] ?? ProjectSearch.readText(at: url, prefersGB18030: prefersGB18030) else { continue }
             let matches = ProjectSearch.matches(in: text, regex: regex, limit: maxResults - total)
             guard !matches.isEmpty else { continue }
             total += matches.count
@@ -318,7 +319,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
                 if !items.isEmpty { changedFiles += 1 }
             } else {
                 do {
-                    let count = try ProjectSearch.replaceInFile(at: url, compute: compute)
+                    let count = try ProjectSearch.replaceInFile(at: url, prefersGB18030: EditorSettings.shared.prefersGB18030, compute: compute)
                     replaced += count
                     if count > 0 { changedFiles += 1 }
                 } catch {

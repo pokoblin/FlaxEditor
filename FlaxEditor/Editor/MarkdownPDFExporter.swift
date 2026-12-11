@@ -121,14 +121,14 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
         decisionHandler(navigationAction.request.url?.scheme == MarkdownPreviewPage.scheme ? .allow : .cancel)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // 等图片载完（最多 15 秒），取出标题，再打印
         var waited = false
-        let proceed = { [weak self] in
+        let proceed: @MainActor () -> Void = { [weak self] in
             guard let self, !waited else { return }
             waited = true
             self.collectHeadings()
@@ -242,7 +242,7 @@ private final class NumberedPageDelegate: NSObject, PDFDocumentDelegate {
 }
 
 /// 每页底部居中画“页码 / 总页数”（写出文件时也会画进去）
-private final class NumberedPDFPage: PDFPage {
+nonisolated private final class NumberedPDFPage: PDFPage {
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         super.draw(with: box, to: context)
         guard let document else { return }

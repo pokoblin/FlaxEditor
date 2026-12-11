@@ -412,9 +412,11 @@ final class EditorTextView: NSTextView {
             caretsVisible = true
             if caretTimer == nil {
                 let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-                    guard let self else { return }
-                    self.caretsVisible.toggle()
-                    self.setNeedsDisplay(self.visibleRect)
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        self.caretsVisible.toggle()
+                        self.setNeedsDisplay(self.visibleRect)
+                    }
                 }
                 RunLoop.main.add(timer, forMode: .common)
                 caretTimer = timer

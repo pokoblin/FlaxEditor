@@ -2,7 +2,8 @@ import AppKit
 import EditorCore
 
 /// 编辑器的布局管理器：在字形之后画不可见字符（空格 · 制表符 → 换行 ¬ 等）的淡色符号
-final class EditorLayoutManager: NSLayoutManager {
+/// TextKit 的布局管理器不属于主线程（类本身不隔离），画字形时在主线程上，用到折叠状态时再确认
+nonisolated final class EditorLayoutManager: NSLayoutManager {
     var showsInvisibles = false {
         didSet { if showsInvisibles != oldValue { invalidateDisplayForAllText() } }
     }
@@ -16,7 +17,7 @@ final class EditorLayoutManager: NSLayoutManager {
         didSet { symbolCache = [:] }
     }
     /// 折叠隐藏的字符不画
-    weak var folding: FoldingController?
+    nonisolated(unsafe) weak var folding: FoldingController?
 
     private var symbolCache: [String: NSAttributedString] = [:]
 
@@ -31,7 +32,7 @@ final class EditorLayoutManager: NSLayoutManager {
         let characterRange = self.characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         let text = storage.string as NSString
         for (characterIndex, kind) in Invisible.scan(text, in: characterRange) {
-            if let folding, folding.isHidden(characterIndex) { continue }
+            if let folding, Thread.isMainThread, MainActor.assumeIsolated({ folding.isHidden(characterIndex) }) { continue }
             let glyph = glyphIndexForCharacter(at: characterIndex)
             guard glyph < numberOfGlyphs else { continue }
             let lineRect = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil, withoutAdditionalLayout: true)

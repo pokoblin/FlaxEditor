@@ -7,7 +7,7 @@ import EditorCore
 /// 匹配超过上限时只高亮可见区域附近，滚动时就地重找。
 final class SelectionInstanceHighlighter {
     /// 整篇最多高亮多少处，超过后改为只找可见区域附近
-    static let limit = 5000
+    nonisolated static let limit = 5000
     /// 超过上限时，可见区域前后各多找多少字符
     private static let visibleMargin = 20_000
 
@@ -41,7 +41,7 @@ final class SelectionInstanceHighlighter {
         clear()
         guard settings.highlightsSelectionInstances else { return }
         timer = Timer.scheduledTimer(withTimeInterval: settings.selectionInstanceDelay, repeats: false) { [weak self] _ in
-            self?.start()
+            MainActor.assumeIsolated { self?.start() }
         }
     }
 
@@ -98,13 +98,13 @@ final class SelectionInstanceHighlighter {
         guard selection.length > 0,
               SelectionInstances.pattern(for: selection, in: storage.string as NSString, options: options) != nil else { return }
 
-        let text = storage.mutableString.copy() as! NSString
+        let text = storage.mutableString.copy() as! NSString as String
         let generation = textGeneration
         let token = CancelToken()
         self.token = token
         queue.async { [weak self] in
             let start = CFAbsoluteTimeGetCurrent()
-            let result = SelectionInstances.find(selection, in: text, options: options, limit: Self.limit,
+            let result = SelectionInstances.find(selection, in: text as NSString, options: options, limit: Self.limit,
                                                  isCancelled: { token.isCancelled })
             let ms = (CFAbsoluteTimeGetCurrent() - start) * 1000
             DispatchQueue.main.async {
@@ -146,7 +146,7 @@ final class SelectionInstanceHighlighter {
 }
 
 /// 后台查找的取消标记
-private final class CancelToken: @unchecked Sendable {
+nonisolated private final class CancelToken: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
 

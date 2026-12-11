@@ -180,10 +180,8 @@ final class SyntaxHighlighter {
         let counter = version
         let protectedOnly = treeSitterWillColor
         // 能增量：已有全文分词结果，种类一致，之后有编辑
-        var edit: (range: NSRange, changeInLength: Int)?
-        if !needsFullTokenize, tokensBaseLength >= 0, tokensProtectedOnly == protectedOnly {
-            edit = pendingEdit.edit(baseLength: tokensBaseLength, newLength: length)
-        }
+        let edit = !needsFullTokenize && tokensBaseLength >= 0 && tokensProtectedOnly == protectedOnly
+            ? pendingEdit.edit(baseLength: tokensBaseLength, newLength: length) : nil
         needsFullTokenize = false
         let previous = tokens
         queue.async { [weak self] in
@@ -259,7 +257,7 @@ final class SyntaxHighlighter {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.fullTokenizeDelay, execute: item)
     }
 
-    private static func structure(of text: String, tokens: [SyntaxToken], definition: SyntaxDefinition, tabWidth: Int,
+    nonisolated private static func structure(of text: String, tokens: [SyntaxToken], definition: SyntaxDefinition, tabWidth: Int,
                                   isCancelled: () -> Bool) -> (outline: [OutlineItem], folds: [FoldRegion]) {
         // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
         let outline = isCancelled() ? [] : definition.outline(text, tokens: tokens, tabWidth: tabWidth, isCancelled: isCancelled)
@@ -305,12 +303,12 @@ final class SyntaxHighlighter {
     /// 纯文本：只按缩进算折叠块
     private func parseFoldsOnly() {
         guard onFoldRegionsChange != nil, storage.length <= Self.fullParseLimit else { return }
-        let text = (storage.string as NSString).copy() as! NSString
+        let text = (storage.string as NSString).copy() as! NSString as String
         let current = version.value
         let counter = version
         let tabWidth = EditorSettings.shared.tabWidth
         queue.async { [weak self] in
-            let folds = Folding.regions(in: text, tabWidth: tabWidth, isCancelled: { counter.value != current })
+            let folds = Folding.regions(in: text as NSString, tabWidth: tabWidth, isCancelled: { counter.value != current })
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition == nil else { return }
                 self.onFoldRegionsChange?(folds)
@@ -363,8 +361,8 @@ final class SyntaxHighlighter {
             return
         }
         tsGrammar = grammar
-        let text = (storage.string as NSString).copy() as! NSString
-        tsBaseLength = text.length
+        let text = (storage.string as NSString).copy() as! NSString as String
+        tsBaseLength = (text as NSString).length
         let generation = tsGeneration
         let current = version.value
         let window = queryWindow()
@@ -383,7 +381,7 @@ final class SyntaxHighlighter {
                 }
                 return
             }
-            session.replace(with: text)
+            session.replace(with: text as NSString)
             let tokens = session.tokens(in: window)
             DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
         }
@@ -392,8 +390,8 @@ final class SyntaxHighlighter {
     private func flushTreeSitterEdits() {
         tsFlushScheduled = false
         guard tsGrammar != nil, !tsReconfigurePending, !tsPendingEdit.isEmpty else { return }
-        let text = (storage.string as NSString).copy() as! NSString
-        let length = text.length
+        let text = (storage.string as NSString).copy() as! NSString as String
+        let length = (text as NSString).length
         guard let (edited, change) = tsPendingEdit.edit(baseLength: tsBaseLength, newLength: length) else { return }
         tsPendingEdit.reset()
         tsBaseLength = length
@@ -404,7 +402,7 @@ final class SyntaxHighlighter {
         tsQuerying = true
         tsQueue.async { [weak self] in
             guard let session = box.session else { return }
-            session.edit(newText: text, editedRange: edited, changeInLength: change)
+            session.edit(newText: text as NSString, editedRange: edited, changeInLength: change)
             let tokens = session.tokens(in: window)
             DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
         }
@@ -498,23 +496,8 @@ final class SyntaxHighlighter {
 }
 
 /// 持有 tree-sitter 会话（只在 tsQueue 上读写）
-private final class SessionBox: @unchecked Sendable {
+nonisolated private final class SessionBox: @unchecked Sendable {
     var session: TreeSitterHighlightSession?
-}
-
-/// 跨线程读取的计数器
-final class AtomicCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage = 0
-
-    var value: Int {
-        lock.lock(); defer { lock.unlock() }
-        return storage
-    }
-
-    func increment() {
-        lock.lock(); storage += 1; lock.unlock()
-    }
 }
 
 extension NSTextView {

@@ -45,19 +45,19 @@ final class DocumentWordIndex {
         pending = nil
         guard let document else { return }
         let text = document.textStorage.string as NSString
-        let copy = text.copy() as! NSString
+        let copy = text.copy() as! NSString as String
         let rule = CompletionWordRule.rule(for: document.syntax?.name)
         let target = generation
         queue.async { [weak self] in
             let start = Date()
-            let index = WordIndex(text: copy, rule: rule)
+            let index = WordIndex(text: copy as NSString, rule: rule)
             let duration = Date().timeIntervalSince(start)
             DispatchQueue.main.async {
                 guard let self else { return }
                 // 期间又有改动也先用上这份（只差最近几个字），已安排的重建会再刷新
                 self.current = index
                 self.isDirty = self.generation != target
-                self.lastBuild = (duration, copy.length)
+                self.lastBuild = (duration, (copy as NSString).length)
             }
         }
     }

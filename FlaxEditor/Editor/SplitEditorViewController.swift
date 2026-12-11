@@ -52,14 +52,14 @@ final class SplitEditorViewController: NSViewController, NSSplitViewDelegate, NS
         NotificationCenter.default.addObserver(self, selector: #selector(documentStateDidChange(_:)), name: .documentFileURLDidChange, object: nil)
     }
 
-    private var windowObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var windowObserver: NSObjectProtocol?
 
     /// 窗口关闭时收起分屏，只在分屏里打开的文档随之保存并关闭
     override func viewDidAppear() {
         super.viewDidAppear()
         guard windowObserver == nil, let window = view.window else { return }
         windowObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-            self?.unsplit()
+            MainActor.assumeIsolated { self?.unsplit() }
         }
     }
 

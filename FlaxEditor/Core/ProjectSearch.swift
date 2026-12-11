@@ -2,7 +2,7 @@ import Foundation
 import EditorCore
 
 /// 文件夹内搜索的一处命中
-struct LineMatch {
+nonisolated struct LineMatch {
     /// 行号（0 起）
     let line: Int
     /// 用于展示的行内容片段（已去掉行首空白，过长时截取命中附近）
@@ -14,18 +14,18 @@ struct LineMatch {
 }
 
 /// 文件夹内搜索的纯逻辑层
-enum ProjectSearch {
+nonisolated enum ProjectSearch {
     static let maxFileSize = 5 * 1024 * 1024
     static let maxSnippetLength = 240
     static let maxContextBefore = 16
 
     /// 读取文本文件；过大或像二进制的文件返回 nil。换行统一为 LF，与 Document 一致。
-    static func readText(at url: URL) -> String? {
+    static func readText(at url: URL, prefersGB18030: Bool) -> String? {
         guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
               size <= maxFileSize,
               let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
         if looksBinary(data) { return nil }
-        return FileEncoding.detect(data).0.normalizingLineEndings()
+        return FileEncoding.detect(data, prefersGB18030: prefersGB18030).0.normalizingLineEndings()
     }
 
     /// 前 8KB 中出现 NUL 字节视为二进制（UTF-16 带 BOM 的除外）
@@ -36,11 +36,11 @@ enum ProjectSearch {
 
     /// 在磁盘文件中替换（文件未在编辑器中打开时使用）：保留原编码、BOM 和主要换行符。
     /// compute 收到换行统一为 LF 的文本，返回要替换的区间。返回替换次数。
-    static func replaceInFile(at url: URL,
+    static func replaceInFile(at url: URL, prefersGB18030: Bool,
                               compute: (String) -> [(range: NSRange, string: String)]) throws -> Int {
         let data = try Data(contentsOf: url)
         guard data.count <= maxFileSize, !looksBinary(data) else { return 0 }
-        let (raw, encoding) = FileEncoding.detect(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
+        let (raw, encoding) = FileEncoding.detect(data, prefersGB18030: prefersGB18030)
         let lineEnding = LineEnding.detect(in: raw) ?? .lf
         let text = raw.normalizingLineEndings()
         let items = compute(text)

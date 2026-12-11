@@ -778,7 +778,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     /// 在后台计算匹配，算完时文本和查询都没变才采用；completion 只在采用时调用
-    private func refreshFindMatchesInBackground(completion: (() -> Void)? = nil) {
+    private func refreshFindMatchesInBackground(completion: (@MainActor () -> Void)? = nil) {
         guard let (regex, string, scopes) = prepareFindRefresh(keepingMatches: true) else { return }
         // prepareFindRefresh 清掉了标记；结果回来前仍算作需要刷新，命令会同步重算
         needsFindRefresh = true
@@ -829,7 +829,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         return (regex, string, scopes.map { NSIntersectionRange($0, NSRange(location: 0, length: length)) })
     }
 
-    private static func matches(of regex: NSRegularExpression, in string: String, scopes: [NSRange],
+    nonisolated private static func matches(of regex: NSRegularExpression, in string: String, scopes: [NSRange],
                                 isCancelled: () -> Bool) -> [NSTextCheckingResult] {
         var results: [NSTextCheckingResult] = []
         for scope in scopes {
@@ -899,7 +899,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 extension EditorViewController: FindBarViewDelegate {
     func findBarQueryDidChange(_ findBar: FindBarView) {
         // 增量查找：从当前选区起点开始找第一个匹配。大文件在后台算，输入查询时不卡
-        let selectFirst = { [weak self] in
+        let selectFirst: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             let selection = self.textView.selectedRange()
             if let match = self.findMatches.map(\.range).first(where: { $0.length > 0 && $0.location >= selection.location })

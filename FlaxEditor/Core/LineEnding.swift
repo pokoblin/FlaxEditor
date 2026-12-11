@@ -1,7 +1,7 @@
 import Foundation
 
 /// 换行符类型。编辑器内部统一使用 LF，读写文件时再转换。
-enum LineEnding: String, CaseIterable {
+nonisolated enum LineEnding: String, CaseIterable {
     case lf = "\n"
     case crlf = "\r\n"
     case cr = "\r"
@@ -67,7 +67,7 @@ enum LineEnding: String, CaseIterable {
     }
 }
 
-extension String {
+nonisolated extension String {
     /// 把 CRLF / CR 统一为 LF
     func normalizingLineEndings() -> String {
         guard utf8.contains(0x0D) else { return self }
