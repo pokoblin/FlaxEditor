@@ -13,7 +13,13 @@ jobs:
   test:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      # 仓库用 SHA-256 对象格式，actions/checkout 取不到，手动拉取
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
       - name: Check localizations
         run: python3 scripts/check-localizations.py
       - name: Cache SwiftPM
@@ -28,7 +34,13 @@ jobs:
   build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      # 仓库用 SHA-256 对象格式，actions/checkout 取不到，手动拉取
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
       - name: Build app (unsigned)
         run: |
           xcodebuild -project FlaxEditor.xcodeproj -scheme FlaxEditor -configuration Debug \
