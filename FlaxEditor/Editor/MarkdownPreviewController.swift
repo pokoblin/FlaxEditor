@@ -83,13 +83,15 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
 
     // MARK: 内容
 
-    /// 文本变了：immediately 为 false 时等 200 ms 没有新的变化再渲染
-    func setText(_ text: String, immediately: Bool) {
+    /// 文本变了：immediately 为 false 时等 200 ms 没有新的变化再渲染。
+    /// 文本到真正渲染时才取，连续打字时不必每次按键都复制一遍全文。
+    func setText(_ text: @escaping @autoclosure () -> String, immediately: Bool) {
         renderWork?.cancel()
         generation += 1
         let generation = generation
         let renderer = renderer
         let work = DispatchWorkItem { [weak self] in
+            let text = text()
             Self.renderQueue.async {
                 let result = renderer.render(text)
                 DispatchQueue.main.async {

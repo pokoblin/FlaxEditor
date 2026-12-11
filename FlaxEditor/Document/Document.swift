@@ -45,6 +45,17 @@ final class Document: NSDocument {
         lineEnding = EditorSettings.shared.newDocumentLineEnding
         NotificationCenter.default.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)),
                                                name: .syntaxDefinitionsDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(storageDidChangeCharacters(_:)),
+                                               name: NSTextStorage.didProcessEditingNotification, object: textStorage)
+    }
+
+    /// 文本每改一次加一，用来判断先编码好的保存数据是否还对得上
+    private var textGeneration = 0
+    /// 自动保存前检查编码时已经编码好的数据，data(ofType:) 直接用，免得整篇再编码一遍
+    private var preparedSaveData: (data: Data, generation: Int, encoding: FileEncoding, lineEnding: LineEnding)?
+
+    @objc private func storageDidChangeCharacters(_ notification: Notification) {
+        if textStorage.editedMask.contains(.editedCharacters) { textGeneration &+= 1 }
     }
 
     override var fileURL: URL? {
@@ -129,15 +140,18 @@ final class Document: NSDocument {
             applySaveCleanup()
         }
         // 自动保存写不了（编码无法表示）时不报错，免得退出被错误提示卡住：文本留在恢复数据里
-        if saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation,
-           fileEncoding.encode(textStorage.string.converting(to: lineEnding)) == nil {
-            unsavedText = textStorage.mutableString.copy() as? String
-            invalidateRestorableState()
-            completionHandler(nil)
-            return
+        if saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation {
+            guard let data = fileEncoding.encode(textStorage.string.converting(to: lineEnding)) else {
+                unsavedText = textStorage.mutableString.copy() as? String
+                invalidateRestorableState()
+                completionHandler(nil)
+                return
+            }
+            preparedSaveData = (data, textGeneration, fileEncoding, lineEnding)
         }
         unsavedText = nil
         super.save(to: url, ofType: typeName, for: saveOperation) { [weak self] error in
+            self?.preparedSaveData = nil
             // 项目里的未命名标签第一次自动保存后才有副本位置：让项目窗口重新记恢复数据
             if error == nil, saveOperation == .autosaveElsewhereOperation, let self, self.fileURL == nil {
                 DispatchQueue.main.async { ProjectWindowController.owner(of: self)?.window?.invalidateRestorableState() }
@@ -277,6 +291,12 @@ final class Document: NSDocument {
     }
 
     override func data(ofType typeName: String) throws -> Data {
+        if let prepared = preparedSaveData {
+            preparedSaveData = nil
+            if prepared.generation == textGeneration, prepared.encoding == fileEncoding, prepared.lineEnding == lineEnding {
+                return prepared.data
+            }
+        }
         let text = textStorage.string.converting(to: lineEnding)
         guard let data = fileEncoding.encode(text) else {
             throw CocoaError(.fileWriteInapplicableStringEncoding, userInfo: [

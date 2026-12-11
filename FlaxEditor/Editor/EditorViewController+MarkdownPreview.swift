@@ -124,7 +124,7 @@ extension EditorViewController: NSSplitViewDelegate {
             preview.onExportPDF = { [weak self] in self?.exportMarkdownPDF(nil) }
             markdownPreview = preview
             splitView.addArrangedSubview(preview.view)
-            preview.setText(document.textStorage.string, immediately: true)
+            preview.setText(self.document.textStorage.string, immediately: true)
             needsPreviewDividerPosition = true
         }
         let wasHidden = scrollView.superview == nil

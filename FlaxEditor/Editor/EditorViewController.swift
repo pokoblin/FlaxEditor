@@ -55,6 +55,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private var findRegex: NSRegularExpression?
     private var needsFindRefresh = false
     private var findRefreshWork: DispatchWorkItem?
+    /// 后台查找的代数：每次重新查找或文本改动都加一，过期的结果丢掉
+    private let findGeneration = AtomicCounter()
+    private static let findQueue = DispatchQueue(label: "FlaxEditor.Find", qos: .userInitiated)
     /// 「仅在选区内」查找的范围（打开选项时的选区，随编辑平移）
     private var findScopes: [NSRange]?
     /// 多重替换「高亮」的范围（编辑后清除）
@@ -412,7 +415,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         folding.reset()
         applySettings()
         highlighter.textDidReload()
-        markdownPreview?.setText(document.textStorage.string, immediately: true)
+        markdownPreview?.setText(self.document.textStorage.string, immediately: true)
         updateNotice()
     }
 
@@ -727,12 +730,15 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     // MARK: 查找实现
 
-    /// 编辑后刷新匹配。大文件打字时推迟到停顿之后，避免每次按键都全文匹配。
+    /// 编辑后刷新匹配：在后台全文匹配，结果回来前查找、替换等命令仍会当场同步计算。
+    /// 大文件打字时推迟到停顿之后，避免每次按键都复制全文。
     private func scheduleFindRefresh() {
         needsFindRefresh = true
+        findGeneration.increment()
         findRefreshWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.refreshFindMatchesIfNeeded()
+            guard let self, self.needsFindRefresh else { return }
+            self.refreshFindMatchesInBackground()
         }
         findRefreshWork = work
         let delay = document.textStorage.length > Self.largeTextLength ? 0.3 : 0
@@ -774,33 +780,82 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: fullRange)
     }
 
-    /// 重新计算所有匹配并高亮
+    /// 重新计算所有匹配并高亮（当场算完，供需要立即拿到结果的命令用）
     private func refreshFindMatches() {
+        guard let (regex, string, scopes) = prepareFindRefresh() else { return }
+        showFindMatches(Self.matches(of: regex, in: string, scopes: scopes, isCancelled: { false }), regex: regex)
+    }
+
+    /// 在后台计算匹配，算完时文本和查询都没变才采用；completion 只在采用时调用
+    private func refreshFindMatchesInBackground(completion: (() -> Void)? = nil) {
+        guard let (regex, string, scopes) = prepareFindRefresh(keepingMatches: true) else { return }
+        // prepareFindRefresh 清掉了标记；结果回来前仍算作需要刷新，命令会同步重算
+        needsFindRefresh = true
+        let counter = findGeneration
+        let generation = counter.value
+        Self.findQueue.async { [weak self] in
+            let matches = Self.matches(of: regex, in: string, scopes: scopes, isCancelled: { counter.value != generation })
+            DispatchQueue.main.async {
+                guard let self, counter.value == generation, !self.findBar.isHidden else { return }
+                self.needsFindRefresh = false
+                self.clearFindHighlights()
+                self.showFindMatches(matches, regex: regex)
+                completion?()
+            }
+        }
+    }
+
+    /// 重新查找前的准备：作废进行中的后台查找，编译查询；查询为空或无效时清空结果并返回 nil。
+    /// keepingMatches 为 true 时先保留旧的匹配和高亮，等新结果回来再替换，免得闪烁。
+    private func prepareFindRefresh(keepingMatches: Bool = false) -> (NSRegularExpression, String, [NSRange])? {
         needsFindRefresh = false
         findRefreshWork?.cancel()
-        clearFindHighlights()
-        findMatches = []
-        findRegex = nil
-
+        findGeneration.increment()
         let query = findBar.query
-        guard !query.isEmpty, !findBar.isHidden else {
-            findBar.setStatus("")
-            return
+        var regex: NSRegularExpression?
+        var failure: String?
+        if !query.isEmpty, !findBar.isHidden {
+            do { regex = try TextSearch.regex(pattern: query, options: findBar.options) } catch {
+                failure = String(localized: "Invalid regular expression")
+            }
         }
-        do {
-            findRegex = try TextSearch.regex(pattern: query, options: findBar.options)
-        } catch {
-            findBar.setStatus(String(localized: "Invalid regular expression"), isError: true)
-            return
+        guard let regex else {
+            clearFindHighlights()
+            findMatches = []
+            findRegex = nil
+            if let failure { findBar.setStatus(failure, isError: true) } else { findBar.setStatus("") }
+            return nil
         }
-
-        let string = document.textStorage.string
+        if !keepingMatches {
+            clearFindHighlights()
+            findMatches = []
+            findRegex = nil
+        }
+        // 交给后台前复制：textStorage.string 是内部可变字符串
+        let string = (document.textStorage.string as NSString).copy() as! NSString as String
         let length = (string as NSString).length
         let scopes = findBar.inSelection ? (findScopes ?? []) : [NSRange(location: 0, length: length)]
-        findMatches = scopes.flatMap { scope in
-            findRegex!.matches(in: string, range: NSIntersectionRange(scope, NSRange(location: 0, length: length)))
-        }
+        return (regex, string, scopes.map { NSIntersectionRange($0, NSRange(location: 0, length: length)) })
+    }
 
+    private static func matches(of regex: NSRegularExpression, in string: String, scopes: [NSRange],
+                                isCancelled: () -> Bool) -> [NSTextCheckingResult] {
+        var results: [NSTextCheckingResult] = []
+        for scope in scopes {
+            var count = 0
+            regex.enumerateMatches(in: string, range: scope) { match, _, stop in
+                if let match { results.append(match) }
+                count += 1
+                if count & 1023 == 0, isCancelled() { stop.pointee = true }
+            }
+            if isCancelled() { return [] }
+        }
+        return results
+    }
+
+    private func showFindMatches(_ matches: [NSTextCheckingResult], regex: NSRegularExpression) {
+        findRegex = regex
+        findMatches = matches
         applyFindHighlights()
         updateFindStatus()
     }
@@ -852,12 +907,20 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
 extension EditorViewController: FindBarViewDelegate {
     func findBarQueryDidChange(_ findBar: FindBarView) {
-        refreshFindMatches()
-        // 增量查找：从当前选区起点开始找第一个匹配
-        let selection = textView.selectedRange()
-        if let match = findMatches.map(\.range).first(where: { $0.length > 0 && $0.location >= selection.location })
-            ?? findMatches.map(\.range).first(where: { $0.length > 0 }) {
-            select(range: match)
+        // 增量查找：从当前选区起点开始找第一个匹配。大文件在后台算，输入查询时不卡
+        let selectFirst = { [weak self] in
+            guard let self else { return }
+            let selection = self.textView.selectedRange()
+            if let match = self.findMatches.map(\.range).first(where: { $0.length > 0 && $0.location >= selection.location })
+                ?? self.findMatches.map(\.range).first(where: { $0.length > 0 }) {
+                self.select(range: match)
+            }
+        }
+        if document.textStorage.length > Self.largeTextLength {
+            refreshFindMatchesInBackground(completion: selectFirst)
+        } else {
+            refreshFindMatches()
+            selectFirst()
         }
     }
 
