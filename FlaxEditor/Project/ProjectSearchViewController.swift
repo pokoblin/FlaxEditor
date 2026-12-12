@@ -34,21 +34,28 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
 
     weak var project: ProjectWindowController?
 
-    private let searchField = NSSearchField()
-    private let regexButton = ProjectSearchViewController.toggleButton(".*", tip: String(localized: "Regular Expression"))
-    private let caseButton = ProjectSearchViewController.toggleButton("Aa", tip: String(localized: "Case Sensitive"))
-    private let wordButton = ProjectSearchViewController.toggleButton("\\b", tip: String(localized: "Whole Words"))
-    private let replaceField = NSTextField()
+    private static let showsReplaceKey = "projectSearchShowsReplace"
+
+    private let disclosureButton = NSButton()
+    private let searchField = InlineSearchField()
+    private let regexButton = InlineToggle(".*", tip: String(localized: "Regular Expression"))
+    private let caseButton = InlineToggle("Aa", tip: String(localized: "Case Sensitive"))
+    private let wordButton = InlineToggle("\\b", tip: String(localized: "Whole Words"))
+    private let replaceField = InsetTextField()
     private let replaceAllButton = NSButton()
+    private let filterField = InsetTextField()
     private let statusLabel = NSTextField(labelWithString: "")
+    private let expandButton = NSButton()
+    private let clearButton = NSButton()
     private let outlineView = NSOutlineView()
 
     private var results: [FileResult] = []
     private var job: Job?
     private var totalMatches = 0
-    /// 当前结果对应的搜索条件（替换时用同一个正则）
+    /// 当前结果对应的搜索条件（替换时用同一个正则和文件过滤）
     private var currentRegex: NSRegularExpression?
     private var currentOptions = FindOptions()
+    private var currentFilter = PathFilter("")
     private var reachedLimit = false
     /// 替换完成后的提示，显示到下一次手动搜索
     private var notice: String?
@@ -56,51 +63,87 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     private var dismissedFiles: Set<String> = []
     private var dismissedMatches: [String: Set<NSRange>] = [:]
 
+    private var showsReplace: Bool {
+        get { UserDefaults.standard.object(forKey: Self.showsReplaceKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.showsReplaceKey) }
+    }
+
+    /// 替换框有内容且可见时，结果里预览替换后的文字
+    private var previewTemplate: ReplacementTemplate? {
+        guard showsReplace, !replaceField.stringValue.isEmpty, currentRegex != nil else { return nil }
+        return TextSearch.template(for: replaceField.stringValue, options: currentOptions)
+    }
+
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 500))
 
+        disclosureButton.bezelStyle = .disclosure
+        disclosureButton.setButtonType(.pushOnPushOff)
+        disclosureButton.title = ""
+        disclosureButton.toolTip = String(localized: "Toggle Replace")
+        disclosureButton.target = self
+        disclosureButton.action = #selector(toggleReplace(_:))
+        disclosureButton.state = showsReplace ? .on : .off
+
         searchField.placeholderString = String(localized: "Find in Folder")
-        searchField.controlSize = .small
         searchField.font = .systemFont(ofSize: 12)
         searchField.sendsWholeSearchString = true
         searchField.target = self
         searchField.action = #selector(runSearch)
         searchField.delegate = self
+        searchField.setAccessories([caseButton, wordButton, regexButton])
+        for button in [regexButton, caseButton, wordButton] {
+            button.target = self
+            button.action = #selector(optionToggled(_:))
+        }
+
         replaceField.placeholderString = String(localized: "Replace")
-        replaceField.controlSize = .small
         replaceField.font = .systemFont(ofSize: 12)
-        replaceField.bezelStyle = .roundedBezel
-        replaceField.lineBreakMode = .byTruncatingTail
-        replaceField.cell?.isScrollable = true
+        replaceField.delegate = self
         replaceField.target = self
         replaceField.action = #selector(replaceAll(_:))
-
         replaceAllButton.image = NSImage(systemSymbolName: "arrow.2.squarepath", accessibilityDescription: String(localized: "Replace All"))
-        replaceAllButton.bezelStyle = .recessed
         replaceAllButton.isBordered = false
         replaceAllButton.toolTip = String(localized: "Replace All")
         replaceAllButton.target = self
         replaceAllButton.action = #selector(replaceAll(_:))
         replaceAllButton.isEnabled = false
-        replaceAllButton.setContentHuggingPriority(.required, for: .horizontal)
+        replaceField.setAccessories([replaceAllButton])
 
-        let replaceRow = NSStackView(views: [replaceField, replaceAllButton])
-        replaceRow.orientation = .horizontal
-        replaceRow.spacing = 4
+        filterField.placeholderString = String(localized: "Files to Include")
+        filterField.toolTip = String(localized: "Comma-separated patterns such as *.swift or Sources/**. Start a pattern with ! to exclude, as in !Tests.")
+        filterField.font = .systemFont(ofSize: 11)
+        filterField.controlSize = .small
+        filterField.leadingImage = NSImage(systemSymbolName: "line.3.horizontal.decrease", accessibilityDescription: nil)
+        filterField.target = self
+        filterField.action = #selector(runSearch)
 
-        for button in [regexButton, caseButton, wordButton] {
-            button.target = self
-            button.action = #selector(runSearch)
-        }
+        let fields = NSStackView(views: [searchField, replaceField, filterField])
+        fields.orientation = .vertical
+        fields.alignment = .width
+        fields.spacing = 5
+        replaceField.isHidden = !showsReplace
 
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        let options = NSStackView(views: [regexButton, caseButton, wordButton, statusLabel])
-        options.orientation = .horizontal
-        options.spacing = 4
+        for (button, symbol, tip, action) in [
+            (expandButton, "rectangle.compress.vertical", String(localized: "Expand / Collapse All"), #selector(toggleExpandAll(_:))),
+            (clearButton, "xmark", String(localized: "Clear"), #selector(clearResults(_:))),
+        ] {
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
+            button.isBordered = false
+            button.toolTip = tip
+            button.target = self
+            button.action = action
+            button.contentTintColor = .secondaryLabelColor
+            button.isHidden = true
+            button.setContentHuggingPriority(.required, for: .horizontal)
+        }
+        let status = NSStackView(views: [statusLabel, NSView(), expandButton, clearButton])
+        status.orientation = .horizontal
+        status.spacing = 6
 
         let column = NSTableColumn(identifier: .init("result"))
         column.resizingMask = .autoresizingMask
@@ -109,7 +152,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         outlineView.headerView = nil
         outlineView.style = .sourceList
         outlineView.rowSizeStyle = .custom
-        outlineView.rowHeight = 20
+        outlineView.rowHeight = 22
         outlineView.indentationPerLevel = 8
         outlineView.intercellSpacing = NSSize(width: 0, height: 0)
         outlineView.backgroundColor = .clear
@@ -126,26 +169,63 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
 
-        for view in [searchField, replaceRow, options, scrollView] as [NSView] {
+        for view in [disclosureButton, fields, status, scrollView] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: root.topAnchor),
-            searchField.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 8),
-            searchField.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -8),
-            replaceRow.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 4),
-            replaceRow.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 8),
-            replaceRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -8),
-            options.topAnchor.constraint(equalTo: replaceRow.bottomAnchor, constant: 4),
-            options.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 8),
-            options.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -8),
-            scrollView.topAnchor.constraint(equalTo: options.bottomAnchor, constant: 4),
+            fields.topAnchor.constraint(equalTo: root.topAnchor),
+            fields.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
+            fields.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -8),
+            searchField.heightAnchor.constraint(equalToConstant: 24),
+            replaceField.heightAnchor.constraint(equalToConstant: 24),
+            disclosureButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            disclosureButton.trailingAnchor.constraint(equalTo: fields.leadingAnchor, constant: -3),
+            status.topAnchor.constraint(equalTo: fields.bottomAnchor, constant: 6),
+            status.leadingAnchor.constraint(equalTo: fields.leadingAnchor, constant: 2),
+            status.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
+            status.heightAnchor.constraint(equalToConstant: 18),
+            scrollView.topAnchor.constraint(equalTo: status.bottomAnchor, constant: 4),
             scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         view = root
+    }
+
+    @objc private func toggleReplace(_ sender: NSButton) {
+        showsReplace = sender.state == .on
+        replaceField.isHidden = !showsReplace
+        if showsReplace { view.window?.makeFirstResponder(replaceField) }
+        refreshPreview()
+    }
+
+    @objc private func optionToggled(_ sender: InlineToggle) {
+        sender.refresh()
+        runSearch()
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        if (notification.object as? NSTextField) === replaceField { refreshPreview() }
+    }
+
+    /// 替换文字变化后只重画结果行，展开状态和滚动位置不变
+    private func refreshPreview() {
+        guard outlineView.numberOfRows > 0 else { return }
+        outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
+    }
+
+    @objc private func toggleExpandAll(_ sender: Any?) {
+        let anyExpanded = results.contains { outlineView.isItemExpanded($0) }
+        for file in results {
+            if anyExpanded { outlineView.collapseItem(file) } else { outlineView.expandItem(file) }
+        }
+    }
+
+    @objc private func clearResults(_ sender: Any?) {
+        searchField.stringValue = ""
+        runSearch()
+        focusField()
     }
 
     func focusField() {
@@ -181,12 +261,15 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         outlineView.reloadData()
 
         let query = searchField.stringValue
+        expandButton.isHidden = true
+        clearButton.isHidden = query.isEmpty
         guard !query.isEmpty, let project else {
             statusLabel.stringValue = ""
             return
         }
         let options = FindOptions(usesRegex: regexButton.state == .on, ignoresCase: caseButton.state == .off,
                                   wholeWord: wordButton.state == .on)
+        let filter = PathFilter(filterField.stringValue)
         let regex: NSRegularExpression
         do {
             regex = try TextSearch.regex(pattern: query, options: options)
@@ -197,6 +280,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
 
         currentRegex = regex
         currentOptions = options
+        currentFilter = filter
         let job = Job()
         self.job = job
         statusLabel.stringValue = String(localized: "Searching…")
@@ -205,6 +289,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         let prefersGB18030 = EditorSettings.shared.prefersGB18030
         project.fileList { [weak self] files in
             guard self?.job === job else { return }
+            let files = filter.isEmpty ? files : files.filter(filter.accepts)
             DispatchQueue.global(qos: .userInitiated).async {
                 Self.search(files: files, root: root, unsaved: unsaved, regex: regex, prefersGB18030: prefersGB18030, job: job) { batch in
                     guard let self, self.job === job else { return }
@@ -247,6 +332,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         totalMatches += file.matches.count
         outlineView.insertItems(at: IndexSet(integer: results.count - 1), inParent: nil, withAnimation: [])
         outlineView.expandItem(file)
+        expandButton.isHidden = false
         updateStatus(finished: false, reachedLimit: false)
     }
 
@@ -283,8 +369,10 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         let dismissedFiles = self.dismissedFiles
         let dismissedMatches = self.dismissedMatches
         let limitReached = reachedLimit
+        let filter = currentFilter
         project.fileList { [weak self] files in
-            let paths = (limitReached ? files : listed).filter { !dismissedFiles.contains($0) }
+            let all = filter.isEmpty ? files : files.filter(filter.accepts)
+            let paths = (limitReached ? all : listed).filter { !dismissedFiles.contains($0) }
             self?.replace(paths: paths, regex: regex, template: template) { path in
                 (nil, dismissedMatches[path] ?? [])
             }
@@ -366,7 +454,14 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     @objc private func replaceClicked(_ sender: Any?) {
-        let item = outlineView.item(atRow: outlineView.clickedRow)
+        replace(item: outlineView.item(atRow: outlineView.clickedRow))
+    }
+
+    @objc private func dismissClicked(_ sender: Any?) {
+        dismiss(item: outlineView.item(atRow: outlineView.clickedRow))
+    }
+
+    private func replace(item: Any?) {
         if let match = item as? MatchItem {
             replace(file: match.file, only: [match.match.range])
         } else if let file = item as? FileResult {
@@ -374,8 +469,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         }
     }
 
-    @objc private func dismissClicked(_ sender: Any?) {
-        let item = outlineView.item(atRow: outlineView.clickedRow)
+    private func dismiss(item: Any?) {
         if let match = item as? MatchItem {
             let file = match.file
             guard let index = file.matches.firstIndex(where: { $0 === match }) else { return }
@@ -431,28 +525,34 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-        let identifier = NSUserInterfaceItemIdentifier("SearchCell")
-        let label: NSTextField
-        if let reused = outlineView.makeView(withIdentifier: identifier, owner: self) as? NSTextField {
-            label = reused
-        } else {
-            label = NSTextField(labelWithString: "")
-            label.identifier = identifier
-            label.lineBreakMode = .byTruncatingTail
-        }
+        let identifier = NSUserInterfaceItemIdentifier("SearchResultCell")
+        let cell = outlineView.makeView(withIdentifier: identifier, owner: self) as? ResultCellView ?? {
+            let cell = ResultCellView()
+            cell.identifier = identifier
+            return cell
+        }()
+        cell.setHovered(false)
         if let file = item as? FileResult {
-            label.attributedStringValue = Self.fileTitle(file).truncating(.byTruncatingTail)
+            cell.label.attributedStringValue = Self.fileTitle(file).truncating(.byTruncatingTail)
+            cell.replaceButton.toolTip = String(localized: "Replace")
         } else if let match = item as? MatchItem {
-            label.attributedStringValue = Self.matchTitle(match.match).truncating(.byTruncatingTail)
+            let preview = previewTemplate.flatMap { template in
+                currentRegex.map { match.match.replacement(with: template, regex: $0) }
+            }
+            cell.label.attributedStringValue = Self.matchTitle(match.match, replacement: preview).truncating(.byTruncatingTail)
+            cell.replaceButton.toolTip = String(localized: "Replace")
         }
-        return label
+        cell.showsReplace = showsReplace
+        cell.onReplace = { [weak self] in self?.replace(item: item) }
+        cell.onRemove = { [weak self] in self?.dismiss(item: item) }
+        return cell
     }
 
     private static func fileTitle(_ file: FileResult) -> NSAttributedString {
         let name = (file.relativePath as NSString).lastPathComponent
         let directory = (file.relativePath as NSString).deletingLastPathComponent
         let result = NSMutableAttributedString(string: name, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor,
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor,
         ])
         let detail = (directory.isEmpty ? "" : "  " + directory) + "  \(file.matches.count)"
         result.append(NSAttributedString(string: detail, attributes: [
@@ -461,7 +561,8 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         return result
     }
 
-    private static func matchTitle(_ match: LineMatch) -> NSAttributedString {
+    /// replacement 不为 nil 时把命中显示为删除线，后面接上替换后的文字
+    private static func matchTitle(_ match: LineMatch, replacement: String?) -> NSAttributedString {
         let result = NSMutableAttributedString(string: "\(match.line + 1)  ", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
             .foregroundColor: NSColor.tertiaryLabelColor,
@@ -470,22 +571,232 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor,
         ])
         if NSMaxRange(match.snippetRange) <= snippet.length {
-            snippet.addAttributes([
-                .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: NSColor.labelColor,
-            ], range: match.snippetRange)
+            if let replacement {
+                snippet.addAttributes([
+                    .foregroundColor: NSColor.systemRed,
+                    .backgroundColor: NSColor.systemRed.withAlphaComponent(0.15),
+                    .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                ], range: match.snippetRange)
+                let inserted = replacement.replacingOccurrences(of: "\n", with: "↩")
+                snippet.insert(NSAttributedString(string: inserted, attributes: [
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                    .foregroundColor: NSColor.systemGreen,
+                    .backgroundColor: NSColor.systemGreen.withAlphaComponent(0.15),
+                ]), at: NSMaxRange(match.snippetRange))
+            } else {
+                snippet.addAttributes([
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor,
+                    .backgroundColor: NSColor.findHighlightColor.withAlphaComponent(0.35),
+                ], range: match.snippetRange)
+            }
         }
         result.append(snippet)
         return result
     }
+}
 
-    private static func toggleButton(_ title: String, tip: String) -> NSButton {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.setButtonType(.pushOnPushOff)
-        button.bezelStyle = .recessed
-        button.showsBorderOnlyWhileMouseInside = false
-        button.controlSize = .small
-        button.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
+/// 结果行：鼠标移入时在右侧显示“替换”和“移除”按钮
+private final class ResultCellView: NSTableCellView {
+    let label = NSTextField(labelWithString: "")
+    let replaceButton = ResultCellView.iconButton("arrow.2.squarepath", tip: String(localized: "Replace"))
+    let removeButton = ResultCellView.iconButton("xmark", tip: String(localized: "Remove from Results"))
+    var onReplace: (() -> Void)?
+    var onRemove: (() -> Void)?
+    var showsReplace = true
+
+    init() {
+        super.init(frame: .zero)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        replaceButton.target = self
+        replaceButton.action = #selector(replaceClicked)
+        removeButton.target = self
+        removeButton.action = #selector(removeClicked)
+        let stack = NSStackView(views: [label, replaceButton, removeButton])
+        stack.orientation = .horizontal
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
+
+    func setHovered(_ hovered: Bool) {
+        replaceButton.isHidden = !hovered || !showsReplace
+        removeButton.isHidden = !hovered
+    }
+
+    @objc private func replaceClicked() { onReplace?() }
+    @objc private func removeClicked() { onRemove?() }
+
+    private static func iconButton(_ symbol: String, tip: String) -> NSButton {
+        let button = NSButton()
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
+        button.isBordered = false
         button.toolTip = tip
+        button.contentTintColor = .secondaryLabelColor
+        button.isHidden = true
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.widthAnchor.constraint(equalToConstant: 18).isActive = true
         return button
+    }
+}
+
+/// 输入框右侧（及可选的左侧图标）留出空间，内嵌按钮放在留出的位置
+private final class InsetTextFieldCell: NSTextFieldCell {
+    var leadingInset: CGFloat = 0
+    var trailingInset: CGFloat = 0
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        var result = super.drawingRect(forBounds: rect)
+        result.origin.x += leadingInset
+        result.size.width = max(0, result.size.width - leadingInset - trailingInset)
+        return result
+    }
+}
+
+final class InsetTextField: NSTextField {
+    override class var cellClass: AnyClass? {
+        get { InsetTextFieldCell.self }
+        set {}
+    }
+
+    private let accessories = NSStackView()
+    private let imageView = NSImageView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        bezelStyle = .roundedBezel
+        isBezeled = true
+        isEditable = true
+        lineBreakMode = .byTruncatingTail
+        cell?.isScrollable = true
+        cell?.wraps = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    var leadingImage: NSImage? {
+        didSet {
+            imageView.image = leadingImage
+            imageView.contentTintColor = .tertiaryLabelColor
+            imageView.symbolConfiguration = .init(pointSize: 10, weight: .regular)
+            imageView.translatesAutoresizingMaskIntoConstraints = false
+            if imageView.superview == nil {
+                addSubview(imageView)
+                NSLayoutConstraint.activate([
+                    imageView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
+                    imageView.centerYAnchor.constraint(equalTo: centerYAnchor),
+                ])
+            }
+            (cell as? InsetTextFieldCell)?.leadingInset = leadingImage == nil ? 0 : 16
+        }
+    }
+
+    func setAccessories(_ views: [NSView]) {
+        accessories.setViews(views, in: .leading)
+        accessories.spacing = 1
+        accessories.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(accessories)
+        NSLayoutConstraint.activate([
+            accessories.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            accessories.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        (cell as? InsetTextFieldCell)?.trailingInset = accessories.fittingSize.width + 4
+    }
+}
+
+/// 搜索框：清除按钮左移，右侧放大小写、全词、正则开关
+private final class InlineSearchFieldCell: NSSearchFieldCell {
+    var trailingInset: CGFloat = 0
+
+    override func searchTextRect(forBounds rect: NSRect) -> NSRect {
+        var result = super.searchTextRect(forBounds: rect)
+        result.size.width = max(0, result.size.width - trailingInset)
+        return result
+    }
+
+    override func cancelButtonRect(forBounds rect: NSRect) -> NSRect {
+        var result = super.cancelButtonRect(forBounds: rect)
+        result.origin.x -= trailingInset
+        return result
+    }
+}
+
+final class InlineSearchField: NSSearchField {
+    override class var cellClass: AnyClass? {
+        get { InlineSearchFieldCell.self }
+        set {}
+    }
+
+    func setAccessories(_ views: [NSView]) {
+        let stack = NSStackView(views: views)
+        stack.spacing = 1
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        (cell as? InlineSearchFieldCell)?.trailingInset = stack.fittingSize.width + 2
+    }
+}
+
+/// 输入框里的开关按钮：打开时用强调色底
+final class InlineToggle: NSButton {
+    private let label: String
+
+    init(_ title: String, tip: String) {
+        label = title
+        super.init(frame: .zero)
+        setButtonType(.pushOnPushOff)
+        isBordered = false
+        wantsLayer = true
+        layer?.cornerRadius = 4
+        toolTip = tip
+        setAccessibilityLabel(tip)
+        translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 20),
+            heightAnchor.constraint(equalToConstant: 17),
+        ])
+        refresh()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var state: NSControl.StateValue {
+        didSet { refresh() }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refresh()
+    }
+
+    func refresh() {
+        let isOn = state == .on
+        attributedTitle = NSAttributedString(string: label, attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: 10.5, weight: .semibold),
+            .foregroundColor: isOn ? NSColor.white : NSColor.secondaryLabelColor,
+        ])
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = isOn ? NSColor.controlAccentColor.cgColor : NSColor.clear.cgColor
+        }
     }
 }

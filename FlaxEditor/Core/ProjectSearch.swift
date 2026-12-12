@@ -11,6 +11,24 @@ nonisolated struct LineMatch {
     let snippetRange: NSRange
     /// 命中在整个文本（换行统一为 LF）中的范围，与编辑器中的位置一致
     let range: NSRange
+    /// 命中文本及各捕获组（未参与匹配的组为 nil），用于在不重读文件的情况下预览替换结果
+    let groups: [String?]
+
+    /// 用当前替换模板展开这处命中
+    func replacement(with template: ReplacementTemplate, regex: NSRegularExpression) -> String {
+        // 把各组文本首尾相接，构造一个等价的匹配结果交给模板展开
+        var text = ""
+        var ranges = groups.map { group -> NSRange in
+            guard let group else { return NSRange(location: NSNotFound, length: 0) }
+            let range = NSRange(location: (text as NSString).length, length: (group as NSString).length)
+            text += group
+            return range
+        }
+        let result = ranges.withUnsafeMutableBufferPointer { buffer in
+            NSTextCheckingResult.regularExpressionCheckingResult(ranges: buffer.baseAddress!, count: buffer.count, regularExpression: regex)
+        }
+        return template.bound(to: regex).expand(result, in: text as NSString)
+    }
 }
 
 /// 文件夹内搜索的纯逻辑层
@@ -62,13 +80,18 @@ nonisolated enum ProjectSearch {
         var cachedIndex: LineIndex?
         var result: [LineMatch] = []
         regex.enumerateMatches(in: text, range: NSRange(location: 0, length: string.length)) { match, _, stop in
-            guard let range = match?.range, range.length > 0 else { return }
+            guard let match, match.range.length > 0 else { return }
+            let range = match.range
             // 有匹配才建行索引
             let lineIndex = cachedIndex ?? LineIndex(string: string)
             cachedIndex = lineIndex
             let line = lineIndex.line(at: range.location)
             let (snippet, snippetRange) = makeSnippet(string, line: lineIndex, lineNumber: line, match: range)
-            result.append(LineMatch(line: line, snippet: snippet, snippetRange: snippetRange, range: range))
+            let groups = (0..<match.numberOfRanges).map { index -> String? in
+                let group = match.range(at: index)
+                return group.location == NSNotFound ? nil : string.substring(with: group)
+            }
+            result.append(LineMatch(line: line, snippet: snippet, snippetRange: snippetRange, range: range, groups: groups))
             if result.count >= limit { stop.pointee = true }
         }
         return result
