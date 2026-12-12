@@ -155,13 +155,13 @@ public enum MultipleReplace {
 
     /// 单条规则替换，返回结果和命中数（空匹配不替换、不计数）
     static func replace(_ string: String, regex: NSRegularExpression, rule: ReplaceRule) -> (String, Int) {
-        let template = TextSearch.template(for: rule.replace, options: rule.options)
+        let template = TextSearch.template(for: rule.replace, options: rule.options).bound(to: regex)
         let matches = regex.matches(in: string, range: NSRange(location: 0, length: (string as NSString).length))
             .filter { $0.range.length > 0 }
         guard !matches.isEmpty else { return (string, 0) }
         let result = NSMutableString(string: string)
         for match in matches.reversed() {
-            let replacement = regex.replacementString(for: match, in: string, offset: 0, template: template)
+            let replacement = template.expand(match, in: string as NSString)
             result.replaceCharacters(in: match.range, with: replacement)
         }
         return (result as String, matches.count)

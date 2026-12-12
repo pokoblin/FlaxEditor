@@ -222,6 +222,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         saveSession()
     }
 
+    /// 已为文档建好的编辑器（显示过的标签才有）
+    func existingEditor(for document: Document) -> EditorViewController? {
+        editors[ObjectIdentifier(document)]
+    }
+
     private func editor(for document: Document, id: String) -> EditorViewController {
         let key = ObjectIdentifier(document)
         if let editor = editors[key] { return editor }

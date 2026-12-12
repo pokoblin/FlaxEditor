@@ -277,7 +277,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         }
     }
 
-    private func performReplaceAll(regex: NSRegularExpression, template: String) {
+    private func performReplaceAll(regex: NSRegularExpression, template: ReplacementTemplate) {
         guard let project else { return }
         let listed = results.map(\.relativePath)
         let dismissedFiles = self.dismissedFiles
@@ -300,7 +300,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     /// 逐个文件替换：已打开的文件改编辑器里的文本（可撤销，不自动保存），其余直接写回磁盘。完成后重新搜索。
-    private func replace(paths: [String], regex: NSRegularExpression, template: String,
+    private func replace(paths: [String], regex: NSRegularExpression, template: ReplacementTemplate,
                          filter: (String) -> (only: Set<NSRange>?, excluding: Set<NSRange>)) {
         guard let project else { return }
         let root = project.rootURL

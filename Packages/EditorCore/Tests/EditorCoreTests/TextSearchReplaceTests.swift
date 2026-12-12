@@ -31,3 +31,65 @@ final class TextSearchReplaceTests: XCTestCase {
         XCTAssertEqual(TextSearch.apply(excluded, to: text), "y x y")
     }
 }
+
+final class ReplacementTemplateTests: XCTestCase {
+    private func replaceAll(_ text: String, _ pattern: String, _ replacement: String,
+                            options: FindOptions = FindOptions(usesRegex: true, ignoresCase: false)) throws -> String {
+        let regex = try TextSearch.regex(pattern: pattern, options: options)
+        let items = TextSearch.replacements(in: text, regex: regex, template: TextSearch.template(for: replacement, options: options))
+        return TextSearch.apply(items, to: text)
+    }
+
+    func testNamedGroupsAndBraces() throws {
+        XCTAssertEqual(try replaceAll("a=1", "(?<key>\\w)=(?<value>\\d)", "${value}:${key}"), "1:a")
+        XCTAssertEqual(try replaceAll("ab", "(a)(b)", "${2}0$1"), "b0a")
+        // 不存在的组名展开为空，不崩溃
+        XCTAssertEqual(try replaceAll("ab", "(a)b", "[${nope}]"), "[]")
+    }
+
+    func testMultiDigitGroupsOnlyWhenGroupExists() throws {
+        XCTAssertEqual(try replaceAll("ab", "(a)(b)", "$10"), "a0")
+        let pattern = String(repeating: "(.)", count: 11)
+        XCTAssertEqual(try replaceAll("abcdefghijk", pattern, "$11$1"), "ka")
+        XCTAssertEqual(try replaceAll("ab", "(a)(b)", "$9|$0"), "|ab")
+    }
+
+    func testCaseConversion() throws {
+        XCTAssertEqual(try replaceAll("hello world", "(\\w+) (\\w+)", "\\U$1\\E $2"), "HELLO world")
+        XCTAssertEqual(try replaceAll("hello world", "(\\w+) (\\w+)", "\\u$1 \\u$2"), "Hello World")
+        XCTAssertEqual(try replaceAll("HELLO", "(\\w+)", "\\L\\u$1"), "Hello")
+        XCTAssertEqual(try replaceAll("Foo", "(\\w+)", "\\l$1"), "foo")
+    }
+
+    func testEscapes() throws {
+        XCTAssertEqual(try replaceAll("a b", " ", "\\n\\t"), "a\n\tb")
+        XCTAssertEqual(try replaceAll("x", "x", "\\$1\\\\"), "$1\\")
+        XCTAssertEqual(try replaceAll("x", "x", "$ and ${"), "$ and ${")
+    }
+
+    func testLiteralModeKeepsEverything() throws {
+        let options = FindOptions(usesRegex: false, ignoresCase: false)
+        XCTAssertEqual(try replaceAll("x", "x", "\\U$1\\n", options: options), "\\U$1\\n")
+        XCTAssertTrue(TextSearch.template(for: "\\U$1", options: options).isLiteral)
+        XCTAssertFalse(TextSearch.template(for: "$1", options: FindOptions(usesRegex: true)).isLiteral)
+    }
+
+    func testDotMatchesLineSeparators() throws {
+        XCTAssertEqual(try replaceAll("a\nb", "a.b", "x"), "a\nb")
+        XCTAssertEqual(try replaceAll("a\nb", "a.b", "x", options: FindOptions(usesRegex: true, dotMatchesLineSeparators: true)), "x")
+    }
+
+    func testGroupNamesIgnoreLookbehind() {
+        XCTAssertEqual(ReplacementTemplate.groupNames(in: "(?<=a)(?<!b)(?<word>\\w+)[(?<x>)]\\(?<y>"), ["word"])
+    }
+
+    func testHistory() {
+        var list = FindHistory.adding("a", to: [])
+        list = FindHistory.adding("b", to: list)
+        list = FindHistory.adding("a", to: list)
+        XCTAssertEqual(list, ["a", "b"])
+        XCTAssertEqual(FindHistory.adding("", to: list), list)
+        XCTAssertEqual(FindHistory.adding("z", to: Array(repeating: "", count: 0) + (0..<20).map(String.init)).count, 20)
+        XCTAssertEqual(FindHistory.title(for: "a\n\tb"), "a↵⇥b")
+    }
+}

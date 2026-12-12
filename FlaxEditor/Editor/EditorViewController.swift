@@ -8,7 +8,7 @@ extension Notification.Name {
     static let editorSelectionDidChange = Notification.Name("FlaxEditorSelectionDidChange")
 }
 
-/// 单个文档的编辑区：查找栏 + 文本视图（含行号）+ 状态栏
+/// 单个文档的编辑区：文本视图（含行号）+ 状态栏
 final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuItemValidation {
     let document: Document
 
@@ -25,14 +25,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     var needsPreviewSync = false
     var needsPreviewDividerPosition = false
     private var lineNumberView: LineNumberRulerView!
-    private let findBar = FindBarView()
     let noticeBar = NoticeBarView()
     /// 用户关掉的提示（本次打开期间不再显示）
     var dismissedNotices: Set<EditorNotice> = []
     /// 从磁盘重新读入前的选区和滚动位置
     private var positionBeforeReload: (selection: NSRange, scrollOrigin: NSPoint)?
     let statusBar = StatusBarView()
-    let findResultsView = FindResultsView()
     private let settings = EditorSettings.shared
 
     private(set) var highlighter: SyntaxHighlighter!
@@ -60,6 +58,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 后台查找的代数：每次重新查找或文本改动都加一，过期的结果丢掉
     private let findGeneration = AtomicCounter()
     private static let findQueue = DispatchQueue(label: "FlaxEditor.Find", qos: .userInitiated)
+    private var findState: FindState { .shared }
+    /// 查找窗口打开、且本编辑器在窗口中时才查找和高亮
+    var isFindActive: Bool { findState.isActive && view.window != nil }
     /// 「仅在选区内」查找的范围（打开选项时的选区，随编辑平移）
     private var findScopes: [NSRange]?
     /// 多重替换「高亮」的范围（编辑后清除）
@@ -159,9 +160,6 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         scrollView.addSubview(sticky)
         stickyScroll = sticky
 
-        findBar.delegate = self
-        findBar.isHidden = true
-
         statusBar.syntaxPopup.target = self
         statusBar.syntaxPopup.action = #selector(changeSyntax(_:))
         statusBar.lineEndingPopup.target = self
@@ -173,13 +171,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         statusBar.previewModeControl.target = self
         statusBar.previewModeControl.action = #selector(changeMarkdownPreviewMode(_:))
 
-        findResultsView.isHidden = true
-        findResultsView.onSelect = { [weak self] result in self?.select(range: result.range) }
-        findResultsView.onClose = { [weak self] in self?.setFindResultsVisible(false) }
-
-        // 根视图：查找栏（可隐藏）/ 编辑区 /「全部查找」结果（可隐藏）/ 状态栏，手动约束便于切换
+        // 根视图：提示条 / 编辑区 / 状态栏
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
-        for subview in [noticeBar, findBar, splitView, findResultsView, statusBar] as [NSView] {
+        for subview in [noticeBar, splitView, statusBar] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
             NSLayoutConstraint.activate([
@@ -187,37 +181,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
                 subview.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             ])
         }
-        scrollTopToFindBar = splitView.topAnchor.constraint(equalTo: findBar.bottomAnchor)
-        scrollTopToRoot = splitView.topAnchor.constraint(equalTo: noticeBar.bottomAnchor)
-        scrollBottomToStatus = splitView.bottomAnchor.constraint(equalTo: statusBar.topAnchor)
-        scrollBottomToResults = splitView.bottomAnchor.constraint(equalTo: findResultsView.topAnchor)
         NSLayoutConstraint.activate([
             noticeBar.topAnchor.constraint(equalTo: root.topAnchor),
-            findBar.topAnchor.constraint(equalTo: noticeBar.bottomAnchor),
-            scrollTopToRoot,
-            scrollBottomToStatus,
-            findResultsView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
+            splitView.topAnchor.constraint(equalTo: noticeBar.bottomAnchor),
+            splitView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
             statusBar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             splitView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
         ])
         view = root
-    }
-
-    private var scrollTopToFindBar: NSLayoutConstraint!
-    private var scrollTopToRoot: NSLayoutConstraint!
-    private var scrollBottomToStatus: NSLayoutConstraint!
-    private var scrollBottomToResults: NSLayoutConstraint!
-
-    func setFindResultsVisible(_ visible: Bool) {
-        findResultsView.isHidden = !visible
-        scrollBottomToStatus.isActive = !visible
-        scrollBottomToResults.isActive = visible
-    }
-
-    private func setFindBarVisible(_ visible: Bool) {
-        findBar.isHidden = !visible
-        scrollTopToRoot.isActive = !visible
-        scrollTopToFindBar.isActive = visible
     }
 
     override func viewDidLoad() {
@@ -231,6 +202,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         center.addObserver(self, selector: #selector(documentChangedOnDiskDidChange(_:)), name: .documentChangedOnDiskDidChange, object: document)
         center.addObserver(self, selector: #selector(documentSyntaxDidChange(_:)), name: .documentSyntaxDidChange, object: document)
         center.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)), name: .syntaxDefinitionsDidChange, object: nil)
+        center.addObserver(self, selector: #selector(findStateDidChange(_:)), name: .findStateDidChange, object: nil)
         center.addObserver(self, selector: #selector(storageDidProcessEditing(_:)), name: NSTextStorage.didProcessEditingNotification, object: document.textStorage)
         center.addObserver(self, selector: #selector(scrollViewDidScroll(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
         scrollView.contentView.postsFrameChangedNotifications = true
@@ -275,6 +247,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         } else {
             view.window?.makeFirstResponder(textView)
         }
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        // 切换标签回来时，查找窗口开着就重新标出匹配
+        if isFindActive { scheduleFindRefresh() }
     }
 
     /// 选中并滚动到指定范围（文件夹搜索结果跳转用）
@@ -377,7 +355,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         setWrapsLines(settings.wrapsLines)
         highlighter?.colors = theme.syntaxColors
-        if !findBar.isHidden { scheduleFindRefresh() }
+        if isFindActive { scheduleFindRefresh() }
     }
 
     private func setWrapsLines(_ wraps: Bool) {
@@ -474,7 +452,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             findScopes = RangeShifting.shift(scopes, editedRange: storage.editedRange, changeInLength: storage.changeInLength)
         }
         if !batchHighlights.isEmpty { batchHighlights = [] }
-        if !findBar.isHidden { scheduleFindRefresh() }
+        if isFindActive { scheduleFindRefresh() }
         scheduleStatistics()
         // storage 处理编辑期间布局尚未更新，状态栏放到下一轮刷新
         DispatchQueue.main.async { [weak self] in
@@ -488,7 +466,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter?.visibleRangeDidChange()
         completion?.editorDidScroll()
         selectionInstances?.visibleRangeDidChange()
-        if (!findBar.isHidden && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
+        if (isFindActive && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
         if markdownPreview != nil, !isScrollingFromPreview { schedulePreviewSync() }
         updateStickyScroll()
         invalidateRestoration()
@@ -677,64 +655,60 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     // MARK: 查找菜单动作
 
     @objc func showFind(_ sender: Any?) {
-        openFindBar(replace: false)
+        openFindPanel(focus: .find)
     }
 
     @objc func showReplace(_ sender: Any?) {
-        openFindBar(replace: true)
+        openFindPanel(focus: .replace)
     }
 
     @objc func findNextMatch(_ sender: Any?) {
-        if findBar.query.isEmpty { return openFindBar(replace: false) }
-        refreshFindMatchesIfNeeded()
-        selectMatch(forward: true)
+        if findState.query.isEmpty { return openFindPanel(focus: .find) }
+        FindPanelController.shared.find(forward: true, in: self)
     }
 
     @objc func findPreviousMatch(_ sender: Any?) {
-        if findBar.query.isEmpty { return openFindBar(replace: false) }
-        refreshFindMatchesIfNeeded()
-        selectMatch(forward: false)
+        if findState.query.isEmpty { return openFindPanel(focus: .find) }
+        FindPanelController.shared.find(forward: false, in: self)
     }
 
     @objc func useSelectionForFind(_ sender: Any?) {
         let selection = textView.selectedRange()
         guard selection.length > 0 else { return }
-        findBar.findField.stringValue = (document.textStorage.string as NSString).substring(with: selection)
-        if findBar.isHidden { setFindBarVisible(true); findBar.isReplaceVisible = false }
-        refreshFindMatches()
+        findState.query = (document.textStorage.string as NSString).substring(with: selection)
     }
 
-    /// ⇧⌘E：所选文字填进「替换为」，并打开替换栏
+    /// ⇧⌘E：所选文字填进「替换为」，并打开查找与替换窗口
     @objc func useSelectionForReplace(_ sender: Any?) {
         let selection = textView.selectedRange()
         guard selection.length > 0 else { return }
-        findBar.replaceField.stringValue = (document.textStorage.string as NSString).substring(with: selection)
-        if findBar.isHidden { setFindBarVisible(true) }
-        findBar.isReplaceVisible = true
+        findState.replacement = (document.textStorage.string as NSString).substring(with: selection)
+        FindPanelController.shared.show(focus: .replace)
     }
 
     @objc func findAllMatches(_ sender: Any?) {
-        if findBar.query.isEmpty || findBar.isHidden { openFindBar(replace: false) }
-        guard !findBar.query.isEmpty else { return }
-        findBarFindAll(findBar)
+        if findState.query.isEmpty { return openFindPanel(focus: .find) }
+        FindPanelController.shared.show(focus: nil)
+        FindPanelController.shared.findAll()
     }
 
     @objc func selectAllFindMatches(_ sender: Any?) {
-        if findBar.query.isEmpty || findBar.isHidden { openFindBar(replace: false) }
-        guard !findBar.query.isEmpty else { return }
-        findBarSelectAll(findBar)
+        if findState.query.isEmpty { return openFindPanel(focus: .find) }
+        FindPanelController.shared.selectAll()
     }
 
-    private func openFindBar(replace: Bool) {
+    /// 打开查找与替换窗口：选中的单行文字作为查找词；范围是「选区」时，多行选区作为查找范围
+    private func openFindPanel(focus: FindPanelController.Field) {
         let selection = textView.selectedRange()
-        if selection.length > 0, selection.length < 500 {
+        if selection.length > 0 {
             let selected = (document.textStorage.string as NSString).substring(with: selection)
-            if !selected.contains("\n") { findBar.findField.stringValue = selected }
+            if findState.scope == .selection, selected.contains("\n") {
+                _ = captureFindScope()
+            } else if selection.length < 500, !selected.contains("\n") {
+                findState.query = selected
+            }
         }
-        setFindBarVisible(true)
-        findBar.isReplaceVisible = replace
-        findBar.focusFindField()
-        refreshFindMatches()
+        FindPanelController.shared.show(focus: focus)
     }
 
     // MARK: 查找实现
@@ -758,7 +732,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     /// 给可见区附近的匹配加背景色；全部匹配可能有上万处，只在滚动到时才上色
     func applyFindHighlights() {
-        let ranges = batchHighlights.isEmpty ? findMatches.map(\.range) : batchHighlights
+        let ranges = batchHighlights.isEmpty ? (isFindActive ? findMatches.map(\.range) : []) : batchHighlights
         guard !ranges.isEmpty, let layoutManager = textView.layoutManager,
               let range = textView.visibleCharacterRange(margin: 4_000) else { return }
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
@@ -780,7 +754,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     private func refreshFindMatchesIfNeeded() {
-        if needsFindRefresh { refreshFindMatches() }
+        if needsFindRefresh || findRegex == nil { refreshFindMatches() }
     }
 
     func clearFindHighlights() {
@@ -805,7 +779,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         Self.findQueue.async { [weak self] in
             let matches = Self.matches(of: regex, in: string, scopes: scopes, isCancelled: { counter.value != generation })
             DispatchQueue.main.async {
-                guard let self, counter.value == generation, !self.findBar.isHidden else { return }
+                guard let self, counter.value == generation else { return }
                 self.needsFindRefresh = false
                 self.clearFindHighlights()
                 self.showFindMatches(matches, regex: regex)
@@ -820,11 +794,11 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         needsFindRefresh = false
         findRefreshWork?.cancel()
         findGeneration.increment()
-        let query = findBar.query
+        let query = findState.query
         var regex: NSRegularExpression?
         var failure: String?
-        if !query.isEmpty, !findBar.isHidden {
-            do { regex = try TextSearch.regex(pattern: query, options: findBar.options) } catch {
+        if !query.isEmpty {
+            do { regex = try TextSearch.regex(pattern: query, options: findState.options) } catch {
                 failure = String(localized: "Invalid regular expression")
             }
         }
@@ -832,7 +806,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             clearFindHighlights()
             findMatches = []
             findRegex = nil
-            if let failure { findBar.setStatus(failure, isError: true) } else { findBar.setStatus("") }
+            reportFindStatus(failure ?? "", isError: failure != nil)
             return nil
         }
         if !keepingMatches {
@@ -841,9 +815,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             findRegex = nil
         }
         // 交给后台前复制：textStorage.string 是内部可变字符串
-        let string = (document.textStorage.string as NSString).copy() as! NSString as String
+        let string = (document.textStorage.string as NSString).copy() as? String ?? ""
         let length = (string as NSString).length
-        let scopes = findBar.inSelection ? (findScopes ?? []) : [NSRange(location: 0, length: length)]
+        let scopes = findState.scope == .selection ? (findScopes ?? []) : [NSRange(location: 0, length: length)]
         return (regex, string, scopes.map { NSIntersectionRange($0, NSRange(location: 0, length: length)) })
     }
 
@@ -869,59 +843,88 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         updateFindStatus()
     }
 
-    private func updateFindStatus() {
+    /// 「当前/总数」交给查找窗口显示
+    func updateFindStatus() {
         let total = findMatches.count
         guard total > 0 else {
-            findBar.setStatus(findBar.query.isEmpty ? "" : String(localized: "No results"), isError: !findBar.query.isEmpty)
+            let query = findState.query
+            if !query.isEmpty, (try? TextSearch.regex(pattern: query, options: findState.options)) == nil {
+                reportFindStatus(String(localized: "Invalid regular expression"), isError: true)
+            } else {
+                reportFindStatus(query.isEmpty ? "" : String(localized: "No results"), isError: !query.isEmpty)
+            }
             return
         }
         let selection = textView.selectedRange()
         if let index = findMatches.firstIndex(where: { $0.range == selection }) {
-            findBar.setStatus("\(index + 1)/\(total)")
+            reportFindStatus("\(index + 1) / \(total)", isError: false)
         } else {
-            findBar.setStatus(String(localized: "\(total) matches"))
+            reportFindStatus(String(localized: "\(total) matches"), isError: false)
         }
     }
 
-    private func selectMatch(forward: Bool) {
+    private func reportFindStatus(_ text: String, isError: Bool) {
+        FindPanelController.shared.editor(self, didUpdateStatus: text, isError: isError)
+    }
+
+    /// 选中下一处 / 上一处匹配；wraps 为 false 时到头就停，返回是否找到
+    @discardableResult
+    private func selectMatch(forward: Bool, wraps: Bool) -> Bool {
         let candidates = findMatches.map(\.range).filter { $0.length > 0 }
-        guard !candidates.isEmpty else { NSSound.beep(); return }
+        guard !candidates.isEmpty else { return false }
         let selection = textView.selectedRange()
-        let target: NSRange
-        if forward {
-            target = candidates.first(where: { $0.location >= NSMaxRange(selection) && $0 != selection }) ?? candidates[0]
-        } else {
-            target = candidates.last(where: { NSMaxRange($0) <= selection.location && $0 != selection }) ?? candidates[candidates.count - 1]
-        }
+        let found = forward
+            ? candidates.first(where: { $0.location >= NSMaxRange(selection) && $0 != selection })
+            : candidates.last(where: { NSMaxRange($0) <= selection.location && $0 != selection })
+        guard let target = found ?? (wraps ? (forward ? candidates.first : candidates.last) : nil) else { return false }
         select(range: target)
+        return true
     }
 
-    private func select(range: NSRange) {
-        folding.reveal(range)
-        textView.setSelectedRange(range)
-        textView.scrollRangeToVisible(range)
-        textView.showFindIndicator(for: range)
+    /// 选中并显示一处匹配
+    func select(range: NSRange) {
+        let length = document.textStorage.length
+        let location = min(range.location, length)
+        let target = NSRange(location: location, length: min(range.length, length - location))
+        folding.reveal(target)
+        textView.setSelectedRange(target)
+        textView.scrollRangeToVisible(target)
+        textView.showFindIndicator(for: target)
         updateFindStatus()
-        if !findResultsView.isHidden { findResultsView.highlight(range: range) }
     }
 
     private func replacementString(for match: NSTextCheckingResult, in string: String) -> String {
         guard let regex = findRegex else { return "" }
-        let template = TextSearch.template(for: findBar.replacement, options: findBar.options)
-        return regex.replacementString(for: match, in: string, offset: 0, template: template)
+        let template = TextSearch.template(for: findState.replacement, options: findState.options).bound(to: regex)
+        return template.expand(match, in: string as NSString)
     }
-}
 
-// MARK: - FindBarViewDelegate
-
-extension EditorViewController: FindBarViewDelegate {
-    func findBarQueryDidChange(_ findBar: FindBarView) {
+    @objc private func findStateDidChange(_ notification: Notification) {
+        guard let reason = notification.userInfo?["reason"] as? FindState.Change else { return }
+        if !findState.isActive {
+            // 查找窗口关了：去掉高亮，下次用时重算
+            guard reason == .activity else { return }
+            findRefreshWork?.cancel()
+            findGeneration.increment()
+            needsFindRefresh = false
+            findMatches = []
+            findRegex = nil
+            clearFindHighlights()
+            applyFindHighlights()
+            return
+        }
+        guard view.window != nil else { return }
+        let isTarget = FindPanelController.shared.targetEditor === self
+        guard isTarget, reason == .query else {
+            if isTarget, document.textStorage.length <= Self.largeTextLength { refreshFindMatches() } else { scheduleFindRefresh() }
+            return
+        }
         // 增量查找：从当前选区起点开始找第一个匹配。大文件在后台算，输入查询时不卡
         let selectFirst: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             let selection = self.textView.selectedRange()
-            if let match = self.findMatches.map(\.range).first(where: { $0.length > 0 && $0.location >= selection.location })
-                ?? self.findMatches.map(\.range).first(where: { $0.length > 0 }) {
+            let ranges = self.findMatches.map(\.range).filter { $0.length > 0 }
+            if let match = ranges.first(where: { $0.location >= selection.location }) ?? (self.findState.wrapsAround ? ranges.first : nil) {
                 self.select(range: match)
             }
         }
@@ -932,77 +935,76 @@ extension EditorViewController: FindBarViewDelegate {
             selectFirst()
         }
     }
+}
 
-    func findBar(_ findBar: FindBarView, findForward forward: Bool) {
+// MARK: - 查找与替换窗口调用的操作
+
+extension EditorViewController {
+    /// 查找下一处 / 上一处，返回是否找到（wraps 为 false 时到头不回绕）
+    func findMatch(forward: Bool, wraps: Bool) -> Bool {
         refreshFindMatchesIfNeeded()
-        selectMatch(forward: forward)
+        return selectMatch(forward: forward, wraps: wraps)
     }
 
-    func findBarReplace(_ findBar: FindBarView) {
+    /// 替换当前选中的匹配。选区不是匹配时只查找下一处。thenFind：替换后接着选中下一处
+    func replaceCurrentMatch(thenFind: Bool) -> Bool {
         refreshFindMatchesIfNeeded()
         let string = document.textStorage.string
         let selection = textView.selectedRange()
-        if let match = findMatches.first(where: { $0.range == selection }) {
-            let replacement = replacementString(for: match, in: string)
-            let caret = NSRange(location: selection.location + (replacement as NSString).length, length: 0)
-            textView.replace(ranges: [selection], with: [replacement], selectedRanges: [caret], actionName: String(localized: "Replace"))
-            refreshFindMatches()
+        guard let match = findMatches.first(where: { $0.range == selection && $0.range.length > 0 }) else {
+            return selectMatch(forward: true, wraps: findState.wrapsAround)
         }
-        selectMatch(forward: true)
+        let replacement = replacementString(for: match, in: string)
+        let length = (replacement as NSString).length
+        let newSelection = thenFind ? NSRange(location: selection.location + length, length: 0)
+                                    : NSRange(location: selection.location, length: length)
+        textView.replace(ranges: [selection], with: [replacement], selectedRanges: [newSelection], actionName: String(localized: "Replace"))
+        refreshFindMatches()
+        if thenFind { selectMatch(forward: true, wraps: findState.wrapsAround) }
+        return true
     }
 
-    func findBarReplaceAll(_ findBar: FindBarView) {
+    /// 全部替换（一步撤销），返回替换数
+    func replaceAllMatches() -> Int {
         refreshFindMatches()
-        guard !findMatches.isEmpty else { NSSound.beep(); return }
+        let matches = findMatches.filter { $0.range.length > 0 }
+        guard !matches.isEmpty else { return 0 }
         let string = document.textStorage.string
-        let ranges = findMatches.map(\.range)
-        let replacements = findMatches.map { replacementString(for: $0, in: string) }
-        let count = ranges.count
+        let ranges = matches.map(\.range)
+        let replacements = matches.map { replacementString(for: $0, in: string) }
         textView.replace(ranges: ranges, with: replacements, actionName: String(localized: "Replace All"))
         refreshFindMatches()
-        findBar.setStatus(String(localized: "Replaced \(count)"))
+        return ranges.count
     }
 
-    func findBarFindAll(_ findBar: FindBarView) {
-        refreshFindMatches()
-        guard let regex = findRegex else { NSSound.beep(); return }
-        let string = document.textStorage.string
-        let scopes = findBar.inSelection ? findScopes : nil
-        let (results, truncated) = FindAll.results(in: string, regex: regex, scopes: scopes)
-        findResultsView.show(results, query: findBar.query, truncated: truncated,
-                             accent: NSColor.findHighlightColor.withAlphaComponent(0.45))
-        setFindResultsVisible(true)
-    }
-
-    func findBarSelectAll(_ findBar: FindBarView) {
+    /// 用多光标选中全部匹配
+    func selectAllMatches() -> Bool {
         refreshFindMatches()
         let ranges = findMatches.map(\.range).filter { $0.length > 0 }
-        guard !ranges.isEmpty else { NSSound.beep(); return }
+        guard !ranges.isEmpty else { return false }
         view.window?.makeFirstResponder(textView)
         textView.setCursorSelections(ranges.map { TextSelection(range: $0) })
+        updateFindStatus()
+        return true
     }
 
-    func findBarScopeDidChange(_ findBar: FindBarView) {
-        if findBar.inSelection {
-            let selected = textView.cursorSelections.map(\.range).filter { $0.length > 0 }
-            if selected.isEmpty {
-                // 没有选区就没法限定范围
-                findBar.inSelection = false
-                NSSound.beep()
-            }
-            findScopes = selected.isEmpty ? nil : selected
-        } else {
-            findScopes = nil
-        }
-        refreshFindMatches()
+    /// 「全部查找」的结果（在当前范围内）
+    func findAllResults() -> (results: [FindResult], truncated: Bool)? {
+        refreshFindMatchesIfNeeded()
+        guard let regex = findRegex else { return nil }
+        let scopes = findState.scope == .selection ? (findScopes ?? []) : nil
+        return FindAll.results(in: document.textStorage.string, regex: regex, scopes: scopes)
     }
 
-    func findBarClose(_ findBar: FindBarView) {
-        setFindBarVisible(false)
-        clearFindHighlights()
-        findMatches = []
-        view.window?.makeFirstResponder(textView)
+    /// 记下当前选区作为「选区」范围，没有选区时返回 false
+    func captureFindScope() -> Bool {
+        let selected = textView.cursorSelections.map(\.range).filter { $0.length > 0 }
+        guard !selected.isEmpty else { return findScopes != nil }
+        findScopes = selected
+        if isFindActive { refreshFindMatches() }
+        return true
     }
+
 }
 
 // MARK: - 菜单校验
