@@ -41,6 +41,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     private(set) var folding: FoldingController!
     /// 行号栏的 Git 改动标记
     private(set) var gitGutter: GitGutterController!
+    /// 显示某处 Git 改动的浮层
+    var gitChangePopover: NSPopover?
     /// 粘性滚动：顶部固定的函数、类型、标题
     private(set) var stickyScroll: StickyScrollView!
     /// 能固定在顶部的块（折叠块或大纲变化时重算）
@@ -230,11 +232,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         gitGutter = GitGutterController(document: document)
         gitGutter.onChange = { [weak self] marks in self?.lineNumberView.gitMarks = marks }
+        gitGutter.onBranchChange = { [weak self] branch in self?.statusBar.setBranch(branch) }
+        lineNumberView.onGitMarkClick = { [weak self] line in self?.showGitChange(atLine: line) }
         center.addObserver(self, selector: #selector(documentFileURLDidChange(_:)), name: .documentFileURLDidChange, object: document)
 
         rebuildLineIndex()
         applySettings()
-        gitGutter.reloadBaseline()
+        gitGutter.reload()
         updateStatus()
         scheduleStatistics()
         updateMarkdownPreview()
@@ -407,7 +411,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         folding.reset()
         applySettings()
         highlighter.textDidReload()
-        gitGutter.reloadBaseline()
+        gitGutter.reload()
         markdownPreview?.setText(self.document.textStorage.string, immediately: true)
         updateNotice()
         // 别的程序改了文件后重新读入：留在原来的位置
@@ -1047,6 +1051,9 @@ extension EditorViewController {
             return !outline.isEmpty
         case #selector(compareWithSaved(_:)), #selector(showVersionHistory(_:)):
             return document.fileURL != nil
+        case #selector(nextGitChange(_:)), #selector(previousGitChange(_:)), #selector(showGitChangeAtCursor(_:)),
+             #selector(revertGitChange(_:)), #selector(compareWithLastCommit(_:)), #selector(revertFileToLastCommit(_:)):
+            return document.fileURL != nil && GitRepository.executable != nil
         case #selector(useSelectionForFind(_:)), #selector(useSelectionForReplace(_:)):
             return textView.selectedRange().length > 0
         default:

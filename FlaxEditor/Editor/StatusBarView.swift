@@ -15,6 +15,11 @@ final class StatusBarView: ChromeView {
     /// Markdown 文档的显示方式：仅编辑 / 分栏 / 仅预览（其他文档隐藏）
     let previewModeControl = NSSegmentedControl()
     private var previewModeSeparator: NSView!
+    /// Git 分支（不在仓库里或设置关着时隐藏）
+    private let branchIcon = NSImageView()
+    private let branchLabel = NSTextField(labelWithString: "")
+    private var branchView: NSStackView!
+    private var branchSeparator: NSView!
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -70,9 +75,19 @@ final class StatusBarView: ChromeView {
         previewModeControl.isHidden = true
         previewModeSeparator = separator()
         previewModeSeparator.isHidden = true
+        branchIcon.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: "Branch"))?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .regular))
+        branchLabel.font = font
+        branchLabel.lineBreakMode = .byTruncatingMiddle
+        branchLabel.setContentCompressionResistancePriority(.init(400), for: .horizontal)
+        branchView = NSStackView(views: [branchIcon, branchLabel])
+        branchView.spacing = 3
+        branchView.isHidden = true
+        branchSeparator = separator()
+        branchSeparator.isHidden = true
         applyColors()
 
-        let stack = NSStackView(views: [positionLabel, spacer, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        let stack = NSStackView(views: [positionLabel, spacer, branchView, branchSeparator, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.detachesHiddenViews = true
         stack.orientation = .horizontal
         stack.spacing = 6
@@ -111,6 +126,8 @@ final class StatusBarView: ChromeView {
     private func applyColors() {
         let chrome = ChromeColors.current
         positionLabel.textColor = chrome.secondaryText
+        branchLabel.textColor = chrome.secondaryText
+        branchIcon.contentTintColor = chrome.secondaryText
         statisticsButton.contentTintColor = chrome.secondaryText
         if !statisticsButton.attributedTitle.string.isEmpty { setStatistics(statisticsButton.attributedTitle.string) }
         previewModeControl.selectedSegmentBezelColor = chrome.accent.withAlphaComponent(0.35)
@@ -154,6 +171,14 @@ final class StatusBarView: ChromeView {
                 .foregroundColor: ChromeColors.current.secondaryText,
             ])
         }
+    }
+
+    /// 显示 Git 分支；nil 时隐藏
+    func setBranch(_ name: String?) {
+        branchView.isHidden = name == nil
+        branchSeparator.isHidden = name == nil
+        branchLabel.stringValue = name ?? ""
+        branchView.toolTip = name.map { String(localized: "Git branch: \($0)") }
     }
 
     /// 显示当前的预览模式；nil 时隐藏（不是 Markdown 文档）

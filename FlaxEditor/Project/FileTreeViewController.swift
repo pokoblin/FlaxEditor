@@ -1,4 +1,5 @@
 import AppKit
+import EditorCore
 
 /// 文件树节点；children 为 nil 表示尚未加载（懒加载）
 final class FileNode {
@@ -33,6 +34,13 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     private var loadedDirectories: [String: FileNode] = [:]
     private let outlineView = NSOutlineView()
     private var isRevealing = false
+    /// Git 状态：绝对路径 → 状态（文件和汇总后的目录）；未跟踪的目录里的东西都算未跟踪
+    private var gitStatus: [String: GitFileStatus] = [:]
+    private var untrackedDirectories: [String] = []
+    private var gitWork: DispatchWorkItem?
+    private let gitGeneration = AtomicCounter()
+    /// 上次按哪个开关状态处理的（设置变了才重取）
+    private var gitStatusEnabled = false
 
     private static let folderImage = symbol("folder")
     private static let fileImage = symbol("doc")
@@ -70,6 +78,9 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         outlineView.menu = menu
 
         NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applicationDidBecomeActive(_:)),
+                                               name: NSApplication.didBecomeActiveNotification, object: nil)
+        scheduleGitStatus(delay: 0)
 
         let scrollView = NSScrollView()
         scrollView.documentView = outlineView
@@ -105,6 +116,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     // MARK: 文件变化
 
     func refresh(directories: [String], needsRescan: Bool) {
+        scheduleGitStatus(delay: 0.5)
         let selected = selectedNode?.path
         let expanded = expandedPaths()
 
@@ -270,7 +282,16 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         cell.imageView?.image = node.isDirectory ? Self.folderImage : Self.fileImage
         let chrome = ChromeColors.current
         cell.imageView?.contentTintColor = node.isDirectory ? chrome.accent : chrome.secondaryText
-        cell.textField?.textColor = chrome.text
+        let status = gitStatus(of: node)
+        cell.textField?.textColor = gitColor(status) ?? chrome.text
+        cell.toolTip = status.map {
+            switch $0 {
+            case .modified: return String(localized: "Modified")
+            case .added: return String(localized: "Added")
+            case .untracked: return String(localized: "Untracked")
+            case .conflicted: return String(localized: "Conflicted")
+            }
+        }
         return cell
     }
 
@@ -278,8 +299,87 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         ChromeTableRowView()
     }
 
+    // MARK: Git 状态
+
+    @objc private func applicationDidBecomeActive(_ notification: Notification) {
+        scheduleGitStatus(delay: 0)
+    }
+
+    /// 后台跑 git status，结果按路径存好再刷新可见行；设置关着时清空
+    private func scheduleGitStatus(delay: TimeInterval) {
+        gitWork?.cancel()
+        gitStatusEnabled = EditorSettings.shared.showsGitStatus
+        guard gitStatusEnabled, GitRepository.executable != nil else {
+            gitGeneration.increment()
+            if !gitStatus.isEmpty || !untrackedDirectories.isEmpty {
+                gitStatus = [:]
+                untrackedDirectories = []
+                reloadVisibleRows()
+            }
+            return
+        }
+        let item = DispatchWorkItem { [weak self] in self?.loadGitStatus() }
+        gitWork = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    private func loadGitStatus() {
+        gitGeneration.increment()
+        let current = gitGeneration.value
+        let counter = gitGeneration
+        let rootURL = root.url
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var statuses: [String: GitFileStatus] = [:]
+            var untracked: [String] = []
+            if let (repo, files) = GitRepository.status(of: rootURL) {
+                let base = ProjectFiles.canonicalURL(repo).path
+                func absolute(_ relative: String) -> String { base + "/" + relative }
+                for (path, status) in files {
+                    if path.hasSuffix("/") {
+                        untracked.append(absolute(String(path.dropLast())))
+                        statuses[absolute(String(path.dropLast()))] = status
+                    } else {
+                        statuses[absolute(path)] = status
+                    }
+                }
+                for (path, status) in GitStatusParser.directories(of: files) {
+                    statuses[absolute(path)] = statuses[absolute(path)] ?? status
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self, counter.value == current else { return }
+                guard statuses != self.gitStatus || untracked != self.untrackedDirectories else { return }
+                self.gitStatus = statuses
+                self.untrackedDirectories = untracked
+                self.reloadVisibleRows()
+            }
+        }
+    }
+
+    private func gitStatus(of node: FileNode) -> GitFileStatus? {
+        if let status = gitStatus[node.path] { return status }
+        for directory in untrackedDirectories where node.path.hasPrefix(directory + "/") { return .untracked }
+        return nil
+    }
+
+    private func gitColor(_ status: GitFileStatus?) -> NSColor? {
+        let theme = EditorSettings.shared.theme
+        switch status {
+        case .modified: return theme.gitModified
+        case .added, .untracked: return theme.gitAdded
+        case .conflicted: return theme.gitDeleted
+        case nil: return nil
+        }
+    }
+
+    private func reloadVisibleRows() {
+        guard isViewLoaded, outlineView.numberOfRows > 0 else { return }
+        outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
+    }
+
     /// 换主题：重新配置可见行的颜色（不动展开状态）
     @objc private func settingsDidChange(_ notification: Notification) {
+        if EditorSettings.shared.showsGitStatus != gitStatusEnabled { scheduleGitStatus(delay: 0) }
         guard outlineView.numberOfRows > 0 else { return }
         outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
         outlineView.enumerateAvailableRowViews { rowView, _ in rowView.needsDisplay = true }

@@ -8,6 +8,8 @@ enum DiffSource {
     case savedVersion(Document)
     /// 系统为文档保存的旧版本（「版本历史」）
     case version(NSFileVersion, Document)
+    /// 文档在 Git 上次提交里的内容
+    case gitHead(String, Document)
 
     var title: String {
         switch self {
@@ -17,6 +19,8 @@ enum DiffSource {
             return String(localized: "\(document.displayName ?? "") (Saved)")
         case .version(let version, _):
             return Self.versionDateFormatter.string(from: version.modificationDate ?? .distantPast)
+        case .gitHead(_, let document):
+            return String(localized: "\(document.displayName ?? "") (Last Commit)")
         }
     }
 
@@ -31,7 +35,8 @@ enum DiffSource {
     var path: String? {
         switch self {
         case .file(let url): return url.path
-        case .document(let document), .savedVersion(let document), .version(_, let document): return document.fileURL?.path
+        case .document(let document), .savedVersion(let document), .version(_, let document), .gitHead(_, let document):
+            return document.fileURL?.path
         }
     }
 
@@ -48,6 +53,8 @@ enum DiffSource {
             return Self.decode(url, as: document)
         case .version(let version, let document):
             return Self.decode(version.url, as: document)
+        case .gitHead(let text, _):
+            return text
         }
     }
 
@@ -62,7 +69,8 @@ enum DiffSource {
     var document: Document? {
         switch self {
         case .file: return nil
-        case .document(let document), .savedVersion(let document), .version(_, let document): return document
+        case .document(let document), .savedVersion(let document), .version(_, let document), .gitHead(_, let document):
+            return document
         }
     }
 }

@@ -34,6 +34,23 @@ final class LineNumberRulerView: NSRulerView {
         didSet { needsDisplay = true }
     }
     static let gitColumnWidth: CGFloat = 4
+    /// 点了某一行的 Git 标记（参数为行号，0 起）
+    var onGitMarkClick: ((Int) -> Void)?
+
+    /// 某一行在行号栏里的矩形（弹出差异浮层时定位）
+    func rect(forLine line: Int) -> NSRect? {
+        guard let textView, let layoutManager = textView.layoutManager, line < lineIndex.count else { return nil }
+        let start = lineIndex.start(ofLine: line)
+        let length = textView.textStorage?.length ?? 0
+        let fragment: NSRect
+        if start < length {
+            fragment = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: start), effectiveRange: nil)
+        } else {
+            fragment = layoutManager.extraLineFragmentRect
+        }
+        let y = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y
+        return NSRect(x: 0, y: y, width: ruleThickness, height: max(fragment.height, 1))
+    }
 
     init(textView: NSTextView, scrollView: NSScrollView) {
         super.init(scrollView: scrollView, orientation: .verticalRuler)
@@ -165,6 +182,22 @@ final class LineNumberRulerView: NSRulerView {
         path.fill()
     }
 
+    /// 行号栏里 point 所在的行（点在最后一行下面时为 nil）
+    private func line(at point: NSPoint) -> Int? {
+        guard let textView, let layoutManager = textView.layoutManager, let container = textView.textContainer else { return nil }
+        let y = convert(point, to: textView).y - textView.textContainerOrigin.y
+        let length = textView.textStorage?.length ?? 0
+        if layoutManager.extraLineFragmentRect.height > 0, y >= layoutManager.extraLineFragmentRect.minY,
+           y < layoutManager.extraLineFragmentRect.maxY {
+            return lineIndex.count - 1
+        }
+        guard layoutManager.numberOfGlyphs > 0 else { return nil }
+        let glyph = layoutManager.glyphIndex(for: NSPoint(x: 0, y: y), in: container)
+        let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        guard y >= fragment.minY - 4, y < fragment.maxY + 4 else { return nil }
+        return lineIndex.line(at: min(layoutManager.characterIndexForGlyph(at: glyph), length))
+    }
+
     /// 折叠三角：展开时向下，折叠后向右
     private func drawFoldMarker(folded: Bool, in rect: NSRect) {
         let size: CGFloat = 6
@@ -188,6 +221,10 @@ final class LineNumberRulerView: NSRulerView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if showsGitColumn, gitMarks?.isEmpty == false, point.x <= Self.gitColumnWidth + 3, let line = line(at: point) {
+            onGitMarkClick?(line)
+            return
+        }
         guard let folding, let textView, let layoutManager = textView.layoutManager, let container = textView.textContainer,
               point.x >= ruleThickness - Self.foldColumnWidth - 2 else { return super.mouseDown(with: event) }
         let textPoint = convert(point, to: textView)

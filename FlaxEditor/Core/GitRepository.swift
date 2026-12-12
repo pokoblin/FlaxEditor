@@ -1,4 +1,5 @@
 import Foundation
+import EditorCore
 
 /// 用 git 命令行读仓库里的内容（只读，不碰 index 锁）
 nonisolated enum GitRepository {
@@ -17,6 +18,28 @@ nonisolated enum GitRepository {
     static func headContent(of fileURL: URL) -> Data? {
         let directory = fileURL.deletingLastPathComponent()
         return run(["show", "HEAD:./" + fileURL.lastPathComponent], in: directory)
+    }
+
+    /// 文件所在仓库当前的分支名；分离 HEAD 时为提交的短哈希，不在仓库里为 nil
+    static func branch(containing fileURL: URL) -> String? {
+        let directory = fileURL.hasDirectoryPath ? fileURL : fileURL.deletingLastPathComponent()
+        guard let data = run(["rev-parse", "--abbrev-ref", "HEAD"], in: directory),
+              var name = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty
+        else { return nil }
+        if name == "HEAD", let short = run(["rev-parse", "--short", "HEAD"], in: directory).flatMap({ String(data: $0, encoding: .utf8) }) {
+            name = short.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return name
+    }
+
+    /// 目录所在仓库的工作区状态：仓库根和其中改过、新加的文件（相对仓库根的路径）
+    static func status(of directory: URL) -> (root: URL, files: [String: GitFileStatus])? {
+        guard let rootData = run(["rev-parse", "--show-toplevel"], in: directory),
+              let rootPath = String(data: rootData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !rootPath.isEmpty,
+              let data = run(["status", "--porcelain=v1", "-z"], in: directory, timeout: 10),
+              let output = String(data: data, encoding: .utf8)
+        else { return nil }
+        return (URL(fileURLWithPath: rootPath, isDirectory: true), GitStatusParser.parse(output))
     }
 
     /// 运行 git，成功时返回 stdout

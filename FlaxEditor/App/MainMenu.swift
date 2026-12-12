@@ -210,6 +210,18 @@ enum MainMenu {
         menu.addItem(submenuItem(caseMenu))
         menu.addItem(submenuItem(transformMenu()))
         menu.addItem(submenuItem(wrapMenu()))
+        menu.addItem(.separator())
+
+        let git = NSMenu(title: String(localized: "Git Changes"))
+        git.addItem(item(String(localized: "Next Change"), #selector(vc.nextGitChange(_:)), down, [.control, .option]))
+        git.addItem(item(String(localized: "Previous Change"), #selector(vc.previousGitChange(_:)), up, [.control, .option]))
+        git.addItem(.separator())
+        git.addItem(item(String(localized: "Show Change"), #selector(vc.showGitChangeAtCursor(_:))))
+        git.addItem(item(String(localized: "Revert Change"), #selector(vc.revertGitChange(_:))))
+        git.addItem(.separator())
+        git.addItem(item(String(localized: "Compare with Last Commit"), #selector(vc.compareWithLastCommit(_:))))
+        git.addItem(item(String(localized: "Revert File to Last Commit…"), #selector(vc.revertFileToLastCommit(_:))))
+        menu.addItem(submenuItem(git))
         return menu
     }
 

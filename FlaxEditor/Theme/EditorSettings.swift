@@ -55,6 +55,7 @@ final class EditorSettings {
             Key.wrapsLines: true,
             Key.showsLineNumbers: true,
             Key.showsGitChanges: false,
+            Key.showsGitStatus: false,
             Key.tabWidth: 4,
             Key.lineHeight: 1.0,
             Key.insertsSpaces: true,
@@ -103,6 +104,7 @@ final class EditorSettings {
         static let wrapsLines = "wrapsLines"
         static let showsLineNumbers = "showsLineNumbers"
         static let showsGitChanges = "showsGitChanges"
+        static let showsGitStatus = "showsGitStatus"
         static let tabWidth = "tabWidth"
         static let lineHeight = "lineHeight"
         static let insertsSpaces = "insertsSpaces"
@@ -282,6 +284,12 @@ final class EditorSettings {
     var showsLineNumbers: Bool {
         get { defaults.bool(forKey: Key.showsLineNumbers) }
         set { defaults.set(newValue, forKey: Key.showsLineNumbers); notify() }
+    }
+
+    /// 文件树里按 Git 状态给改过、新加的文件上色，状态栏显示分支
+    var showsGitStatus: Bool {
+        get { defaults.bool(forKey: Key.showsGitStatus) }
+        set { defaults.set(newValue, forKey: Key.showsGitStatus); notify() }
     }
 
     /// 行号栏里标出和 Git 上次提交相比改动的行
