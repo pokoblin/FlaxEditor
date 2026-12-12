@@ -109,11 +109,13 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         let previous = Self.button(String(localized: "Previous"), self, #selector(findPreviousClicked(_:)))
         previous.toolTip = String(localized: "Previous (⇧⌘G)")
         let findButtons = Self.buttonColumn([next, previous])
+        let replaceAll = Self.button(String(localized: "Replace All"), self, #selector(replaceAllClicked(_:)))
+        // 三个替换按钮一组，从替换框顶端往下排，可以伸进下面选项行的右侧
         let replaceButtons = Self.buttonColumn([
             Self.button(String(localized: "Replace"), self, #selector(replaceClicked(_:))),
             Self.button(String(localized: "Replace & Find"), self, #selector(replaceAndFindClicked(_:))),
+            replaceAll,
         ])
-        let replaceAll = Self.button(String(localized: "Replace All"), self, #selector(replaceAllClicked(_:)))
         let findAll = Self.button(String(localized: "Find All"), self, #selector(findAllClicked(_:)))
         let selectAll = Self.button(String(localized: "Select All"), self, #selector(selectAllClicked(_:)))
         let listButtons = NSStackView(views: [findAll, selectAll])
@@ -123,7 +125,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         let grid = NSGridView(views: [
             [findColumn, findButtons],
             [replaceColumn, replaceButtons],
-            [options, replaceAll],
+            [options, NSGridCell.emptyContentView],
             [scopeRow, listButtons],
         ])
         grid.rowSpacing = 12
@@ -132,7 +134,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         let buttonWidth = Self.buttonColumnWidth(for: [next, previous, replaceAll, findAll, selectAll])
         grid.column(at: 1).width = buttonWidth
         // 右栏的按钮一样宽
-        for view in [findButtons, replaceButtons, replaceAll, listButtons] as [NSView] {
+        for view in [findButtons, replaceButtons, listButtons] as [NSView] {
             view.widthAnchor.constraint(equalToConstant: buttonWidth).isActive = true
         }
         for row in 0..<4 { grid.cell(atColumnIndex: 1, rowIndex: row).xPlacement = .fill }
@@ -142,6 +144,8 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
             grid.cell(atColumnIndex: 1, rowIndex: row).yPlacement = .none
         }
         grid.row(at: 2).yPlacement = .center
+        // 替换按钮组伸进选项行时，底下的按钮行仍和它隔开一个行距
+        listButtons.topAnchor.constraint(greaterThanOrEqualTo: replaceButtons.bottomAnchor, constant: grid.rowSpacing).isActive = true
         grid.row(at: 3).yPlacement = .center
 
         topStack.orientation = .vertical
@@ -219,6 +223,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         outline.outlineTableColumn = column
         outline.headerView = nil
         outline.style = .plain
+        outline.usesAlternatingRowBackgroundColors = true
         outline.rowHeight = 20
         outline.indentationPerLevel = 12
         outline.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -516,9 +521,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     }
 
     @objc private func openRegexReference(_ sender: Any?) {
-        if let url = URL(string: "https://unicode-org.github.io/icu/userguide/strings/regexp.html") {
-            NSWorkspace.shared.open(url)
-        }
+        RegexReferenceWindowController.shared.show()
     }
 
     // MARK: 历史记录
