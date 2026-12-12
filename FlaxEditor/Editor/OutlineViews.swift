@@ -134,7 +134,7 @@ final class OutlineViewController: NSViewController, NSTableViewDataSource, NSTa
         scrollView.borderType = .noBorder
 
         emptyLabel.font = .systemFont(ofSize: 11)
-        emptyLabel.textColor = .tertiaryLabelColor
+        emptyLabel.textColor = ChromeColors.current.tertiaryText
         emptyLabel.alignment = .center
 
         let root = NSView()
@@ -156,7 +156,11 @@ final class OutlineViewController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     @objc private func outlineDidChange(_ notification: Notification) { reload() }
-    @objc private func settingsDidChange(_ notification: Notification) { tableView.reloadData(); syncSelection() }
+    @objc private func settingsDidChange(_ notification: Notification) {
+        emptyLabel.textColor = ChromeColors.current.tertiaryText
+        tableView.reloadData()
+        syncSelection()
+    }
     @objc private func selectionDidChange(_ notification: Notification) { syncSelection() }
 
     private func reload() {
@@ -203,6 +207,10 @@ final class OutlineViewController: NSViewController, NSTableViewDataSource, NSTa
         cell.configure(items[row], theme: EditorSettings.shared.theme)
         return cell
     }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        ChromeTableRowView()
+    }
 }
 
 private final class OutlineCellView: NSTableCellView {
@@ -239,6 +247,7 @@ private final class OutlineCellView: NSTableCellView {
         icon.image = OutlineStyle.image(for: item.kind)
         icon.contentTintColor = OutlineStyle.color(for: item.kind, theme: theme)
         title.stringValue = item.title
+        title.textColor = ChromeColors.current.text
         toolTip = item.title
     }
 }

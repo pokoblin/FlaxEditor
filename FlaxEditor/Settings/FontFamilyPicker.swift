@@ -20,6 +20,11 @@ final class FontFamilyPicker: NSButton {
         didSet { updateTitle() }
     }
 
+    /// 按钮文字的颜色
+    var titleColor: NSColor = .controlTextColor {
+        didSet { updateTitle(); contentTintColor = titleColor }
+    }
+
     /// 按钮文字的字号
     var titleFontSize: CGFloat = NSFont.systemFontSize {
         didSet { updateTitle() }
@@ -76,7 +81,7 @@ final class FontFamilyPicker: NSButton {
         let name = selection ?? nilTitle
         let font = selection.map { FontListViewController.previewFont($0, size: titleFontSize) }
             ?? .systemFont(ofSize: titleFontSize)
-        attributedTitle = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: NSColor.controlTextColor])
+        attributedTitle = NSAttributedString(string: name, attributes: [.font: font, .foregroundColor: titleColor])
         toolTip = toolTipLabel.map { $0 + "\n" + name } ?? name
     }
 

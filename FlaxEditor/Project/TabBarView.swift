@@ -43,7 +43,7 @@ final class TabBarView: NSView {
         overflowButton.isBordered = false
         overflowButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: "All Tabs"))?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
-        overflowButton.contentTintColor = .secondaryLabelColor
+        overflowButton.contentTintColor = ChromeColors.current.secondaryText
         overflowButton.toolTip = String(localized: "All Tabs")
         overflowButton.target = self
         overflowButton.action = #selector(showOverflowMenu(_:))
@@ -88,6 +88,7 @@ final class TabBarView: NSView {
     }
 
     @objc private func settingsDidChange(_ notification: Notification) {
+        overflowButton.contentTintColor = ChromeColors.current.secondaryText
         needsDisplay = true
         strip.needsDisplay = true
     }
@@ -183,19 +184,12 @@ private struct TabColors {
     let dimText: NSColor
     let separator: NSColor
     let hover: NSColor
+    let accent: NSColor
 
     static var current: TabColors {
-        let theme = EditorSettings.shared.theme
-        let background = theme.background.usingColorSpace(.deviceRGB) ?? theme.background
-        let text = theme.text.usingColorSpace(.deviceRGB) ?? theme.text
-        return TabColors(
-            bar: background.blended(withFraction: 0.06, of: text) ?? background,
-            active: background,
-            text: text,
-            dimText: text.withAlphaComponent(0.6),
-            separator: text.withAlphaComponent(0.12),
-            hover: background.blended(withFraction: 0.03, of: text) ?? background
-        )
+        let chrome = ChromeColors.current
+        return TabColors(bar: chrome.background, active: chrome.activeTab, text: chrome.text, dimText: chrome.secondaryText,
+                         separator: chrome.separator, hover: chrome.hover, accent: chrome.accent)
     }
 }
 
@@ -293,7 +287,7 @@ private final class TabStripView: NSView {
         if isCurrent {
             colors.active.setFill()
             rect.fill()
-            NSColor.controlAccentColor.setFill()
+            colors.accent.setFill()
             NSRect(x: rect.minX, y: 0, width: rect.width, height: 2).fill()
         } else {
             if isHovered {

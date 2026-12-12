@@ -125,7 +125,6 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         replaceField.isHidden = !showsReplace
 
         statusLabel.font = .systemFont(ofSize: 11)
-        statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for (button, symbol, tip, action) in [
@@ -137,10 +136,11 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             button.toolTip = tip
             button.target = self
             button.action = action
-            button.contentTintColor = .secondaryLabelColor
             button.isHidden = true
             button.setContentHuggingPriority(.required, for: .horizontal)
         }
+        applyColors()
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
         let status = NSStackView(views: [statusLabel, NSView(), expandButton, clearButton])
         status.orientation = .horizontal
         status.spacing = 6
@@ -191,6 +191,20 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         view = root
+    }
+
+    private func applyColors() {
+        let chrome = ChromeColors.current
+        statusLabel.textColor = chrome.secondaryText
+        for button in [expandButton, clearButton] { button.contentTintColor = chrome.secondaryText }
+    }
+
+    /// 换主题：重新配置可见行的颜色（不动展开状态）
+    @objc private func settingsDidChange(_ notification: Notification) {
+        applyColors()
+        guard outlineView.numberOfRows > 0 else { return }
+        outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
+        outlineView.enumerateAvailableRowViews { rowView, _ in rowView.needsDisplay = true }
     }
 
     @objc private func toggleReplace(_ sender: NSButton) {
@@ -524,6 +538,10 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         item is FileResult
     }
 
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+        ChromeTableRowView()
+    }
+
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         let identifier = NSUserInterfaceItemIdentifier("SearchResultCell")
         let cell = outlineView.makeView(withIdentifier: identifier, owner: self) as? ResultCellView ?? {
@@ -532,6 +550,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             return cell
         }()
         cell.setHovered(false)
+        for button in [cell.replaceButton, cell.removeButton] { button.contentTintColor = ChromeColors.current.secondaryText }
         if let file = item as? FileResult {
             cell.label.attributedStringValue = Self.fileTitle(file).truncating(.byTruncatingTail)
             cell.replaceButton.toolTip = String(localized: "Replace")
@@ -549,26 +568,28 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     private static func fileTitle(_ file: FileResult) -> NSAttributedString {
+        let chrome = ChromeColors.current
         let name = (file.relativePath as NSString).lastPathComponent
         let directory = (file.relativePath as NSString).deletingLastPathComponent
         let result = NSMutableAttributedString(string: name, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor,
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: chrome.text,
         ])
         let detail = (directory.isEmpty ? "" : "  " + directory) + "  \(file.matches.count)"
         result.append(NSAttributedString(string: detail, attributes: [
-            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: chrome.secondaryText,
         ]))
         return result
     }
 
     /// replacement 不为 nil 时把命中显示为删除线，后面接上替换后的文字
     private static func matchTitle(_ match: LineMatch, replacement: String?) -> NSAttributedString {
+        let chrome = ChromeColors.current
         let result = NSMutableAttributedString(string: "\(match.line + 1)  ", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: NSColor.tertiaryLabelColor,
+            .foregroundColor: chrome.tertiaryText,
         ])
         let snippet = NSMutableAttributedString(string: match.snippet, attributes: [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor,
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: chrome.secondaryText,
         ])
         if NSMaxRange(match.snippetRange) <= snippet.length {
             if let replacement {
@@ -585,7 +606,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
                 ]), at: NSMaxRange(match.snippetRange))
             } else {
                 snippet.addAttributes([
-                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor,
+                    .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: chrome.text,
                     .backgroundColor: NSColor.findHighlightColor.withAlphaComponent(0.35),
                 ], range: match.snippetRange)
             }
@@ -649,7 +670,7 @@ private final class ResultCellView: NSTableCellView {
             .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
         button.isBordered = false
         button.toolTip = tip
-        button.contentTintColor = .secondaryLabelColor
+        button.contentTintColor = ChromeColors.current.secondaryText
         button.isHidden = true
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.widthAnchor.constraint(equalToConstant: 18).isActive = true

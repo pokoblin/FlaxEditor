@@ -42,6 +42,10 @@ struct Theme {
     let constant: NSColor
     let `operator`: NSColor
     let punctuation: NSColor
+    // 编辑区以外的界面（侧栏、标签栏、状态栏等）：主题文件可选填，不填由编辑区颜色推算，见 ChromeColors
+    var sidebar: NSColor? = nil
+    var chrome: NSColor? = nil
+    var accent: NSColor? = nil
 
     /// 各记号种类的颜色
     var syntaxColors: [TokenKind: NSColor] {
@@ -140,6 +144,10 @@ struct Theme {
             "gitAdded": gitAdded, "gitModified": gitModified, "gitDeleted": gitDeleted,
         ]
         for (kind, color) in syntaxColors { colors[kind.rawValue] = color }
+        let chrome = ChromeColors(theme: self)
+        colors["sidebar"] = chrome.sidebar
+        colors["chrome"] = chrome.background
+        colors["accent"] = chrome.accent
         return colors
     }
 
@@ -149,7 +157,11 @@ struct Theme {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
         var colors: [String: String] = [:]
         appearance.performAsCurrentDrawingAppearance {
-            for (key, color) in colorsByKey { colors[key] = color.hexString }
+            // 界面颜色没单独设过的不写，留给推算（改了背景色界面跟着变）
+            let overridden: [String: NSColor?] = ["sidebar": sidebar, "chrome": chrome, "accent": accent]
+            for (key, color) in colorsByKey where overridden[key].map({ $0 != nil }) ?? true {
+                colors[key] = color.hexString
+            }
         }
         return ThemeFile(name: title, appearance: dark ? "dark" : "light", colors: colors)
     }
@@ -184,7 +196,10 @@ extension Theme {
             property: color("property", color("variable", base.property)),
             constant: color("constant", color("value", base.constant)),
             operator: color("operator", color("text", base.operator)),
-            punctuation: color("punctuation", color("text", base.punctuation))
+            punctuation: color("punctuation", color("text", base.punctuation)),
+            sidebar: file.colors["sidebar"].flatMap(HexColor.init).map(NSColor.init(hex:)),
+            chrome: file.colors["chrome"].flatMap(HexColor.init).map(NSColor.init(hex:)),
+            accent: file.colors["accent"].flatMap(HexColor.init).map(NSColor.init(hex:))
         )
     }
 }

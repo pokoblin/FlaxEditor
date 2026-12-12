@@ -101,6 +101,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         window.delegate = self
         shouldCascadeWindows = true
 
+        let splitView = ChromeSplitView()
+        splitView.isVertical = true
+        splitView.dividerStyle = .thin
+        splitViewController.splitView = splitView
         sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.minimumThickness = 160
         sidebarItem.maximumThickness = 480
@@ -856,7 +860,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 final class EditorContainerViewController: NSViewController {
     let tabBar = TabBarView()
     let split = SplitEditorViewController()
-    private let content = NSView()
+    private let content = EditorBackgroundView()
     private let placeholder = NSTextField(labelWithString: "")
 
     override func loadView() {
@@ -864,7 +868,8 @@ final class EditorContainerViewController: NSViewController {
         updatePlaceholder()
         NotificationCenter.default.addObserver(self, selector: #selector(updatePlaceholder), name: .shortcutsDidChange, object: nil)
         placeholder.font = .systemFont(ofSize: 13)
-        placeholder.textColor = .tertiaryLabelColor
+        placeholder.textColor = ChromeColors.current.tertiaryText
+        content.onChange = { [weak self] in self?.placeholder.textColor = ChromeColors.current.tertiaryText }
         addChild(split)
         split.view.isHidden = true
         for subview in [tabBar, content, placeholder, split.view] as [NSView] {
@@ -914,5 +919,23 @@ final class EditorContainerViewController: NSViewController {
         split.setPrimary(nil)
         split.view.isHidden = true
         placeholder.isHidden = false
+    }
+}
+
+/// 没有打开文档时的编辑区底色：与编辑区一致
+private final class EditorBackgroundView: ChromeView {
+    var onChange: (() -> Void)?
+
+    override func chromeDidChange() {
+        super.chromeDidChange()
+        onChange?()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let chrome = ChromeColors.current
+        guard !chrome.isSystem else { return }
+        chrome.activeTab.setFill()
+        // macOS 14 起视图默认不裁剪，dirtyRect 可能越界盖住上面的标签栏
+        dirtyRect.intersection(bounds).fill()
     }
 }

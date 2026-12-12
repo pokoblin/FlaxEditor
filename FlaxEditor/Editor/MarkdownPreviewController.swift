@@ -332,7 +332,7 @@ private final class PreviewContainerView: NSView {
 }
 
 /// 预览顶部的工具条：正文字体、代码字体 | 缩小、比例（点按恢复 100%）、放大 | 导出 PDF
-private final class PreviewToolbar: NSView {
+private final class PreviewToolbar: ChromeView {
     static let height: CGFloat = 28
 
     var onBodyFont: ((String?) -> Void)?
@@ -347,6 +347,8 @@ private final class PreviewToolbar: NSView {
     private let zoomInButton = PreviewToolbar.iconButton("textformat.size.larger", String(localized: "Zoom In"))
     private let zoomButton = NSButton(title: "100%", target: nil, action: nil)
     private let exportButton = PreviewToolbar.iconButton("square.and.arrow.up", String(localized: "Export as PDF…"))
+    private let bodyIcon = PreviewToolbar.icon("textformat")
+    private let codeIcon = PreviewToolbar.icon("curlybraces")
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -365,7 +367,6 @@ private final class PreviewToolbar: NSView {
 
         zoomButton.isBordered = false
         zoomButton.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        zoomButton.contentTintColor = .secondaryLabelColor
         zoomButton.toolTip = String(localized: "Actual Size")
         zoomButton.setContentHuggingPriority(.required, for: .horizontal)
         zoomButton.widthAnchor.constraint(equalToConstant: 38).isActive = true
@@ -378,7 +379,7 @@ private final class PreviewToolbar: NSView {
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-        let stack = NSStackView(views: [PreviewToolbar.icon("textformat"), bodyPicker, PreviewToolbar.icon("curlybraces"), codePicker,
+        let stack = NSStackView(views: [bodyIcon, bodyPicker, codeIcon, codePicker,
                                         spacer, zoomOutButton, zoomButton, zoomInButton, PreviewToolbar.separator(), exportButton])
         stack.orientation = .horizontal
         stack.alignment = .centerY
@@ -395,10 +396,23 @@ private final class PreviewToolbar: NSView {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
+        applyColors()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func chromeDidChange() {
+        super.chromeDidChange()
+        applyColors()
+    }
+
+    private func applyColors() {
+        let chrome = ChromeColors.current
+        for picker in [bodyPicker, codePicker] { picker.titleColor = chrome.secondaryText }
+        for button in [zoomOutButton, zoomInButton, zoomButton, exportButton] { button.contentTintColor = chrome.secondaryText }
+        for icon in [bodyIcon, codeIcon] { icon.contentTintColor = chrome.tertiaryText }
+    }
 
     func update(settings: EditorSettings) {
         bodyPicker.selection = settings.markdownPreviewBodyFont
@@ -419,7 +433,6 @@ private final class PreviewToolbar: NSView {
             .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
         let button = NSButton(image: image ?? NSImage(), target: nil, action: nil)
         button.isBordered = false
-        button.contentTintColor = .secondaryLabelColor
         button.toolTip = title
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.widthAnchor.constraint(equalToConstant: 24).isActive = true
@@ -429,23 +442,19 @@ private final class PreviewToolbar: NSView {
     private static func icon(_ symbol: String) -> NSImageView {
         let view = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 11, weight: .regular)) ?? NSImage())
-        view.contentTintColor = .tertiaryLabelColor
         view.setContentHuggingPriority(.required, for: .horizontal)
         return view
     }
 
     private static func separator() -> NSView {
-        let line = NSBox()
-        line.boxType = .separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        line.heightAnchor.constraint(equalToConstant: 14).isActive = true
-        return line
+        ChromeSeparator(height: 14)
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
+        let chrome = ChromeColors.current
+        chrome.background.setFill()
         dirtyRect.intersection(bounds).fill()
-        NSColor.separatorColor.setFill()
+        chrome.separator.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill() // 底部分隔线
     }
 }

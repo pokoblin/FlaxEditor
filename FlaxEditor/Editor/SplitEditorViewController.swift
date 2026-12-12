@@ -6,7 +6,7 @@ final class SplitEditorViewController: NSViewController, NSSplitViewDelegate, NS
     /// 所有分屏（判断某个文档还有没有别处在显示）
     private static let all = NSHashTable<SplitEditorViewController>.weakObjects()
 
-    private let splitView = NSSplitView()
+    private let splitView = ChromeSplitView()
     private let primaryHost = NSView()
     private let secondaryHost = NSView()
     private let header = SplitPaneHeaderView()
@@ -250,7 +250,7 @@ final class SplitEditorViewController: NSViewController, NSSplitViewDelegate, NS
 }
 
 /// 副栏顶部：文件名（有改动时带圆点）和关闭按钮
-final class SplitPaneHeaderView: NSView {
+final class SplitPaneHeaderView: ChromeView {
     static let height: CGFloat = 24
 
     let titleLabel = NSTextField(labelWithString: "")
@@ -274,6 +274,7 @@ final class SplitPaneHeaderView: NSView {
         closeButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
         closeButton.contentTintColor = .secondaryLabelColor
         closeButton.toolTip = String(localized: "Close Split")
+        applyColors()
 
         let stack = NSStackView(views: [titleLabel, editedDot, NSView(), closeButton])
         stack.orientation = .horizontal
@@ -295,10 +296,23 @@ final class SplitPaneHeaderView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    override func chromeDidChange() {
+        super.chromeDidChange()
+        applyColors()
+    }
+
+    private func applyColors() {
+        let chrome = ChromeColors.current
+        titleLabel.textColor = chrome.secondaryText
+        editedDot.textColor = chrome.tertiaryText
+        closeButton.contentTintColor = chrome.secondaryText
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
+        let chrome = ChromeColors.current
+        chrome.background.setFill()
         bounds.fill()
-        NSColor.separatorColor.setFill()
+        chrome.separator.setFill()
         NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
     }
 

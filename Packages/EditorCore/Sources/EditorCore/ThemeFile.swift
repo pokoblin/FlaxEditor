@@ -23,9 +23,13 @@ public struct ThemeFile: Codable, Equatable, Sendable {
     /// 界面颜色键（顺序即设置里的显示顺序）
     public static let interfaceKeys = ["background", "text", "selection", "currentLine", "lineNumber", "currentLineNumber", "findHighlight", "invisibles", "bracketHighlight", "selectionInstance",
                                        "gitAdded", "gitModified", "gitDeleted"]
+    /// 编辑区以外的界面颜色键（侧栏底色、标签栏和状态栏底色、强调色），可省略，省略时由编辑区颜色推算
+    public static let chromeKeys = ["sidebar", "chrome", "accent"]
     /// 语法颜色键（与 TokenKind 的 rawValue 一致）
     public static var syntaxKeys: [String] { TokenKind.allCases.map(\.rawValue) }
     public static var allKeys: [String] { interfaceKeys + syntaxKeys }
+    /// 设置里可编辑的全部颜色键
+    public static var editableKeys: [String] { interfaceKeys + chromeKeys + syntaxKeys }
 
     public static func decode(_ data: Data) throws -> ThemeFile {
         try JSONDecoder().decode(ThemeFile.self, from: data)

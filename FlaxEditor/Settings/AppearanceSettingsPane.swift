@@ -19,6 +19,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
     private static let colorTitles: [String: String] = [
         "background": String(localized: "Background"), "text": String(localized: "Text Color"), "selection": String(localized: "Selection"), "currentLine": String(localized: "Current Line"),
         "lineNumber": String(localized: "Line Numbers"), "currentLineNumber": String(localized: "Current Line Number"), "findHighlight": String(localized: "Find Highlight"), "invisibles": String(localized: "Invisibles"), "bracketHighlight": String(localized: "Matching Bracket"), "selectionInstance": String(localized: "Matching Text"),
+        "sidebar": String(localized: "Sidebar"), "chrome": String(localized: "Tab and Status Bars"), "accent": String(localized: "Accent"),
         "gitAdded": String(localized: "Git: Added Lines"), "gitModified": String(localized: "Git: Modified Lines"), "gitDeleted": String(localized: "Git: Deleted Lines"),
         "keyword": String(localized: "Keyword"), "string": String(localized: "String"), "comment": String(localized: "Comment"), "number": String(localized: "Number"), "type": String(localized: "Type"),
         "command": String(localized: "Command"), "attribute": String(localized: "Attribute"), "variable": String(localized: "Variable"), "value": String(localized: "Literal"), "character": String(localized: "Character"),
@@ -158,7 +159,7 @@ final class AppearanceSettingsPane: SettingsPane, NSTableViewDataSource, NSTable
     // MARK: 颜色编辑
 
     private func buildColorGrid() {
-        let keys = ThemeFile.allKeys
+        let keys = ThemeFile.editableKeys
         let half = (keys.count + 1) / 2
         for index in 0..<half {
             var views: [NSView] = []

@@ -69,6 +69,8 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         menu.delegate = self
         outlineView.menu = menu
 
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
+
         let scrollView = NSScrollView()
         scrollView.documentView = outlineView
         scrollView.hasVerticalScroller = true
@@ -266,8 +268,21 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         let cell = outlineView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView ?? makeCell(identifier)
         cell.textField?.stringValue = node.name
         cell.imageView?.image = node.isDirectory ? Self.folderImage : Self.fileImage
-        cell.imageView?.contentTintColor = node.isDirectory ? .controlAccentColor : .secondaryLabelColor
+        let chrome = ChromeColors.current
+        cell.imageView?.contentTintColor = node.isDirectory ? chrome.accent : chrome.secondaryText
+        cell.textField?.textColor = chrome.text
         return cell
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+        ChromeTableRowView()
+    }
+
+    /// 换主题：重新配置可见行的颜色（不动展开状态）
+    @objc private func settingsDidChange(_ notification: Notification) {
+        guard outlineView.numberOfRows > 0 else { return }
+        outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
+        outlineView.enumerateAvailableRowViews { rowView, _ in rowView.needsDisplay = true }
     }
 
     private func makeCell(_ identifier: NSUserInterfaceItemIdentifier) -> NSTableCellView {

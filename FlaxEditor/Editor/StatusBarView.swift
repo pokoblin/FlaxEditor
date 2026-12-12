@@ -2,16 +2,16 @@ import AppKit
 import EditorCore
 
 /// 底部紧凑状态栏：光标位置 | 语言 | 换行符 | 编码
-final class StatusBarView: NSView {
+final class StatusBarView: ChromeView {
     static let height: CGFloat = 22
 
     let positionLabel = NSTextField(labelWithString: "")
     /// 字数统计（点击切换字符 / 单词 / 行 / 字节）
     let statisticsButton = NSButton(title: "", target: nil, action: nil)
     private var statisticsSeparator: NSView!
-    let syntaxPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    let lineEndingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    let encodingPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    let syntaxPopup = StatusBarView.popup()
+    let lineEndingPopup = StatusBarView.popup()
+    let encodingPopup = StatusBarView.popup()
     /// Markdown 文档的显示方式：仅编辑 / 分栏 / 仅预览（其他文档隐藏）
     let previewModeControl = NSSegmentedControl()
     private var previewModeSeparator: NSView!
@@ -23,7 +23,6 @@ final class StatusBarView: NSView {
 
         let font = NSFont.systemFont(ofSize: 11)
         positionLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        positionLabel.textColor = .secondaryLabelColor
         positionLabel.lineBreakMode = .byTruncatingTail
         positionLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -51,7 +50,6 @@ final class StatusBarView: NSView {
 
         statisticsButton.isBordered = false
         statisticsButton.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        statisticsButton.contentTintColor = .secondaryLabelColor
         statisticsButton.toolTip = String(localized: "Click to switch between characters, words, lines and bytes")
         statisticsButton.setContentHuggingPriority(.required, for: .horizontal)
         statisticsButton.isHidden = true
@@ -72,6 +70,7 @@ final class StatusBarView: NSView {
         previewModeControl.isHidden = true
         previewModeSeparator = separator()
         previewModeSeparator.isHidden = true
+        applyColors()
 
         let stack = NSStackView(views: [positionLabel, spacer, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.detachesHiddenViews = true
@@ -93,17 +92,39 @@ final class StatusBarView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func separator() -> NSView {
-        let line = NSBox()
-        line.boxType = .separator
-        line.translatesAutoresizingMaskIntoConstraints = false
-        line.heightAnchor.constraint(equalToConstant: 12).isActive = true
-        return line
+        ChromeSeparator(height: 12)
+    }
+
+    private static func popup() -> NSPopUpButton {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        let cell = ChromePopUpButtonCell(textCell: "", pullsDown: false)
+        cell.titleColor = { ChromeColors.current.secondaryText }
+        popup.cell = cell
+        return popup
+    }
+
+    override func chromeDidChange() {
+        super.chromeDidChange()
+        applyColors()
+    }
+
+    private func applyColors() {
+        let chrome = ChromeColors.current
+        positionLabel.textColor = chrome.secondaryText
+        statisticsButton.contentTintColor = chrome.secondaryText
+        if !statisticsButton.attributedTitle.string.isEmpty { setStatistics(statisticsButton.attributedTitle.string) }
+        previewModeControl.selectedSegmentBezelColor = chrome.accent.withAlphaComponent(0.35)
+        for popup in [syntaxPopup, lineEndingPopup, encodingPopup] {
+            popup.contentTintColor = chrome.secondaryText
+            popup.needsDisplay = true
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.windowBackgroundColor.setFill()
+        let chrome = ChromeColors.current
+        chrome.background.setFill()
         dirtyRect.intersection(bounds).fill()
-        NSColor.separatorColor.setFill()
+        chrome.separator.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill() // 顶部分隔线（flipped 坐标）
     }
 
@@ -130,7 +151,7 @@ final class StatusBarView: NSView {
         if let text {
             statisticsButton.attributedTitle = NSAttributedString(string: text, attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: ChromeColors.current.secondaryText,
             ])
         }
     }

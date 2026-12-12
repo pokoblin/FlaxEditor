@@ -138,7 +138,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         scrollView.contentView.postsBoundsChangedNotifications = true
         self.scrollView = scrollView
 
-        let splitView = NSSplitView()
+        let splitView = ChromeSplitView()
         splitView.isVertical = true
         splitView.dividerStyle = .thin
         splitView.delegate = self
