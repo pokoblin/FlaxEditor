@@ -851,7 +851,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             if !query.isEmpty, (try? TextSearch.regex(pattern: query, options: findState.options)) == nil {
                 reportFindStatus(String(localized: "Invalid regular expression"), isError: true)
             } else {
-                reportFindStatus(query.isEmpty ? "" : String(localized: "No results"), isError: !query.isEmpty)
+                reportFindStatus(query.isEmpty ? "" : String(localized: "No results"), isError: false)
             }
             return
         }

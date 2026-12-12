@@ -622,12 +622,12 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
                 files += 1
             }
             if total == 0 { NSSound.beep() }
-            setStatus(total == 0 ? String(localized: "No results") : String(localized: "Replaced \(total) in \(files) documents"), isError: total == 0)
+            setStatus(total == 0 ? String(localized: "No results") : String(localized: "Replaced \(total) in \(files) documents"), isError: false)
         } else {
             guard let editor = targetEditor else { return NSSound.beep() }
             let count = editor.replaceAllMatches()
             if count == 0 { NSSound.beep() }
-            setStatus(count == 0 ? String(localized: "No results") : String(localized: "Replaced \(count)"), isError: count == 0)
+            setStatus(count == 0 ? String(localized: "No results") : String(localized: "Replaced \(count)"), isError: false)
         }
         if !resultsBox.isHidden { findAll() }
     }
