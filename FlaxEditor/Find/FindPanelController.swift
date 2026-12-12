@@ -9,15 +9,16 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     enum Field { case find, replace }
 
     private let state = FindState.shared
-    private let findInput = FindInputView(placeholder: String(localized: "Find (⌥↩ for a new line)"), showsCount: true)
-    private let replaceInput = FindInputView(placeholder: String(localized: "Replace with"), showsCount: false)
-    private let regexButton = FindPanelController.toggle(".*", tip: String(localized: "Regular Expression"))
-    private let caseButton = FindPanelController.toggle("Aa", tip: String(localized: "Case Sensitive"))
-    private let wordButton = FindPanelController.toggle("\\b", tip: String(localized: "Whole Words"))
-    private let wrapButton = FindPanelController.toggle(symbol: "repeat", tip: String(localized: "Wrap Around"))
-    private let dotAllButton = FindPanelController.toggle(".↵", tip: String(localized: "Dot Matches Line Breaks"))
+    private let findInput = FindInputView(placeholder: String(localized: "Find (⌥↩ for a new line)"))
+    private let replaceInput = FindInputView(placeholder: String(localized: "Replace with"))
+    private let statusLabel = NSTextField(labelWithString: "")
+    private let regexButton = NSButton(checkboxWithTitle: String(localized: "Regular Expression"), target: nil, action: nil)
+    private let caseButton = NSButton(checkboxWithTitle: String(localized: "Case Sensitive"), target: nil, action: nil)
+    private let wordButton = NSButton(checkboxWithTitle: String(localized: "Whole Words"), target: nil, action: nil)
+    private let wrapButton = NSButton(checkboxWithTitle: String(localized: "Wrap Around"), target: nil, action: nil)
+    private let dotAllButton = NSButton(checkboxWithTitle: String(localized: "Dot Matches Line Breaks"), target: nil, action: nil)
     private let regexMenuButton = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let scopeControl = NSSegmentedControl()
+    private let scopePopup = NSPopUpButton(frame: .zero, pullsDown: false)
 
     private let topStack = NSStackView()
     private let resultsBox = NSView()
@@ -70,76 +71,83 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
             input.historyButton.target = self
             input.historyButton.action = #selector(showHistory(_:))
         }
-        let findLabel = Self.label(String(localized: "Find"))
-        let replaceLabel = Self.label(String(localized: "Replace"))
-        // 标签列宽按译文取最宽的，下面几行与输入框左对齐
-        let labelWidth = ceil(max(44, findLabel.fittingSize.width, replaceLabel.fittingSize.width))
-        let grid = NSGridView(views: [[findLabel, findInput], [replaceLabel, replaceInput]])
-        grid.rowSpacing = 8
-        grid.columnSpacing = 10
-        grid.column(at: 0).xPlacement = .trailing
-        grid.column(at: 0).width = labelWidth
-        grid.rowAlignment = .none
-        for row in 0..<2 { grid.cell(atColumnIndex: 0, rowIndex: row).yPlacement = .top }
 
-        for button in [regexButton, caseButton, wordButton, dotAllButton] {
+        // 左栏：标题（查找一栏右侧是计数）+ 输入框
+        let findHeader = NSStackView(views: [Self.label(String(localized: "Find")), NSView(), statusLabel])
+        statusLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.alignment = .right
+        let findColumn = Self.column([findHeader, findInput])
+        let replaceColumn = Self.column([NSStackView(views: [Self.label(String(localized: "Replace")), NSView()]), replaceInput])
+        findHeader.trailingAnchor.constraint(equalTo: findColumn.trailingAnchor).isActive = true
+
+        for button in [regexButton, caseButton, wordButton, wrapButton, dotAllButton] {
             button.target = self
             button.action = #selector(optionChanged(_:))
         }
-        wrapButton.target = self
-        wrapButton.action = #selector(optionChanged(_:))
-        buildRegexMenu()
-        let separator = NSBox()
-        separator.boxType = .separator
-        separator.heightAnchor.constraint(equalToConstant: 16).isActive = true
-        let optionsRow = NSStackView(views: [regexButton, caseButton, wordButton, wrapButton, dotAllButton, separator, regexMenuButton])
-        optionsRow.spacing = 6
+        let options = NSGridView(views: [[regexButton, caseButton, wordButton], [wrapButton, dotAllButton, NSGridCell.emptyContentView]])
+        options.rowSpacing = 6
+        options.columnSpacing = 16
 
-        scopeControl.segmentCount = 3
-        scopeControl.trackingMode = .selectOne
-        scopeControl.controlSize = .small
         for (index, title) in [String(localized: "Current Document"), String(localized: "Selection"),
                                String(localized: "All Open Documents")].enumerated() {
-            scopeControl.setLabel(title, forSegment: index)
+            scopePopup.addItem(withTitle: title)
+            scopePopup.lastItem?.tag = index
         }
-        scopeControl.target = self
-        scopeControl.action = #selector(scopeChanged(_:))
+        scopePopup.target = self
+        scopePopup.action = #selector(scopeChanged(_:))
+        buildRegexMenu()
         let scopeLabel = NSTextField(labelWithString: String(localized: "Scope"))
-        scopeLabel.font = .systemFont(ofSize: 12)
         scopeLabel.textColor = .secondaryLabelColor
-        let scopeRow = NSStackView(views: [scopeLabel, scopeControl])
-        scopeRow.spacing = 10
+        let scopeRow = NSStackView(views: [scopeLabel, scopePopup, regexMenuButton])
+        scopeRow.spacing = 8
 
-        let navigation = NSSegmentedControl(images: [
-            NSImage(systemSymbolName: "chevron.left", accessibilityDescription: String(localized: "Previous")) ?? NSImage(),
-            NSImage(systemSymbolName: "chevron.right", accessibilityDescription: String(localized: "Next")) ?? NSImage(),
-        ], trackingMode: .momentary, target: self, action: #selector(navigate(_:)))
-        navigation.setToolTip(String(localized: "Previous (⇧⌘G)"), forSegment: 0)
-        navigation.setToolTip(String(localized: "Next (⌘G)"), forSegment: 1)
-        let buttonsRow = NSStackView(views: [
-            Self.button(String(localized: "Replace All"), self, #selector(replaceAllClicked(_:))),
+        // 右栏：按钮与左边对应的输入框顶端对齐
+        let next = Self.button(String(localized: "Next"), self, #selector(findNextClicked(_:)))
+        next.keyEquivalent = "\r"
+        next.toolTip = String(localized: "Next (⌘G)")
+        let previous = Self.button(String(localized: "Previous"), self, #selector(findPreviousClicked(_:)))
+        previous.toolTip = String(localized: "Previous (⇧⌘G)")
+        let findButtons = Self.buttonColumn([next, previous])
+        let replaceButtons = Self.buttonColumn([
             Self.button(String(localized: "Replace"), self, #selector(replaceClicked(_:))),
             Self.button(String(localized: "Replace & Find"), self, #selector(replaceAndFindClicked(_:))),
-            NSView(),
-            Self.button(String(localized: "Select All"), self, #selector(selectAllClicked(_:))),
-            Self.button(String(localized: "Find All"), self, #selector(findAllClicked(_:))),
-            navigation,
         ])
-        buttonsRow.spacing = 6
-        buttonsRow.views[3].setContentHuggingPriority(.init(1), for: .horizontal)
+        let replaceAll = Self.button(String(localized: "Replace All"), self, #selector(replaceAllClicked(_:)))
+        let findAll = Self.button(String(localized: "Find All"), self, #selector(findAllClicked(_:)))
+        let selectAll = Self.button(String(localized: "Select All"), self, #selector(selectAllClicked(_:)))
+        let listButtons = NSStackView(views: [findAll, selectAll])
+        listButtons.distribution = .fillEqually
+        listButtons.spacing = 6
 
-        // 选项、范围、按钮三行与输入框左对齐
-        let lower = NSStackView(views: [optionsRow, scopeRow, buttonsRow])
-        lower.orientation = .vertical
-        lower.alignment = .leading
-        lower.spacing = 10
-        lower.edgeInsets = NSEdgeInsets(top: 0, left: labelWidth + 10, bottom: 0, right: 0)
+        let grid = NSGridView(views: [
+            [findColumn, findButtons],
+            [replaceColumn, replaceButtons],
+            [options, replaceAll],
+            [scopeRow, listButtons],
+        ])
+        grid.rowSpacing = 12
+        grid.columnSpacing = 16
+        grid.rowAlignment = .none
+        let buttonWidth = Self.buttonColumnWidth(for: [next, previous, replaceAll, findAll, selectAll])
+        grid.column(at: 1).width = buttonWidth
+        // 右栏的按钮一样宽
+        for view in [findButtons, replaceButtons, replaceAll, listButtons] as [NSView] {
+            view.widthAnchor.constraint(equalToConstant: buttonWidth).isActive = true
+        }
+        for row in 0..<4 { grid.cell(atColumnIndex: 1, rowIndex: row).xPlacement = .fill }
+        for row in 0..<2 {
+            grid.cell(atColumnIndex: 0, rowIndex: row).yPlacement = .top
+            // 按钮列由下面的约束对齐到输入框顶端
+            grid.cell(atColumnIndex: 1, rowIndex: row).yPlacement = .none
+        }
+        grid.row(at: 2).yPlacement = .center
+        grid.row(at: 3).yPlacement = .center
 
         topStack.orientation = .vertical
         topStack.alignment = .leading
-        topStack.spacing = 12
-        topStack.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 14, right: 16)
-        topStack.setViews([grid, lower], in: .top)
+        topStack.edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 16, right: 16)
+        topStack.setViews([grid], in: .top)
         topStack.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(topStack)
 
@@ -154,15 +162,39 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
             topStack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             topStack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             grid.trailingAnchor.constraint(equalTo: topStack.trailingAnchor, constant: -16),
-            lower.trailingAnchor.constraint(equalTo: topStack.trailingAnchor, constant: -16),
-            buttonsRow.trailingAnchor.constraint(equalTo: lower.trailingAnchor),
-            findInput.trailingAnchor.constraint(equalTo: grid.trailingAnchor),
+            findInput.trailingAnchor.constraint(equalTo: findColumn.trailingAnchor),
+            replaceInput.trailingAnchor.constraint(equalTo: replaceColumn.trailingAnchor),
+            // 按钮列的第一个按钮与输入框顶端对齐
+            findButtons.topAnchor.constraint(equalTo: findInput.topAnchor),
+            replaceButtons.topAnchor.constraint(equalTo: replaceInput.topAnchor),
             resultsBox.topAnchor.constraint(equalTo: topStack.bottomAnchor),
             resultsBox.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             resultsBox.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            root.widthAnchor.constraint(greaterThanOrEqualToConstant: 560),
+            root.widthAnchor.constraint(greaterThanOrEqualToConstant: 600),
         ])
         panel.contentView = root
+    }
+
+    private static func column(_ views: [NSView]) -> NSStackView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 5
+        return stack
+    }
+
+    private static func buttonColumn(_ buttons: [NSButton]) -> NSStackView {
+        let stack = NSStackView(views: buttons)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        for button in buttons { button.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
+        return stack
+    }
+
+    /// 按钮列宽：最长的按钮文字（各语言长短不同）加边距，不小于 140
+    private static func buttonColumnWidth(for buttons: [NSButton]) -> CGFloat {
+        ceil(max(140, (buttons.map(\.fittingSize.width).max() ?? 0) + 8))
     }
 
     private func buildResults() {
@@ -257,9 +289,6 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     }
 
     private func buildRegexMenu() {
-        regexMenuButton.controlSize = .small
-        regexMenuButton.font = .systemFont(ofSize: 12)
-        regexMenuButton.bezelStyle = .recessed
         regexMenuButton.toolTip = String(localized: "Insert a regular expression token")
         let menu = NSMenu()
         menu.addItem(withTitle: String(localized: "Insert Regex"), action: nil, keyEquivalent: "")
@@ -380,8 +409,8 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     }
 
     private func setStatus(_ text: String, isError: Bool = false) {
-        findInput.countLabel.stringValue = text
-        findInput.countLabel.textColor = isError ? .systemRed : .secondaryLabelColor
+        statusLabel.stringValue = text
+        statusLabel.textColor = isError ? .systemRed : .secondaryLabelColor
     }
 
     @objc private func mainWindowDidChange(_ notification: Notification) {
@@ -403,7 +432,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         dotAllButton.state = options.dotMatchesLineSeparators ? .on : .off
         dotAllButton.isEnabled = options.usesRegex
         wrapButton.state = state.wrapsAround ? .on : .off
-        scopeControl.selectedSegment = state.scope.rawValue
+        scopePopup.selectItem(withTag: state.scope.rawValue)
     }
 
     @objc private func stateDidChange(_ notification: Notification) {
@@ -456,12 +485,12 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
                                     dotMatchesLineSeparators: dotAllButton.state == .on)
     }
 
-    @objc private func scopeChanged(_ sender: NSSegmentedControl) {
-        let scope = FindScope(rawValue: sender.selectedSegment) ?? .document
+    @objc private func scopeChanged(_ sender: NSPopUpButton) {
+        let scope = FindScope(rawValue: sender.selectedTag()) ?? .document
         if scope == .selection, targetEditor?.captureFindScope() != true {
             // 没有选区就没法限定范围
             NSSound.beep()
-            sender.selectedSegment = state.scope.rawValue
+            sender.selectItem(withTag: state.scope.rawValue)
             return
         }
         state.scope = scope
@@ -538,9 +567,8 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
 
     // MARK: 查找、替换
 
-    @objc private func navigate(_ sender: NSSegmentedControl) {
-        find(forward: sender.selectedSegment == 1)
-    }
+    @objc private func findNextClicked(_ sender: Any?) { find(forward: true) }
+    @objc private func findPreviousClicked(_ sender: Any?) { find(forward: false) }
 
     /// 查找下一处 / 上一处。范围是「所有打开的文档」时，当前文档找完了接着找下一个文档
     func find(forward: Bool, in editor: EditorViewController? = nil) {
@@ -784,30 +812,9 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
 
     private static func label(_ title: String) -> NSTextField {
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 13)
-        label.alignment = .right
+        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        label.textColor = .secondaryLabelColor
         return label
-    }
-
-    private static func toggle(_ title: String, tip: String) -> NSButton {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.setButtonType(.pushOnPushOff)
-        button.bezelStyle = .recessed
-        button.showsBorderOnlyWhileMouseInside = false
-        button.controlSize = .small
-        button.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
-        button.toolTip = tip
-        button.setAccessibilityLabel(tip)
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 30).isActive = true
-        return button
-    }
-
-    private static func toggle(symbol: String, tip: String) -> NSButton {
-        let button = toggle("", tip: tip)
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
-        button.imagePosition = .imageOnly
-        button.symbolConfiguration = .init(pointSize: 11, weight: .medium)
-        return button
     }
 
     private static func button(_ title: String, _ target: AnyObject, _ action: Selector) -> NSButton {
@@ -869,10 +876,9 @@ final class FindResultsOutlineView: NSOutlineView {
 final class FindInputView: NSView {
     let textView = FindTextView()
     let historyButton: NSButton
-    let countLabel = NSTextField(labelWithString: "")
     private var isFocused = false { didSet { needsDisplay = true } }
 
-    init(placeholder: String, showsCount: Bool) {
+    init(placeholder: String) {
         let image = NSImage(systemSymbolName: "clock", accessibilityDescription: String(localized: "History")) ?? NSImage()
         historyButton = NSButton(image: image, target: nil, action: nil)
         super.init(frame: .zero)
@@ -909,13 +915,7 @@ final class FindInputView: NSView {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
 
-        countLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        countLabel.textColor = .secondaryLabelColor
-        countLabel.alignment = .right
-        countLabel.isHidden = !showsCount
-        countLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        for view in [historyButton, scroll, countLabel] as [NSView] {
+        for view in [historyButton, scroll] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -929,11 +929,7 @@ final class FindInputView: NSView {
             scroll.leadingAnchor.constraint(equalTo: historyButton.trailingAnchor, constant: 4),
             scroll.topAnchor.constraint(equalTo: topAnchor, constant: 1),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -1),
-            countLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
-            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            countLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: showsCount ? 56 : 0),
-            scroll.trailingAnchor.constraint(equalTo: showsCount ? countLabel.leadingAnchor : trailingAnchor,
-                                             constant: showsCount ? -6 : -4),
+            scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
         ])
     }
 
