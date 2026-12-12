@@ -629,6 +629,34 @@ final class EditorTextView: NSTextView {
         }
     }
 
+    // MARK: 拖入文件夹
+
+    /// 单文件窗口里拖进来的文件夹；项目窗口里不接管，照常处理
+    private func droppedFolders(_ info: NSDraggingInfo) -> [URL] {
+        guard window?.windowController is DocumentWindowController else { return [] }
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                                                      options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedFolders(sender).isEmpty ? super.draggingEntered(sender) : .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedFolders(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let folders = droppedFolders(sender)
+        guard !folders.isEmpty, let controller = window?.windowController as? DocumentWindowController else {
+            return super.performDragOperation(sender)
+        }
+        // 等拖放结束再换窗口
+        DispatchQueue.main.async { controller.openDroppedFolders(folders) }
+        return true
+    }
+
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if type == .string, let string = pboard.string(forType: .string), string.contains("\r") {
             insertText(string, replacementRange: rangeForUserTextChange)

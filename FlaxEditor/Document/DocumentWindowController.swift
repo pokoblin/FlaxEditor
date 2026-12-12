@@ -27,6 +27,20 @@ final class DocumentWindowController: NSWindowController {
         NSDocumentController.shared.newDocument(sender)
     }
 
+    /// 把文件夹拖进单文件窗口的编辑区：以这个文件夹打开项目窗口。
+    /// 当前文件就在文件夹里时转成项目窗口的标签，空白的未命名文档直接关掉，其他情况保留原窗口
+    func openDroppedFolders(_ folders: [URL]) {
+        folders.forEach { ProjectWindowController.open(folder: $0) }
+        guard let document = document as? Document else { return }
+        if let url = document.fileURL, let project = ProjectWindowController.project(containing: url) {
+            project.show(document)
+            document.removeWindowController(self)
+            window?.close()
+        } else if document.fileURL == nil, !document.isDocumentEdited, document.textStorage.length == 0 {
+            document.close()
+        }
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
