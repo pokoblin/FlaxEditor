@@ -171,6 +171,9 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
             // 按钮列的第一个按钮与输入框顶端对齐
             findButtons.topAnchor.constraint(equalTo: findInput.topAnchor),
             replaceButtons.topAnchor.constraint(equalTo: replaceInput.topAnchor),
+            // 输入框与右侧按钮组一样高
+            findInput.bottomAnchor.constraint(equalTo: findButtons.bottomAnchor),
+            replaceInput.bottomAnchor.constraint(equalTo: replaceButtons.bottomAnchor),
             resultsBox.topAnchor.constraint(equalTo: topStack.bottomAnchor),
             resultsBox.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             resultsBox.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -923,7 +926,7 @@ final class FindInputView: NSView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 48),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 48),
             widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
             historyButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             historyButton.topAnchor.constraint(equalTo: topAnchor, constant: 6),
