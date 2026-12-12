@@ -10,7 +10,7 @@
   <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <b>Français</b> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-![Fenêtre de projet avec l’arborescence, les onglets et l’aperçu Markdown](docs/screenshots/markdown-preview.png)
+![Fenêtre de projet avec le thème Tokyo Night : arborescence, onglets et coloration tree-sitter d’un fichier Swift](docs/screenshots/project.png)
 
 FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouvre un fichier seul ou un dossier entier, colore 39 langages (dont 16 avec tree-sitter), affiche un aperçu du Markdown et l’exporte en PDF, et met chaque commande à portée d’un raccourci. Pas d’Electron, pas de plugins, pas de services en arrière-plan.
 
@@ -21,7 +21,8 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - **Curseurs multiples** et sélection en colonne, extraits de code, complétion de mots, repli du code.
 - **Aperçu Markdown** à côté de l’éditeur, défilement synchronisé et export PDF.
 - **Projets** : arborescence, onglets, ouverture rapide ⌘P, recherche dans le dossier, structure.
-- **Outils de traitement par lot** : remplacement multiple, Tout rechercher, opérations sur les lignes et transformations de texte.
+- **Fenêtre Rechercher et remplacer** : expressions régulières avec groupes nommés et changement de casse, dans tous les documents ouverts, résultats regroupés par fichier.
+- **Outils de traitement par lot** : Remplacement multiple, opérations sur les lignes et transformations de texte.
 - **Quittez à tout moment.** ⌘Q ne demande jamais d’enregistrer ; au lancement suivant, chaque fenêtre, onglet et modification non enregistrée est restauré.
 - **16 thèmes**, thèmes JSON personnalisés et une interface en 11 langues.
 
@@ -29,7 +30,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ### Édition
 
-![Neuf curseurs sur chaque occurrence d’un mot](docs/screenshots/multi-cursor.png)
+![Cinq curseurs, un sur chaque occurrence d’un mot](docs/screenshots/multi-cursor.png)
 
 - Curseurs multiples : ⌘D sélectionne l’occurrence suivante, ⌃⌘G toutes les occurrences, ⌃⇧↑ / ⌃⇧↓ ajoutent un curseur au-dessus ou en dessous, ⌥-glisser crée une sélection en colonne, ⇧⌘L divise la sélection en lignes
 - Correspondance des parenthèses, fermeture automatique des paires, indentation intelligente selon le langage, repli du code
@@ -51,6 +52,8 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ### Aperçu Markdown et export PDF
 
+![Un README à côté de son aperçu en direct, avec un tableau, un diagramme Mermaid, des maths et une liste de tâches](docs/screenshots/markdown-preview.png)
+
 - ⇧⌘V fait passer un fichier Markdown par trois modes : éditeur seul, éditeur et aperçu côte à côte, aperçu seul
 - Markdown à la GitHub : tableaux, listes de tâches, texte barré, alertes et liens nus ; les blocs de code utilisent la coloration tree-sitter et les couleurs du thème de l’éditeur
 - Mise à jour pendant la frappe, en ne remplaçant que les blocs modifiés ; l’éditeur et l’aperçu défilent ensemble
@@ -61,6 +64,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 ### Projets et onglets
 
 - Ouvrez un dossier pour obtenir une arborescence qui suit les changements sur le disque, la structure du fichier courant et la recherche dans le dossier (⇧⌘F), modifications non enregistrées comprises
+- Déposez un dossier sur une fenêtre d’édition pour l’ouvrir comme projet
 - L’ouverture rapide ⌘P trouve les fichiers par correspondance approximative ; hors d’une fenêtre de projet, elle cherche parmi les onglets ouverts
 - Onglets avec mode aperçu, passage à l’onglet récemment utilisé (⌃Tab) et réouverture des onglets fermés (⇧⌘T)
 - Chaque projet retient ses onglets et la position des curseurs
@@ -68,17 +72,17 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ### Palette de commandes
 
-![Palette de commandes recherchant les commandes de lignes, avec leurs raccourcis](docs/screenshots/command-palette.png)
-
 - ⇧⌘P liste toutes les commandes des menus avec leur raccourci ; tapez quelques lettres pour exécuter n’importe laquelle
 - Aller au symbole (⌃6) et Aller à la ligne (⌘L, accepte aussi `ligne:colonne`)
 
 ### Rechercher et remplacer
 
-![Panneau Remplacement multiple avec une liste de règles et le nombre de correspondances par règle](docs/screenshots/multiple-replace.png)
+![Fenêtre Rechercher et remplacer qui cherche dans tous les documents ouverts, avec les résultats de Tout rechercher regroupés par fichier](docs/screenshots/find-replace.png)
 
-- Expressions régulières avec groupes de capture `$1`, options de casse et de mot entier, nombre de correspondances en direct, recherche dans la sélection
-- Tout rechercher (⌥⌘G) liste chaque correspondance avec sa ligne et son contexte ; Sélectionner toutes les correspondances les transforme en curseurs multiples
+- Une fenêtre flottante Rechercher et remplacer (⌘F, ⌥⌘F) avec des champs multilignes, l’historique des recherches et des remplacements, et le nombre de correspondances mis à jour pendant la frappe
+- Recherche dans le document actuel, la sélection ou tous les documents ouverts
+- Expressions régulières avec groupes nommés ; le remplacement accepte `$1`, `${name}`, ainsi que `\U` `\L` `\E` et `\u` `\l` pour changer la casse ; un menu Insérer une regex et une référence de syntaxe intégrée dans votre langue
+- Tout rechercher (⌥⌘G) liste chaque correspondance, regroupée par document ; cliquez ou utilisez ↑↓ pour y aller, et ⌘↩ remplace uniquement le résultat sélectionné ; Sélectionner toutes les correspondances les transforme en curseurs multiples
 - Remplacement multiple (⌥⇧⌘F) applique une liste ordonnée de règles en une seule annulation, affiche les correspondances de chaque règle et signale les motifs invalides ; enregistrez des jeux de règles nommés, importez-les et exportez-les
 
 ### Outils de texte
@@ -194,6 +198,9 @@ Chaque raccourci peut être modifié dans **Réglages › Raccourcis**.
 
 ## Nouveautés
 
+- **1.7.0** Une fenêtre Rechercher et remplacer qui cherche dans tous les documents ouverts, avec groupes nommés et changement de casse dans le remplacement, un historique et une référence des expressions régulières intégrée ; déposez un dossier sur une fenêtre d’édition pour l’ouvrir comme projet
+- **1.6.0** Coloration syntaxique incrémentale pendant la frappe, recherche en arrière-plan, et rechargement automatique des fichiers modifiés par d’autres apps
+- **1.5.0** Éditeur partagé, comparaison côte à côte, historique des versions, synchronisation iCloud Drive, défilement collant, Mermaid et maths dans l’aperçu Markdown
 - **1.4.0** Sept nouvelles langues d’interface : coréen, français, allemand, espagnol, italien, portugais (Brésil) et russe
 - **1.3.0** Barre d’outils de l’aperçu pour les polices et le zoom ; l’export PDF la suit
 - **1.2.0** Export du Markdown en PDF avec signets des titres, numéros de page et polices personnalisées
@@ -201,10 +208,6 @@ Chaque raccourci peut être modifié dans **Réglages › Raccourcis**.
 - **1.0.2** Hors des fenêtres de projet, l’ouverture rapide ⌘P cherche parmi les onglets ouverts
 - **1.0.1** Raccourcis macOS standard : Nouvel onglet, Nouvelle fenêtre, Tout enregistrer, Imprimer, déplacement par sous-mot et plus
 - **1.0.0** Première version stable
-
-### Feuille de route
-
-- [ ] Éditeurs partagés
 
 ## Compiler depuis les sources
 
@@ -226,7 +229,7 @@ Le projet utilise des groupes synchronisés avec les dossiers : un nouveau fichi
 | `FlaxEditor/App` | Délégué de l’app, menu principal, palette de commandes (code uniquement, sans storyboard) |
 | `FlaxEditor/Document` | NSDocument et fenêtres à fichier unique |
 | `FlaxEditor/Editor` | Vue de texte, marge et repli, barre d’état, coloration, aperçu Markdown et export PDF |
-| `FlaxEditor/Find` | Barre de recherche, résultats de Tout rechercher, panneau Remplacement multiple |
+| `FlaxEditor/Find` | Fenêtre Rechercher et remplacer, résultats de Tout rechercher, référence des expressions régulières, panneau Remplacement multiple |
 | `FlaxEditor/Project` | Fenêtre de projet : arborescence, onglets, ouverture rapide, recherche dans le dossier |
 | `FlaxEditor/Settings` | Fenêtre et panneaux des Réglages |
 | `Packages/EditorCore` | Paquet Swift indépendant de l’interface, avec tests unitaires : définitions de syntaxe et requêtes tree-sitter, thèmes, opérations sur les lignes, curseurs multiples, extraits, complétion, remplacement multiple, transformations de texte, Markdown vers HTML |

@@ -10,7 +10,7 @@
   <a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-![Projektfenster mit Dateibaum, Tabs und Markdown-Vorschau](docs/screenshots/markdown-preview.png)
+![Projektfenster im Theme Tokyo Night: Dateibaum, Tabs und tree-sitter-Hervorhebung einer Swift-Datei](docs/screenshots/project.png)
 
 FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffnet einzelne Dateien oder ganze Ordner, hebt 39 Sprachen hervor (16 davon mit tree-sitter), zeigt eine Markdown-Vorschau an und exportiert sie als PDF – und jeder Befehl ist nur einen Tastendruck entfernt. Kein Electron, keine Plug-ins, keine Hintergrunddienste.
 
@@ -21,7 +21,8 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 - **Mehrere Cursor** und Spaltenauswahl, Snippets, Wortvervollständigung, Code-Faltung.
 - **Markdown-Vorschau** neben dem Editor, synchrones Scrollen und PDF-Export.
 - **Projekte**: Dateibaum, Tabs, Schnell öffnen mit ⌘P, Suche im Ordner, Gliederung.
-- **Werkzeuge für viel Text**: Mehrfach ersetzen, Alle suchen, Zeilenoperationen und Textumwandlungen.
+- **Fenster „Suchen und Ersetzen“**: reguläre Ausdrücke mit benannten Gruppen und Groß-/Kleinschreibung beim Ersetzen, in allen geöffneten Dokumenten, Ergebnisse nach Datei gruppiert.
+- **Stapelwerkzeuge für Text**: Mehrfach ersetzen, Zeilenbefehle und Textumwandlungen.
 - **Jederzeit beenden.** ⌘Q fragt nie nach dem Sichern; beim nächsten Start sind alle Fenster, Tabs und ungesicherten Änderungen wieder da.
 - **16 Themes**, eigene JSON-Themes und eine Oberfläche in 11 Sprachen.
 
@@ -29,7 +30,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 
 ### Bearbeiten
 
-![Neun Cursor auf jedem Vorkommen eines Worts](docs/screenshots/multi-cursor.png)
+![Fünf Cursor, einer auf jedem Vorkommen eines Worts](docs/screenshots/multi-cursor.png)
 
 - Mehrere Cursor: ⌘D wählt das nächste Vorkommen, ⌃⌘G alle Vorkommen, ⌃⇧↑ / ⌃⇧↓ fügen einen Cursor darüber oder darunter hinzu, ⌥-Ziehen erstellt eine Spaltenauswahl, ⇧⌘L teilt die Auswahl in Zeilen auf
 - Klammerpaare hervorheben, Paare automatisch schließen, sprachabhängiges intelligentes Einrücken und Code-Faltung
@@ -51,6 +52,8 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 
 ### Markdown-Vorschau und PDF-Export
 
+![Eine README neben ihrer Live-Vorschau, mit Tabelle, Mermaid-Diagramm, Formel und Aufgabenliste](docs/screenshots/markdown-preview.png)
+
 - ⇧⌘V schaltet eine Markdown-Datei zwischen nur Editor, Editor und Vorschau nebeneinander und nur Vorschau um
 - Markdown im GitHub-Stil: Tabellen, Aufgabenlisten, Durchstreichen, Hinweisblöcke und nackte Links; Codeblöcke nutzen die tree-sitter-Hervorhebung und die Theme-Farben des Editors
 - Aktualisiert sich beim Tippen und ersetzt nur geänderte Blöcke; Editor und Vorschau scrollen gemeinsam
@@ -61,6 +64,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 ### Projekte und Tabs
 
 - Öffne einen Ordner und erhalte einen Dateibaum, der Änderungen auf der Festplatte folgt, eine Gliederung der aktuellen Datei und die Suche im Ordner (⇧⌘F), inklusive ungesicherter Änderungen
+- Einen Ordner auf ein Editorfenster ziehen, um ihn als Projekt zu öffnen
 - Schnell öffnen mit ⌘P findet Dateien per unscharfer Suche; außerhalb eines Projektfensters durchsucht es die offenen Tabs
 - Tabs mit Vorschaumodus, Wechsel nach zuletzt verwendet (⌃Tab) und Wiederöffnen geschlossener Tabs (⇧⌘T)
 - Jedes Projekt merkt sich seine Tabs und Cursorpositionen
@@ -68,17 +72,17 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 
 ### Befehlspalette
 
-![Befehlspalette mit Zeilenbefehlen und ihren Kurzbefehlen](docs/screenshots/command-palette.png)
-
 - ⇧⌘P listet alle Menübefehle mit ihren Kurzbefehlen; ein paar Buchstaben genügen, um jeden davon auszuführen
 - Gehe zu Symbol (⌃6) und Gehe zu Zeile (⌘L, auch `Zeile:Spalte`)
 
 ### Suchen und Ersetzen
 
-![Fenster „Mehrfach ersetzen“ mit Regelliste und Trefferzahl pro Regel](docs/screenshots/multiple-replace.png)
+![Fenster „Suchen und Ersetzen“, das alle geöffneten Dokumente durchsucht, mit den Ergebnissen von „Alle suchen“ nach Datei gruppiert](docs/screenshots/find-replace.png)
 
-- Reguläre Ausdrücke mit Gruppen `$1`, Optionen für Groß-/Kleinschreibung und ganze Wörter, Trefferzahl live, Suche in der Auswahl
-- Alle suchen (⌥⌘G) listet jeden Treffer mit Zeile und Kontext; Alle Treffer auswählen macht daraus mehrere Cursor
+- Ein schwebendes Fenster „Suchen und Ersetzen“ (⌘F, ⌥⌘F) mit mehrzeiligen Feldern, Verlauf für Suchen und Ersetzen und einer Trefferzahl, die sich beim Tippen aktualisiert
+- Suche im aktuellen Dokument, in der Auswahl oder in allen geöffneten Dokumenten
+- Reguläre Ausdrücke mit benannten Gruppen; der Ersetzungstext kennt `$1`, `${name}` sowie `\U` `\L` `\E` und `\u` `\l` für Groß-/Kleinschreibung; ein Menü „Regex einfügen“ und eine eingebaute Syntaxreferenz in Ihrer Sprache
+- „Alle suchen“ (⌥⌘G) listet jeden Treffer nach Dokument gruppiert; per Klick oder ↑↓ springen, ⌘↩ ersetzt nur das ausgewählte Ergebnis; „Alle Treffer auswählen“ macht daraus mehrere Cursor
 - Mehrfach ersetzen (⌥⇧⌘F) wendet eine geordnete Liste von Regeln in einem Widerrufschritt an, zeigt die Treffer pro Regel und markiert ungültige Muster; Regelsätze lassen sich benennen, importieren und exportieren
 
 ### Textwerkzeuge
@@ -194,6 +198,9 @@ Jeder Kurzbefehl lässt sich in **Einstellungen › Kurzbefehle** ändern.
 
 ## Neuerungen
 
+- **1.7.0** Ein Fenster „Suchen und Ersetzen“, das alle geöffneten Dokumente durchsucht, mit benannten Gruppen und Groß-/Kleinschreibung beim Ersetzen, Verlauf und eingebauter Regex-Referenz; einen Ordner auf ein Editorfenster ziehen öffnet ihn als Projekt
+- **1.6.0** Inkrementelle Syntaxhervorhebung beim Tippen, Suche im Hintergrund, und von anderen Apps geänderte Dateien werden automatisch neu geladen
+- **1.5.0** Geteilter Editor, Vergleich nebeneinander, Versionsverlauf, Synchronisierung über iCloud Drive, Sticky Scroll, Mermaid und Formeln in der Markdown-Vorschau
 - **1.4.0** Sieben weitere Sprachen für die Oberfläche: Koreanisch, Französisch, Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien) und Russisch
 - **1.3.0** Symbolleiste der Vorschau für Schriften und Zoom; der PDF-Export folgt ihr
 - **1.2.0** Markdown als PDF exportieren, mit Lesezeichen für Überschriften, Seitenzahlen und eigenen Schriften
@@ -201,10 +208,6 @@ Jeder Kurzbefehl lässt sich in **Einstellungen › Kurzbefehle** ändern.
 - **1.0.2** Außerhalb von Projektfenstern durchsucht Schnell öffnen (⌘P) die offenen Tabs
 - **1.0.1** Standard-Kurzbefehle von macOS: Neuer Tab, Neues Fenster, Alle sichern, Drucken, Bewegen nach Teilwörtern und mehr
 - **1.0.0** Erste stabile Version
-
-### Roadmap
-
-- [ ] Geteilte Editoren
 
 ## Aus dem Quellcode bauen
 
@@ -226,7 +229,7 @@ Das Projekt nutzt mit Ordnern synchronisierte Gruppen, neue Quelldateien erforde
 | `FlaxEditor/App` | App-Delegate, Hauptmenü, Befehlspalette (nur Code, keine Storyboards) |
 | `FlaxEditor/Document` | NSDocument und Fenster für einzelne Dateien |
 | `FlaxEditor/Editor` | Textansicht, Randspalte und Faltung, Statusleiste, Hervorhebung, Markdown-Vorschau und PDF-Export |
-| `FlaxEditor/Find` | Suchleiste, Ergebnisse von Alle suchen, Fenster „Mehrfach ersetzen“ |
+| `FlaxEditor/Find` | Fenster „Suchen und Ersetzen“, Ergebnisse von „Alle suchen“, Regex-Referenz, Fenster „Mehrfach ersetzen“ |
 | `FlaxEditor/Project` | Projektfenster: Dateibaum, Tabs, Schnell öffnen, Suche im Ordner |
 | `FlaxEditor/Settings` | Einstellungsfenster und -bereiche |
 | `Packages/EditorCore` | Von der Oberfläche unabhängiges Swift-Paket mit Unit-Tests: Syntaxdefinitionen und tree-sitter-Abfragen, Themes, Zeilenoperationen, mehrere Cursor, Snippets, Vervollständigung, Mehrfach ersetzen, Textumwandlungen, Markdown zu HTML |

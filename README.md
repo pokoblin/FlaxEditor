@@ -10,7 +10,7 @@
   <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.ru.md">Русский</a>
 </p>
 
-![Project window with the file tree, tabs and Markdown preview](docs/screenshots/markdown-preview.png)
+![Project window in the Tokyo Night theme: file tree, tabs and tree-sitter highlighting of a Swift file](docs/screenshots/project.png)
 
 FlaxEditor is a small, fast editor for code and plain text. It opens single files or whole folders, highlights 39 languages (16 of them with tree-sitter), previews Markdown and exports it as PDF, and keeps every command a keystroke away. No Electron, no plugins, no background services.
 
@@ -21,7 +21,8 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - **Multiple cursors** and column selection, snippets, word completion, code folding.
 - **Markdown preview** side by side with the editor, scroll sync, and PDF export.
 - **Projects**: file tree, tabs, ⌘P Quick Open, search across the folder, outline.
-- **Batch text tools**: Multiple Replace, Find All, line operations and text transforms.
+- **Find and Replace window**: regular expressions with named groups and case conversion, across all open documents, with results grouped by file.
+- **Batch text tools**: Multiple Replace, line operations and text transforms.
 - **Quit any time.** ⌘Q never asks to save; the next launch restores every window, tab and unsaved change.
 - **16 themes**, custom JSON themes, and an interface in 11 languages.
 
@@ -29,7 +30,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ### Editing
 
-![Nine cursors on every occurrence of a word](docs/screenshots/multi-cursor.png)
+![Five cursors, one on every occurrence of a word](docs/screenshots/multi-cursor.png)
 
 - Multiple cursors: ⌘D selects the next occurrence, ⌃⌘G all occurrences, ⌃⇧↑ / ⌃⇧↓ add a cursor above or below, ⌥-drag makes a column selection, ⇧⌘L splits a selection into lines
 - Bracket matching, auto-closing pairs, language-aware smart indentation and code folding
@@ -51,6 +52,8 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ### Markdown preview and PDF export
 
+![A README beside its live preview, with a table, a Mermaid diagram, math and a task list](docs/screenshots/markdown-preview.png)
+
 - ⇧⌘V cycles a Markdown file through editor only, editor and preview side by side, and preview only
 - GitHub-flavored Markdown: tables, task lists, strikethrough, alerts and bare links; code blocks use the editor's tree-sitter highlighting and theme colors
 - Updates as you type, replacing only the blocks that changed; the editor and the preview scroll together
@@ -60,7 +63,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ### Projects and tabs
 
-- Open a folder to get a file tree that follows changes on disk, an outline of the current file and search across the folder (⇧⌘F), including unsaved edits
+- Open a folder, or drop one onto an editor window, to get a file tree that follows changes on disk, an outline of the current file and search across the folder (⇧⌘F), including unsaved edits
 - ⌘P Quick Open finds files by fuzzy match; outside a project window it searches the open tabs
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and reopening closed tabs (⇧⌘T)
 - Each project remembers its tabs and cursor positions
@@ -68,17 +71,17 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ### Command palette
 
-![Command palette searching line commands, with their shortcuts](docs/screenshots/command-palette.png)
-
 - ⇧⌘P lists every menu command with its shortcut; type a few letters to run any of them
 - Go to Symbol (⌃6) and Go to Line (⌘L, also `line:column`)
 
 ### Find and replace
 
-![Multiple Replace panel with a rule list and per-rule match counts](docs/screenshots/multiple-replace.png)
+![Find and Replace window searching all open documents, with Find All results grouped by file](docs/screenshots/find-replace.png)
 
-- Regular expressions with `$1` capture groups, case and whole-word options, live match count, search within the selection
-- Find All (⌥⌘G) lists every match with its line and context; Select All Matches turns them into multiple cursors
+- A floating Find and Replace window (⌘F, ⌥⌘F) with multi-line fields, find and replace history, and a live match count as you type
+- Search the current document, the selection, or every open document
+- Regular expressions with named groups; the replacement takes `$1`, `${name}`, `\U` `\L` `\E` and `\u` `\l` for case conversion; an Insert Regex menu and a built-in syntax reference in your language
+- Find All (⌥⌘G) lists every match grouped by document; click or use ↑↓ to jump, and ⌘↩ replaces only the selected result; Select All Matches turns them into multiple cursors
 - Multiple Replace (⌥⇧⌘F) runs an ordered list of rules in one undo step, shows matches per rule and marks invalid patterns; save rule sets by name, import and export them
 
 ### Text tools
@@ -194,6 +197,9 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 
 ## What's new
 
+- **1.7.0** A Find and Replace window that searches all open documents, with named groups and case conversion in replacements, history, and a built-in regular expression reference; drop a folder onto an editor window to open it as a project
+- **1.6.0** Incremental syntax highlighting while typing, find in the background, and files changed by other apps reload automatically
+- **1.5.0** Split editor, side-by-side diff, version history, iCloud Drive sync, sticky scroll, Mermaid and math in the Markdown preview
 - **1.4.0** Seven more interface languages: Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian
 - **1.3.0** Preview toolbar for fonts and zoom; PDF export follows it
 - **1.2.0** Export Markdown as PDF with heading bookmarks, page numbers and custom fonts
@@ -201,10 +207,6 @@ Every shortcut can be changed in **Settings › Shortcuts**.
 - **1.0.2** ⌘P Quick Open searches the open tabs outside project windows
 - **1.0.1** Standard macOS shortcuts: New Tab, New Window, Save All, Print, subword movement and more
 - **1.0.0** First stable release
-
-### Roadmap
-
-- [ ] Split editors
 
 ## Build from source
 
@@ -226,7 +228,7 @@ The project uses folder-synchronized groups, so new source files need no project
 | `FlaxEditor/App` | App delegate, main menu, command palette (code only, no storyboards) |
 | `FlaxEditor/Document` | NSDocument and single-file windows |
 | `FlaxEditor/Editor` | Text view, gutter and folding, status bar, highlighting, Markdown preview and PDF export |
-| `FlaxEditor/Find` | Find bar, Find All results, Multiple Replace panel |
+| `FlaxEditor/Find` | Find and Replace window, Find All results, regular expression reference, Multiple Replace panel |
 | `FlaxEditor/Project` | Project window: file tree, tabs, Quick Open, folder search |
 | `FlaxEditor/Settings` | Settings window and panes |
 | `Packages/EditorCore` | UI-independent Swift package with unit tests: syntax definitions and tree-sitter queries, themes, line operations, multiple cursors, snippets, completion, Multiple Replace, text transforms, Markdown to HTML |
