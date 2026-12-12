@@ -54,6 +54,7 @@ final class EditorSettings {
             Key.fontWeight: FontWeight.defaultValue,
             Key.wrapsLines: true,
             Key.showsLineNumbers: true,
+            Key.showsGitChanges: false,
             Key.tabWidth: 4,
             Key.lineHeight: 1.0,
             Key.insertsSpaces: true,
@@ -101,6 +102,7 @@ final class EditorSettings {
         static let completionInStringsAndComments = "completionInStringsAndComments"
         static let wrapsLines = "wrapsLines"
         static let showsLineNumbers = "showsLineNumbers"
+        static let showsGitChanges = "showsGitChanges"
         static let tabWidth = "tabWidth"
         static let lineHeight = "lineHeight"
         static let insertsSpaces = "insertsSpaces"
@@ -280,6 +282,12 @@ final class EditorSettings {
     var showsLineNumbers: Bool {
         get { defaults.bool(forKey: Key.showsLineNumbers) }
         set { defaults.set(newValue, forKey: Key.showsLineNumbers); notify() }
+    }
+
+    /// 行号栏里标出和 Git 上次提交相比改动的行
+    var showsGitChanges: Bool {
+        get { defaults.bool(forKey: Key.showsGitChanges) }
+        set { defaults.set(newValue, forKey: Key.showsGitChanges); notify() }
     }
 
     /// 重排段落的宽度（显示列数）

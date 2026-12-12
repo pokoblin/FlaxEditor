@@ -39,6 +39,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 状态栏里「N 处相同」
     private var selectionInstanceCount: (value: Int, truncated: Bool)?
     private(set) var folding: FoldingController!
+    /// 行号栏的 Git 改动标记
+    private(set) var gitGutter: GitGutterController!
     /// 粘性滚动：顶部固定的函数、类型、标题
     private(set) var stickyScroll: StickyScrollView!
     /// 能固定在顶部的块（折叠块或大纲变化时重算）
@@ -226,8 +228,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter.textDidReload()
         statusBar.update(syntax: document.syntax)
 
+        gitGutter = GitGutterController(document: document)
+        gitGutter.onChange = { [weak self] marks in self?.lineNumberView.gitMarks = marks }
+        center.addObserver(self, selector: #selector(documentFileURLDidChange(_:)), name: .documentFileURLDidChange, object: document)
+
         rebuildLineIndex()
         applySettings()
+        gitGutter.reloadBaseline()
         updateStatus()
         scheduleStatistics()
         updateMarkdownPreview()
@@ -343,6 +350,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView.textColor = theme.lineNumber
         lineNumberView.currentTextColor = theme.currentLineNumber
         lineNumberView.backgroundColor = theme.background
+        lineNumberView.showsGitColumn = settings.showsGitChanges
+        lineNumberView.gitColors = (theme.gitAdded, theme.gitModified, theme.gitDeleted)
         scrollView.rulersVisible = settings.showsLineNumbers
 
         folding.lineHeightMultiple = CGFloat(settings.lineHeight)
@@ -385,6 +394,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         applySettings()
         selectionInstances.settingsDidChange()
         highlighter.treeSitterSettingDidChange()
+        gitGutter.settingsOrFileDidChange()
         scheduleStatistics()
         markdownPreview?.settingsDidChange()
         updateStickyScroll()
@@ -397,6 +407,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         folding.reset()
         applySettings()
         highlighter.textDidReload()
+        gitGutter.reloadBaseline()
         markdownPreview?.setText(self.document.textStorage.string, immediately: true)
         updateNotice()
         // 别的程序改了文件后重新读入：留在原来的位置
@@ -404,6 +415,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             positionBeforeReload = nil
             applyRestoration(selection: position.selection, scrollOrigin: position.scrollOrigin)
         }
+    }
+
+    @objc private func documentFileURLDidChange(_ notification: Notification) {
+        gitGutter.settingsOrFileDidChange()
     }
 
     @objc private func documentWillReloadFromDisk(_ notification: Notification) {
@@ -441,6 +456,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter.textDidChange(editedRange: storage.editedRange, changeInLength: storage.changeInLength)
         completion.textDidChange()
         selectionInstances.textDidChange()
+        gitGutter.textDidChange()
         markdownPreview?.setText(storage.string, immediately: false)
         // 改到首行（如新文档里写下 #!）时重新识别语言
         let firstLineEnd = lineIndex.count > 1 ? lineIndex.start(ofLine: 1) : Int.max

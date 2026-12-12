@@ -21,7 +21,8 @@ public struct ThemeFile: Codable, Equatable, Sendable {
     }
 
     /// 界面颜色键（顺序即设置里的显示顺序）
-    public static let interfaceKeys = ["background", "text", "selection", "currentLine", "lineNumber", "currentLineNumber", "findHighlight", "invisibles", "bracketHighlight", "selectionInstance"]
+    public static let interfaceKeys = ["background", "text", "selection", "currentLine", "lineNumber", "currentLineNumber", "findHighlight", "invisibles", "bracketHighlight", "selectionInstance",
+                                       "gitAdded", "gitModified", "gitDeleted"]
     /// 语法颜色键（与 TokenKind 的 rawValue 一致）
     public static var syntaxKeys: [String] { TokenKind.allCases.map(\.rawValue) }
     public static var allKeys: [String] { interfaceKeys + syntaxKeys }

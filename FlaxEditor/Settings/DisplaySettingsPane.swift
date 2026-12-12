@@ -61,6 +61,7 @@ final class DisplaySettingsPane: SettingsPane {
             ("", column([
                 checkbox(String(localized: "Wrap Lines"), \.wrapsLines),
                 checkbox(String(localized: "Show Line Numbers"), \.showsLineNumbers),
+                checkbox(String(localized: "Show Git changes next to line numbers"), \.showsGitChanges),
                 checkbox(String(localized: "Highlight Current Line"), \.highlightsCurrentLine),
                 checkbox(String(localized: "Show invisibles (space ·, tab →, line break ¬)"), \.showsInvisibles),
                 checkbox(String(localized: "Show Indent Guides"), \.showsIndentGuides),

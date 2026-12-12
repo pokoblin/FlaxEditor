@@ -25,6 +25,16 @@ final class LineNumberRulerView: NSRulerView {
     }
     static let foldColumnWidth: CGFloat = 12
 
+    /// Git 改动标记：开启时行号栏最左侧多出一窄条
+    var showsGitColumn = false {
+        didSet { if showsGitColumn != oldValue { updateThickness(); needsDisplay = true } }
+    }
+    var gitMarks: GitGutterMarks? { didSet { if gitMarks != oldValue { needsDisplay = true } } }
+    var gitColors = (added: NSColor.systemGreen, modified: NSColor.systemBlue, deleted: NSColor.systemRed) {
+        didSet { needsDisplay = true }
+    }
+    static let gitColumnWidth: CGFloat = 4
+
     init(textView: NSTextView, scrollView: NSScrollView) {
         super.init(scrollView: scrollView, orientation: .verticalRuler)
         clientView = textView
@@ -41,7 +51,8 @@ final class LineNumberRulerView: NSRulerView {
     private func updateThickness() {
         let digits = max(3, String(lineIndex.count).count)
         let digitWidth = ("8" as NSString).size(withAttributes: [.font: font]).width
-        let thickness = ceil(digitWidth * CGFloat(digits) + 14 + (folding == nil ? 0 : Self.foldColumnWidth))
+        let thickness = ceil(digitWidth * CGFloat(digits) + 14 + (folding == nil ? 0 : Self.foldColumnWidth)
+                             + (showsGitColumn ? Self.gitColumnWidth : 0))
         if abs(ruleThickness - thickness) > 0.5 { ruleThickness = thickness }
     }
 
@@ -86,6 +97,11 @@ final class LineNumberRulerView: NSRulerView {
             let y = convert(NSPoint(x: 0, y: fragment.minY + textView.textContainerOrigin.y), from: textView).y
             if y > bounds.maxY { break }
 
+            if showsGitColumn, let gitMarks {
+                drawGitMarks(gitMarks, line: line, lineStart: start, top: y, firstFragment: fragment,
+                             layoutManager: layoutManager, textView: textView)
+            }
+
             let label = String(line + 1) as NSString
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
@@ -104,6 +120,49 @@ final class LineNumberRulerView: NSRulerView {
             }
             line += 1
         }
+    }
+
+    /// 一行的 Git 标记：新增 / 修改画竖条（自动换行的行占满各段），删除画在行与行之间的小三角。
+    /// 折叠起来的块在首行画里面最显眼的一种。
+    private func drawGitMarks(_ marks: GitGutterMarks, line: Int, lineStart: Int, top: CGFloat, firstFragment: NSRect,
+                              layoutManager: NSLayoutManager, textView: NSTextView) {
+        // 这一行最后一个字符所在的那段决定竖条的下沿
+        var bottom = top + firstFragment.height
+        let length = textView.textStorage?.length ?? 0
+        let nextStart = line + 1 < lineIndex.count ? lineIndex.start(ofLine: line + 1) : length
+        if nextStart - 1 > lineStart, nextStart - 1 < length {
+            let last = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: nextStart - 1),
+                                                      effectiveRange: nil)
+            bottom = max(bottom, top + (last.maxY - firstFragment.minY))
+        }
+
+        var kind = marks.kind(ofLine: line)
+        var deletedInside = false
+        if let folding, folding.isFolded(headerStart: lineStart), let fold = folding.hiddenRange(containing: nextStart) {
+            let lastHidden = lineIndex.line(at: NSMaxRange(fold))
+            if lastHidden > line, let inside = marks.strongestKind(in: (line + 1)...lastHidden) {
+                if inside == .deleted { deletedInside = true } else if kind == nil || inside == .modified { kind = inside }
+            }
+        }
+        if let kind, kind != .deleted {
+            (kind == .added ? gitColors.added : gitColors.modified).setFill()
+            NSRect(x: 1, y: top, width: 3, height: max(2, bottom - top)).fill()
+        }
+        if marks.deletions.contains(line), kind != .modified { drawDeletionMarker(at: top) }
+        // 删在折叠起来的块里，或删在文件末尾（最后一行后面没有换行）：画在这一行下沿
+        if (deletedInside && kind == nil) || (line == lineIndex.count - 1 && marks.deletions.contains(line + 1)) {
+            drawDeletionMarker(at: bottom)
+        }
+    }
+
+    private func drawDeletionMarker(at y: CGFloat) {
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: 0, y: y - 3.5))
+        path.line(to: NSPoint(x: 5, y: y))
+        path.line(to: NSPoint(x: 0, y: y + 3.5))
+        path.close()
+        gitColors.deleted.setFill()
+        path.fill()
     }
 
     /// 折叠三角：展开时向下，折叠后向右

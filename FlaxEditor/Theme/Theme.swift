@@ -21,6 +21,10 @@ struct Theme {
     let bracketHighlight: NSColor
     /// 与选中文本相同的其他文本的底色
     let selectionInstance: NSColor
+    /// 行号栏的 Git 改动标记：新增、修改、删除
+    let gitAdded: NSColor
+    let gitModified: NSColor
+    let gitDeleted: NSColor
     // 语法色
     let keyword: NSColor
     let string: NSColor
@@ -58,6 +62,7 @@ struct Theme {
         invisibles: .quaternaryLabelColor,
         bracketHighlight: .textColor,
         selectionInstance: .selectedTextBackgroundColor,
+        gitAdded: .systemGreen, gitModified: .systemBlue, gitDeleted: .systemRed,
         keyword: .systemPink, string: .systemRed, comment: .systemGray, number: .systemBlue, type: .systemPurple,
         command: .systemTeal, attribute: .systemBrown, variable: .systemIndigo, value: .systemOrange, character: .systemRed,
         function: .systemBlue, property: .systemCyan, constant: .systemOrange, operator: .textColor, punctuation: .textColor
@@ -75,6 +80,7 @@ struct Theme {
         invisibles: NSColor(hex: 0xC9C4B6),
         bracketHighlight: NSColor(hex: 0x4078F2),
         selectionInstance: NSColor(hex: 0xC5D7EC),
+        gitAdded: NSColor(hex: 0x50A14F), gitModified: NSColor(hex: 0x4078F2), gitDeleted: NSColor(hex: 0xE45649),
         keyword: NSColor(hex: 0xA626A4), string: NSColor(hex: 0x50A14F), comment: NSColor(hex: 0xA0A1A7),
         number: NSColor(hex: 0x986801), type: NSColor(hex: 0x4078F2),
         command: NSColor(hex: 0x0184BC), attribute: NSColor(hex: 0xC18401), variable: NSColor(hex: 0xE45649),
@@ -95,6 +101,7 @@ struct Theme {
         invisibles: NSColor(hex: 0x3E4148),
         bracketHighlight: NSColor(hex: 0x61AFEF),
         selectionInstance: NSColor(hex: 0x2D5177),
+        gitAdded: NSColor(hex: 0x98C379), gitModified: NSColor(hex: 0x61AFEF), gitDeleted: NSColor(hex: 0xE06C75),
         keyword: NSColor(hex: 0xC678DD), string: NSColor(hex: 0x98C379), comment: NSColor(hex: 0x7F848E),
         number: NSColor(hex: 0xD19A66), type: NSColor(hex: 0x61AFEF),
         command: NSColor(hex: 0x56B6C2), attribute: NSColor(hex: 0xE5C07B), variable: NSColor(hex: 0xE06C75),
@@ -130,6 +137,7 @@ struct Theme {
             "lineNumber": lineNumber, "currentLineNumber": currentLineNumber, "findHighlight": findHighlight,
             "invisibles": invisibles, "bracketHighlight": bracketHighlight,
             "selectionInstance": selectionInstance,
+            "gitAdded": gitAdded, "gitModified": gitModified, "gitDeleted": gitDeleted,
         ]
         for (kind, color) in syntaxColors { colors[kind.rawValue] = color }
         return colors
@@ -165,6 +173,8 @@ extension Theme {
             findHighlight: color("findHighlight", base.findHighlight), invisibles: color("invisibles", base.invisibles),
             bracketHighlight: color("bracketHighlight", color("text", base.text)),
             selectionInstance: color("selectionInstance", color("selection", base.selectionInstance)),
+            gitAdded: color("gitAdded", base.gitAdded), gitModified: color("gitModified", base.gitModified),
+            gitDeleted: color("gitDeleted", base.gitDeleted),
             keyword: color("keyword", base.keyword), string: color("string", base.string), comment: color("comment", base.comment),
             number: color("number", base.number), type: color("type", base.type), command: color("command", base.command),
             attribute: color("attribute", base.attribute), variable: color("variable", base.variable),
