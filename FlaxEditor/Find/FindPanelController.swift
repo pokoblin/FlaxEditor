@@ -165,6 +165,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
             topStack.topAnchor.constraint(equalTo: root.topAnchor),
             topStack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             topStack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            grid.leadingAnchor.constraint(equalTo: topStack.leadingAnchor, constant: 16),
             grid.trailingAnchor.constraint(equalTo: topStack.trailingAnchor, constant: -16),
             findInput.trailingAnchor.constraint(equalTo: findColumn.trailingAnchor),
             replaceInput.trailingAnchor.constraint(equalTo: replaceColumn.trailingAnchor),
