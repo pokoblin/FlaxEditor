@@ -46,7 +46,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 
 ### Syntaxhervorhebung
 
-- tree-sitter für Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS und YAML: inkrementelles Parsen bei jeder Änderung, nur der sichtbare Bereich wird abgefragt, und eingebettete Sprachen werden in Markdown-Codeblöcken sowie in HTML-`<script>` / `<style>` eingefärbt
+- tree-sitter für Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS und YAML: inkrementelles Parsen bei jeder Änderung, nur der sichtbare Bereich wird abgefragt, und eingebettete Sprachen werden in Markdown-Codeblöcken sowie in HTML-`<script>` / `<style>` eingefärbt; auch Gliederung und Code-Faltung richten sich nach dem Syntaxbaum
 - Definitionen mit regulären Ausdrücken für die übrigen Sprachen (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX …), für sehr große Dateien und wenn tree-sitter in **Einstellungen › Syntax** ausgeschaltet ist
 - Eigene JSON-Syntaxdefinitionen fügen Sprachen hinzu oder ersetzen sie; Dateiendungen lassen sich zuordnen
 
@@ -102,7 +102,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 ### Darstellung und Einstellungen
 
 - 16 integrierte Themes (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub …), eigene JSON-Themes und getrennte helle und dunkle Themes, die dem System folgen
-- Zeilennummern, Hervorhebung der aktuellen Zeile, unsichtbare Zeichen, Einrückungshilfslinien, einstellbare Schriftstärke und Zeilenhöhe
+- Zeilennummern mit optionalen Git-Änderungsmarkierungen (seit dem letzten Commit hinzugefügte, geänderte und gelöschte Zeilen), Hervorhebung der aktuellen Zeile, unsichtbare Zeichen, Einrückungshilfslinien, einstellbare Schriftstärke und Zeilenhöhe
 - Jede Änderung in den Einstellungen wirkt sofort; jeder Menübefehl lässt sich neu belegen; alle Einstellungen exportieren, importieren oder zurücksetzen
 - Optionale Synchronisierung über iCloud Drive: Einstellungen, Kurzbefehle sowie eigene Themes, Syntaxen und Snippets landen auch auf deinen anderen Macs, und neue Dokumente, die du ohne Sichern schließt, kommen nach **iCloud Drive › FlaxEditor › Drafts**, statt verloren zu gehen (**Einstellungen › Allgemein › iCloud Drive**)
 - Oberfläche auf Englisch, Japanisch, Chinesisch (vereinfacht), Chinesisch (traditionell), Koreanisch, Französisch, Deutsch, Spanisch, Italienisch, Portugiesisch (Brasilien) und Russisch oder Wie System (**Einstellungen › Allgemein › Sprache**)

@@ -36792,70 +36792,6 @@
         }
       }
     },
-    "Use tree-sitter highlighting when available": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "利用可能な場合は tree-sitter でハイライト"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用时使用 tree-sitter 高亮"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用時使用 tree-sitter 突顯"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가능하면 tree-sitter 하이라이트 사용"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utiliser la coloration tree-sitter si disponible"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tree-sitter-Hervorhebung verwenden, wenn verfügbar"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar resaltado de tree-sitter si está disponible"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa l’evidenziazione tree-sitter quando disponibile"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar destaque do tree-sitter quando disponível"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Использовать подсветку tree-sitter, если доступна"
-          }
-        }
-      }
-    },
     "Variable": {
       "localizations": {
         "zh-Hans": {
@@ -46917,6 +46853,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Git: удалённые строки"
+          }
+        }
+      }
+    },
+    "Use tree-sitter for highlighting, outline and folding when available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时使用 tree-sitter 进行高亮、大纲和折叠"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用可能な場合は tree-sitter でハイライト、アウトライン、折りたたみを行う"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用時使用 tree-sitter 進行突顯、大綱和摺疊"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가능하면 tree-sitter로 하이라이트, 개요, 접기 사용"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser tree-sitter pour la coloration, la structure et le repli si disponible"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tree-sitter für Hervorhebung, Gliederung und Falten verwenden, wenn verfügbar"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar tree-sitter para resaltado, esquema y plegado si está disponible"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa tree-sitter per evidenziazione, struttura e compressione quando disponibile"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar tree-sitter para destaque, estrutura e dobramento quando disponível"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать tree-sitter для подсветки, структуры и сворачивания, если доступен"
           }
         }
       }

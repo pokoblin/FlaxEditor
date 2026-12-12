@@ -46,7 +46,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ### Coloration syntaxique
 
-- tree-sitter pour Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS et YAML : analyse incrémentale à chaque modification, seule la zone visible est interrogée, et les langages imbriqués sont colorés dans les blocs de code Markdown et dans les `<script>` / `<style>` HTML
+- tree-sitter pour Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS et YAML : analyse incrémentale à chaque modification, seule la zone visible est interrogée, et les langages imbriqués sont colorés dans les blocs de code Markdown et dans les `<script>` / `<style>` HTML ; la structure et le repli du code suivent aussi l’arbre syntaxique
 - Des définitions par expressions régulières pour les autres langages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), pour les très gros fichiers et lorsque tree-sitter est désactivé dans **Réglages › Syntaxe**
 - Ajoutez ou remplacez des langages avec vos propres définitions JSON et associez-leur des extensions
 
@@ -102,7 +102,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 ### Apparence et réglages
 
 - 16 thèmes intégrés (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), thèmes JSON personnalisés, et des thèmes clair et sombre distincts qui suivent le système
-- Numéros de ligne, mise en évidence de la ligne courante, caractères invisibles, guides d’indentation, graisse de la police et hauteur de ligne réglables
+- Numéros de ligne avec marqueurs optionnels des modifications Git (lignes ajoutées, modifiées et supprimées depuis le dernier commit), mise en évidence de la ligne courante, caractères invisibles, guides d’indentation, graisse de la police et hauteur de ligne réglables
 - Chaque changement dans les Réglages s’applique immédiatement ; réassignez n’importe quelle commande de menu ; exportez, importez ou réinitialisez tous les réglages
 - Synchronisation facultative via iCloud Drive : réglages, raccourcis et thèmes, syntaxes et extraits personnalisés vous suivent sur vos autres Mac, et les nouveaux documents fermés sans enregistrer vont dans **iCloud Drive › FlaxEditor › Drafts** au lieu d’être perdus (**Réglages › Général › iCloud Drive**)
 - Interface en anglais, japonais, chinois simplifié, chinois traditionnel, coréen, français, allemand, espagnol, italien, portugais (Brésil) et russe, ou Selon le système (**Réglages › Général › Langue**)

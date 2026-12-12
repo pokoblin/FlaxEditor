@@ -338,6 +338,9 @@ public final class TreeSitterHighlightSession {
         return results
     }
 
+    /// 根语言层当前的语法树
+    var rootTree: Tree? { layer.snapshot()?.rootSnapshot.tree }
+
     /// 根节点 S 表达式（调试用）
     public var debugTree: String? {
         layer.snapshot()?.rootSnapshot.tree.rootNode?.sExpressionString

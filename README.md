@@ -46,7 +46,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 
 ### Syntax highlighting
 
-- tree-sitter for Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, and embedded languages are colored in Markdown code blocks and in HTML `<script>` / `<style>`
+- tree-sitter for Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS and YAML: incremental parsing on every edit, only the visible area is queried, and embedded languages are colored in Markdown code blocks and in HTML `<script>` / `<style>`; the outline and code folding follow the syntax tree too
 - Regular-expression definitions for the other languages (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), for very large files, and whenever tree-sitter is turned off in **Settings › Syntax**
 - Add or override languages with your own JSON syntax definitions and map extensions to them
 
@@ -101,7 +101,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 ### Look and settings
 
 - 16 built-in themes (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), custom JSON themes, and separate light and dark themes that follow the system
-- Line numbers, current-line highlight, invisible characters, indent guides, adjustable font weight and line height
+- Line numbers with optional Git change markers (added, modified, deleted lines since the last commit), current-line highlight, invisible characters, indent guides, adjustable font weight and line height
 - Every change in Settings applies immediately; remap any menu command; export, import or reset all settings
 - Optional sync through iCloud Drive: settings, shortcuts and custom themes, syntaxes and snippets follow you to your other Macs, and new documents you close without saving land in **iCloud Drive › FlaxEditor › Drafts** instead of being thrown away (**Settings › General › iCloud Drive**)
 - Interface in English, Japanese, Simplified Chinese, Traditional Chinese, Korean, French, German, Spanish, Italian, Portuguese (Brazil) and Russian, or Match System (**Settings › General › Language**)

@@ -227,6 +227,7 @@ final class SyntaxHighlighter {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
 
+    /// 用 tree-sitter 上色时，大纲和折叠块先在 tsQueue 上按语法树算（语法有大纲查询时），再到 queue 上和正则的结果合并
     private func computeStructure() {
         guard let definition, tokensVersion == version.value else { return }
         let text = (storage.string as NSString).copy() as! NSString as String
@@ -234,15 +235,27 @@ final class SyntaxHighlighter {
         let current = version.value
         let counter = version
         let tabWidth = EditorSettings.shared.tabWidth
-        queue.async { [weak self] in
-            let cancelled = { counter.value != current }
-            let structure = Self.structure(of: text, tokens: tokens, definition: definition, tabWidth: tabWidth, isCancelled: cancelled)
-            DispatchQueue.main.async {
-                guard let self, counter.value == current, self.definition === definition else { return }
-                self.structureVersion = current
-                self.onOutlineChange?(structure.outline)
-                self.onFoldRegionsChange?(structure.folds)
+        let queue = self.queue
+        let finish: @Sendable (TreeSitterStructure?) -> Void = { [weak self] treeSitter in
+            queue.async {
+                let cancelled = { counter.value != current }
+                let structure = Self.structure(of: text, tokens: tokens, definition: definition, tabWidth: tabWidth,
+                                               treeSitter: treeSitter, isCancelled: cancelled)
+                DispatchQueue.main.async {
+                    guard let self, counter.value == current, self.definition === definition else { return }
+                    self.structureVersion = current
+                    self.onOutlineChange?(structure.outline)
+                    self.onFoldRegionsChange?(structure.folds)
+                }
             }
+        }
+        guard tsGrammar != nil, !tsReconfigurePending else { return finish(nil) }
+        if !tsPendingEdit.isEmpty { flushTreeSitterEdits() }
+        let box = tsBox
+        tsQueue.async {
+            // 会话里的文本和这一版对不上（还有编辑没交过去）时不用语法树的结果
+            let session = box.session.flatMap { $0.text.isEqual(to: text) ? $0 : nil }
+            finish(session?.structure(isCancelled: { counter.value != current }))
         }
     }
 
@@ -257,12 +270,17 @@ final class SyntaxHighlighter {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.fullTokenizeDelay, execute: item)
     }
 
+    /// treeSitter：语法树算出的大纲和折叠块。有它时大纲以它为准，只从正则结果里补 MARK 一类注释标记；
+    /// 折叠块和按缩进、括号算的合并，同一首行以语法树的为准。
     nonisolated private static func structure(of text: String, tokens: [SyntaxToken], definition: SyntaxDefinition, tabWidth: Int,
-                                  isCancelled: () -> Bool) -> (outline: [OutlineItem], folds: [FoldRegion]) {
+                                              treeSitter: TreeSitterStructure? = nil,
+                                              isCancelled: () -> Bool) -> (outline: [OutlineItem], folds: [FoldRegion]) {
         // 大纲总是按全文提取；超大文件只有解析过的那段能排除注释和字符串里的匹配
-        let outline = isCancelled() ? [] : definition.outline(text, tokens: tokens, tabWidth: tabWidth, isCancelled: isCancelled)
+        var outline = isCancelled() ? [] : definition.outline(text, tokens: tokens, tabWidth: tabWidth, isCancelled: isCancelled)
+        if let treeSitter { outline = treeSitter.outline(addingMarks: outline.filter { $0.kind == "mark" }) }
         var folds = isCancelled() ? [] : Folding.regions(in: text as NSString, tabWidth: tabWidth,
                                                          skipping: SyntaxDefinition.protectedRanges(tokens), isCancelled: isCancelled)
+        if let treeSitter, !isCancelled() { folds = Folding.merge(folds, preferring: treeSitter.folds) }
         // 有标题的语言（Markdown、LaTeX 等）还能按标题分节折叠
         let headings = outline.filter { $0.kind == "heading" }.map { (location: $0.range.location, level: $0.level) }
         if !headings.isEmpty, !isCancelled() {
@@ -356,6 +374,8 @@ final class SyntaxHighlighter {
                 tsGrammar = nil
                 tsQueue.async { box.session = nil }
                 applyVisible()
+                // 大纲和折叠改回正则版
+                scheduleStructure(delay: 0)
             }
             reparseIfTokensIncomplete()
             return
@@ -383,7 +403,11 @@ final class SyntaxHighlighter {
             }
             session.replace(with: text as NSString)
             let tokens = session.tokens(in: window)
-            DispatchQueue.main.async { self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current) }
+            DispatchQueue.main.async {
+                self?.acceptTreeSitter(tokens, range: window, generation: generation, version: current)
+                // 大纲和折叠改按语法树算
+                self?.scheduleStructure(delay: 0)
+            }
         }
     }
 

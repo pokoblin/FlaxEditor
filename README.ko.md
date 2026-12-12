@@ -46,7 +46,7 @@ FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니
 
 ### 구문 강조
 
-- tree-sitter 지원 언어: Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS, YAML. 편집할 때마다 증분 파싱하고 보이는 영역만 질의하며, Markdown 코드 블록과 HTML `<script>` / `<style>` 안의 내장 언어도 색을 입힙니다
+- tree-sitter 지원 언어: Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS, YAML. 편집할 때마다 증분 파싱하고 보이는 영역만 질의하며, Markdown 코드 블록과 HTML `<script>` / `<style>` 안의 내장 언어도 색을 입힙니다. 개요와 코드 접기도 구문 트리를 따릅니다
 - 그 밖의 언어(Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), 아주 큰 파일, **설정 › 구문**에서 tree-sitter를 끈 경우에는 정규 표현식 정의를 사용합니다
 - 직접 만든 JSON 구문 정의로 언어를 추가하거나 덮어쓰고 확장자를 연결할 수 있습니다
 
@@ -102,7 +102,7 @@ FlaxEditor는 코드와 일반 텍스트를 위한 작고 빠른 편집기입니
 ### 모양과 설정
 
 - 16가지 내장 테마(One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), JSON 사용자 테마, 시스템을 따르는 라이트·다크 테마 지정
-- 줄 번호, 현재 줄 강조, 보이지 않는 문자, 들여쓰기 안내선, 서체 굵기와 줄 높이 조절
+- 줄 번호와 선택적으로 켤 수 있는 Git 변경 표시(마지막 커밋 이후 추가·수정·삭제된 줄), 현재 줄 강조, 보이지 않는 문자, 들여쓰기 안내선, 서체 굵기와 줄 높이 조절
 - 설정의 변경은 바로 적용됩니다. 모든 메뉴 명령의 단축키를 바꿀 수 있고, 전체 설정을 내보내기·가져오기·재설정할 수 있습니다
 - 선택 사항인 iCloud Drive 동기화: 설정, 단축키, 사용자 테마·구문·스니펫이 다른 Mac에도 적용되고, 저장하지 않고 닫은 새 문서는 버려지지 않고 **iCloud Drive › FlaxEditor › Drafts**에 저장됩니다(**설정 › 일반 › iCloud Drive**)
 - 인터페이스: 영어, 일본어, 중국어 간체, 중국어 번체, 한국어, 프랑스어, 독일어, 스페인어, 이탈리아어, 포르투갈어(브라질), 러시아어, 또는 시스템에 맞춤(**설정 › 일반 › 언어**)

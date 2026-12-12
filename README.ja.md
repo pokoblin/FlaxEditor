@@ -46,7 +46,7 @@ FlaxEditor は、コードとプレーンテキストのための小さく速い
 
 ### シンタックスハイライト
 
-- tree-sitter 対応：Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS、YAML。編集ごとに差分解析し、見えている範囲だけを問い合わせます。Markdown のコードブロックや HTML の `<script>` / `<style>` に埋め込まれた言語も色分けします
+- tree-sitter 対応：Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS、YAML。編集ごとに差分解析し、見えている範囲だけを問い合わせます。Markdown のコードブロックや HTML の `<script>` / `<style>` に埋め込まれた言語も色分けします。アウトラインとコードの折りたたみも構文木に基づきます
 - そのほかの言語（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile、C#、PHP、Ruby、Lua、TOML、LaTeX…）、非常に大きなファイル、**設定 › シンタックス** で tree-sitter をオフにしたときは正規表現による定義を使います
 - JSON のシンタックス定義で言語を追加・上書きし、拡張子を割り当てられます
 
@@ -102,7 +102,7 @@ FlaxEditor は、コードとプレーンテキストのための小さく速い
 ### 外観と設定
 
 - 16 種類の内蔵テーマ（One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox、Catppuccin、Solarized、GitHub…）、JSON によるカスタムテーマ、システムに合わせて切り替わるライト / ダークのテーマ指定
-- 行番号、現在行のハイライト、不可視文字、インデントガイド、フォントの太さと行の高さの調整
+- 行番号と、任意で表示できる Git の変更マーク（前回のコミット以降に追加・変更・削除した行）、現在行のハイライト、不可視文字、インデントガイド、フォントの太さと行の高さの調整
 - 設定の変更はすぐに反映。どのメニューコマンドのショートカットも変更でき、すべての設定を書き出し・読み込み・リセットできます
 - iCloud Drive による同期（任意）：設定、ショートカット、カスタムのテーマ・構文・スニペットがほかの Mac にも反映され、保存せずに閉じた新規書類は捨てられずに **iCloud Drive › FlaxEditor › Drafts** に入ります（**設定 › 一般 › iCloud Drive**）
 - インターフェイス：英語、日本語、簡体字中国語、繁体字中国語、韓国語、フランス語、ドイツ語、スペイン語、イタリア語、ポルトガル語（ブラジル）、ロシア語、またはシステムに合わせる（**設定 › 一般 › 言語**）

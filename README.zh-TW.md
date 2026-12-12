@@ -46,7 +46,7 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 
 ### 語法突顯
 
-- tree-sitter 支援 Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS 和 YAML：每次編輯增量解析，只查詢可見範圍，Markdown 程式碼區塊和 HTML 的 `<script>` / `<style>` 中的嵌入語言也會上色
+- tree-sitter 支援 Swift、Python、JavaScript、TypeScript / TSX、JSON、Go、Rust、C、C++、Bash、Markdown、HTML、CSS 和 YAML：每次編輯增量解析，只查詢可見範圍，Markdown 程式碼區塊和 HTML 的 `<script>` / `<style>` 中的嵌入語言也會上色；大綱和程式碼摺疊也按語法樹計算
 - 其他語言（Java、Kotlin、Objective-C、SQL、XML、Dockerfile、Makefile、C#、PHP、Ruby、Lua、TOML、LaTeX⋯）、超大檔案，以及在 **設定 › 語法** 中關閉 tree-sitter 時，使用正規表示式定義
 - 可以用自己的 JSON 語法定義新增或覆寫語言，並將副檔名對應到它們
 
@@ -102,7 +102,7 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 ### 外觀與設定
 
 - 16 套內建主題（One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox、Catppuccin、Solarized、GitHub⋯）、自訂 JSON 主題，可分別指定跟隨系統的淺色和深色主題
-- 行號、突顯目前行、隱藏字元、縮排參考線、可調整字重和行高
+- 行號（可選顯示 Git 變更標記：上次提交以來新增、修改、刪除的行）、突顯目前行、隱藏字元、縮排參考線、可調整字重和行高
 - 設定中的變更立即生效；任何選單指令都能改快速鍵；可匯出、匯入或重置全部設定
 - 可選的 iCloud 雲碟同步：設定、快速鍵和自訂主題、語法、片段在你的多台 Mac 間同步；沒儲存過的新文件關閉時存進 **iCloud 雲碟 › FlaxEditor › Drafts**，不會遺失（**設定 › 一般 › iCloud Drive**）
 - 介面語言：英文、日文、簡體中文、繁體中文、韓文、法文、德文、西班牙文、義大利文、葡萄牙文（巴西）和俄文，或跟隨系統（**設定 › 一般 › 語言**）

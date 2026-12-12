@@ -15,7 +15,7 @@ final class SyntaxSettingsPane: SettingsPane, NSTableViewDataSource, NSTableView
     override func loadView() {
         title = String(localized: "Syntax")
 
-        let treeSitter = checkbox(String(localized: "Use tree-sitter highlighting when available"), get: { [weak self] in self?.settings.usesTreeSitter ?? true }, set: { [weak self] in
+        let treeSitter = checkbox(String(localized: "Use tree-sitter for highlighting, outline and folding when available"), get: { [weak self] in self?.settings.usesTreeSitter ?? true }, set: { [weak self] in
             self?.settings.usesTreeSitter = $0
             self?.languageTable.reloadData()
         })

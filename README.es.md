@@ -46,7 +46,7 @@ FlaxEditor es un editor pequeño y rápido para código y texto sin formato. Abr
 
 ### Resaltado de sintaxis
 
-- tree-sitter para Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS y YAML: análisis incremental en cada edición, solo se consulta la zona visible, y los lenguajes incrustados se colorean en los bloques de código de Markdown y en `<script>` / `<style>` de HTML
+- tree-sitter para Swift, Python, JavaScript, TypeScript / TSX, JSON, Go, Rust, C, C++, Bash, Markdown, HTML, CSS y YAML: análisis incremental en cada edición, solo se consulta la zona visible, y los lenguajes incrustados se colorean en los bloques de código de Markdown y en `<script>` / `<style>` de HTML; el esquema y el plegado de código también siguen el árbol sintáctico
 - Definiciones con expresiones regulares para los demás lenguajes (Java, Kotlin, Objective-C, SQL, XML, Dockerfile, Makefile, C#, PHP, Ruby, Lua, TOML, LaTeX…), para archivos muy grandes y cuando tree-sitter está desactivado en **Ajustes › Sintaxis**
 - Añade o sustituye lenguajes con tus propias definiciones JSON y asígnales extensiones
 
@@ -102,7 +102,7 @@ FlaxEditor es un editor pequeño y rápido para código y texto sin formato. Abr
 ### Aspecto y ajustes
 
 - 16 temas incluidos (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), temas JSON personalizados y temas claro y oscuro por separado que siguen al sistema
-- Números de línea, resaltado de la línea actual, caracteres invisibles, guías de sangría, grosor de fuente e interlineado ajustables
+- Números de línea con marcas opcionales de cambios de Git (líneas añadidas, modificadas y eliminadas desde el último commit), resaltado de la línea actual, caracteres invisibles, guías de sangría, grosor de fuente e interlineado ajustables
 - Cada cambio en Ajustes se aplica al momento; reasigna cualquier comando de menú; exporta, importa o restablece todos los ajustes
 - Sincronización opcional mediante iCloud Drive: los ajustes, atajos y temas, sintaxis y fragmentos personalizados llegan a tus otros Mac, y los documentos nuevos que cierras sin guardar van a **iCloud Drive › FlaxEditor › Drafts** en lugar de perderse (**Ajustes › General › iCloud Drive**)
 - Interfaz en inglés, japonés, chino simplificado, chino tradicional, coreano, francés, alemán, español, italiano, portugués (Brasil) y ruso, o Según el sistema (**Ajustes › General › Idioma**)
