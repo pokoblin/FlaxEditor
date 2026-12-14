@@ -30188,6 +30188,70 @@
         }
       }
     },
+    "Mark hidden characters (zero-width, non-breaking space, control characters)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标出隐藏字符（零宽字符、不换行空格、控制字符）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隠れた文字をマーク（ゼロ幅文字、ノーブレークスペース、制御文字）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標出隱藏字元（零寬字元、不換行空格、控制字元）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "숨은 문자 표시(폭 없는 문자, 줄바꿈 없는 공백, 제어 문자)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler les caractères cachés (largeur nulle, espace insécable, caractères de contrôle)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versteckte Zeichen markieren (Nullbreite, geschütztes Leerzeichen, Steuerzeichen)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar caracteres ocultos (ancho cero, espacio de no separación, caracteres de control)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenzia caratteri nascosti (larghezza zero, spazio unificatore, caratteri di controllo)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar caracteres ocultos (largura zero, espaço não separável, caracteres de controle)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмечать скрытые символы (нулевой ширины, неразрывный пробел, управляющие символы)"
+          }
+        }
+      }
+    },
     "Show invisibles (space ·, tab →, line break ¬)": {
       "localizations": {
         "zh-Hans": {

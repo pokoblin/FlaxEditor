@@ -178,14 +178,46 @@ final class FoldingController: NSObject, NSLayoutManagerDelegate {
 
     func layoutManager(_ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction,
                        forControlCharacterAt charIndex: Int) -> NSLayoutManager.ControlCharacterAction {
-        guard let fold = Self.find(charIndex, in: outermost) else { return action }
-        return charIndex == fold.range.location ? .whitespace : .zeroAdvancement
+        if let fold = Self.find(charIndex, in: outermost) {
+            return charIndex == fold.range.location ? .whitespace : .zeroAdvancement
+        }
+        // 零宽的隐藏字符留出一点宽度，布局管理器在那里画标记
+        return isMarkedHidden(charIndex, in: layoutManager) ? .whitespace : action
     }
 
     func layoutManager(_ layoutManager: NSLayoutManager, boundingBoxForControlGlyphAt glyphIndex: Int, for textContainer: NSTextContainer,
                        proposedLineFragment proposedRect: NSRect, glyphPosition: NSPoint, characterIndex charIndex: Int) -> NSRect {
-        let width = Self.find(charIndex, in: outermost)?.range.location == charIndex ? Self.placeholderWidth : 0
+        let width: CGFloat
+        if let fold = Self.find(charIndex, in: outermost) {
+            width = fold.range.location == charIndex ? Self.placeholderWidth : 0
+        } else {
+            width = isMarkedHidden(charIndex, in: layoutManager) ? hiddenCharacterWidth : 0
+        }
         return NSRect(x: glyphPosition.x, y: glyphPosition.y, width: width, height: proposedRect.height)
+    }
+
+    // MARK: 隐藏字符
+
+    /// 标出隐藏字符（零宽字符、软连字符、控制字符等）
+    var marksHiddenCharacters = false {
+        didSet { if marksHiddenCharacters != oldValue { invalidateAll() } }
+    }
+    /// 零宽隐藏字符占的宽度（随字号变）
+    var hiddenCharacterWidth: CGFloat = 6 {
+        didSet { if hiddenCharacterWidth != oldValue, marksHiddenCharacters { invalidateAll() } }
+    }
+
+    private func isMarkedHidden(_ charIndex: Int, in layoutManager: NSLayoutManager) -> Bool {
+        guard marksHiddenCharacters, let storage = layoutManager.textStorage, charIndex < storage.length else { return false }
+        return HiddenCharacter.isHidden((storage.string as NSString).character(at: charIndex))
+    }
+
+    private func invalidateAll() {
+        guard let layoutManager, let storage = layoutManager.textStorage else { return }
+        let all = NSRange(location: 0, length: storage.length)
+        layoutManager.invalidateGlyphs(forCharacterRange: all, changeInLength: 0, actualCharacterRange: nil)
+        layoutManager.invalidateLayout(forCharacterRange: all, actualCharacterRange: nil)
+        layoutManager.invalidateDisplay(forCharacterRange: all)
     }
 
     // MARK: 行高

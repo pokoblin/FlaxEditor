@@ -62,6 +62,7 @@ final class EditorSettings {
             Key.detectsIndentation: true,
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
+            Key.marksHiddenCharacters: true,
             Key.showsIndentGuides: true,
             Key.showsStickyScroll: true,
             Key.reflowWidth: 80,
@@ -111,6 +112,7 @@ final class EditorSettings {
         static let detectsIndentation = "detectsIndentation"
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
+        static let marksHiddenCharacters = "marksHiddenCharacters"
         static let showsIndentGuides = "showsIndentGuides"
         static let showsStickyScroll = "showsStickyScroll"
         static let reflowWidth = "reflowWidth"
@@ -329,6 +331,12 @@ final class EditorSettings {
     var showsInvisibles: Bool {
         get { defaults.bool(forKey: Key.showsInvisibles) }
         set { defaults.set(newValue, forKey: Key.showsInvisibles); notify() }
+    }
+
+    /// 标出零宽字符、不换行空格、控制字符等隐藏字符
+    var marksHiddenCharacters: Bool {
+        get { defaults.bool(forKey: Key.marksHiddenCharacters) }
+        set { defaults.set(newValue, forKey: Key.marksHiddenCharacters); notify() }
     }
 
     /// 在每一级缩进处画竖线

@@ -16,6 +16,13 @@ nonisolated final class EditorLayoutManager: NSLayoutManager {
     var invisiblesFont: NSFont = .monospacedSystemFont(ofSize: 12, weight: .regular) {
         didSet { symbolCache = [:] }
     }
+    /// 隐藏字符（零宽、不换行空格、控制字符等）画醒目的标记；零宽字符的宽度由 FoldingController 留出
+    var marksHiddenCharacters = false {
+        didSet { if marksHiddenCharacters != oldValue { invalidateDisplayForAllText() } }
+    }
+    var hiddenCharacterColor: NSColor = .systemOrange {
+        didSet { if marksHiddenCharacters { invalidateDisplayForAllText() } }
+    }
     /// 折叠隐藏的字符不画
     nonisolated(unsafe) weak var folding: FoldingController?
 
@@ -28,11 +35,14 @@ nonisolated final class EditorLayoutManager: NSLayoutManager {
 
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
-        guard showsInvisibles, let storage = textStorage else { return }
+        guard showsInvisibles || marksHiddenCharacters, let storage = textStorage else { return }
         let characterRange = self.characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         let text = storage.string as NSString
+        if marksHiddenCharacters { drawHiddenCharacterMarks(HiddenCharacter.scan(text, in: characterRange), at: origin) }
+        guard showsInvisibles else { return }
         for (characterIndex, kind) in Invisible.scan(text, in: characterRange) {
-            if let folding, Thread.isMainThread, MainActor.assumeIsolated({ folding.isHidden(characterIndex) }) { continue }
+            if marksHiddenCharacters, kind == .noBreakSpace { continue }
+            if isFolded(characterIndex) { continue }
             let glyph = glyphIndexForCharacter(at: characterIndex)
             guard glyph < numberOfGlyphs else { continue }
             let lineRect = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil, withoutAdditionalLayout: true)
@@ -52,6 +62,35 @@ nonisolated final class EditorLayoutManager: NSLayoutManager {
             let baseline = top + defaultBaselineOffset(for: invisiblesFont)
             symbol.draw(at: NSPoint(x: x, y: baseline - invisiblesFont.ascender))
         }
+    }
+
+    /// 隐藏字符处画一个带描边的小色块
+    private func drawHiddenCharacterMarks(_ locations: [Int], at origin: NSPoint) {
+        guard !locations.isEmpty else { return }
+        let fill = hiddenCharacterColor.withAlphaComponent(0.35), stroke = hiddenCharacterColor.withAlphaComponent(0.9)
+        for characterIndex in locations where !isFolded(characterIndex) {
+            let glyph = glyphIndexForCharacter(at: characterIndex)
+            guard glyph < numberOfGlyphs, let container = textContainer(forGlyphAt: glyph, effectiveRange: nil) else { continue }
+            let lineRect = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil, withoutAdditionalLayout: true)
+            guard !lineRect.isEmpty else { continue }
+            let box = boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+            guard box.width > 0.5 else { continue }
+            // 竖直方向按字体行高在行片段里居中，避开行高倍数多出的空白
+            let height = min(lineRect.height, defaultLineHeight(for: invisiblesFont))
+            let rect = NSRect(x: box.minX + origin.x + 1, y: lineRect.midY + origin.y - height / 2 + 1,
+                              width: max(2, box.width - 2), height: height - 2)
+            let path = NSBezierPath(roundedRect: rect, xRadius: 2, yRadius: 2)
+            fill.setFill()
+            path.fill()
+            stroke.setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
+
+    private func isFolded(_ characterIndex: Int) -> Bool {
+        guard let folding, Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated { folding.isHidden(characterIndex) }
     }
 
     private func attributedSymbol(_ symbol: String) -> NSAttributedString {

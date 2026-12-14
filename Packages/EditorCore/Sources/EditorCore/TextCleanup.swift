@@ -57,6 +57,34 @@ public enum Invisible: Equatable, Sendable {
     }
 }
 
+// MARK: - 隐藏字符
+
+/// 看不见、却会混进文本的字符（多半从网页复制带来）：零宽字符、方向控制符、软连字符、
+/// 不换行空格、控制字符等。编辑器给它们画醒目的标记。
+/// 不含零宽连接符 U+200C / U+200D（emoji 组合和一些文字要用）和换行类字符。
+public enum HiddenCharacter {
+    public static func isHidden(_ character: unichar) -> Bool {
+        switch character {
+        case 0x09, 0x0A, 0x0D, 0x85: return false
+        case 0x00...0x1F, 0x7F...0x9F: return true
+        case 0xA0, 0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180E,
+             0x200B, 0x200E, 0x200F, 0x202A...0x202F, 0x2060...0x2064, 0x2066...0x206F,
+             0x3164, 0xFEFF, 0xFFA0, 0xFFF9...0xFFFB:
+            return true
+        default: return false
+        }
+    }
+
+    /// range 内隐藏字符的位置（升序）
+    public static func scan(_ text: NSString, in range: NSRange) -> [Int] {
+        let end = min(NSMaxRange(range), text.length)
+        guard range.location < end else { return [] }
+        var buffer = [unichar](repeating: 0, count: end - range.location)
+        text.getCharacters(&buffer, range: NSRange(location: range.location, length: end - range.location))
+        return buffer.indices.filter { isHidden(buffer[$0]) }.map { range.location + $0 }
+    }
+}
+
 // MARK: - 保存前处理
 
 public enum SaveCleanup {

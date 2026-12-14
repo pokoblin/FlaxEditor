@@ -65,6 +65,7 @@ final class DisplaySettingsPane: SettingsPane {
                 checkbox(String(localized: "Show Git status in the file tree and the branch in the status bar"), \.showsGitStatus),
                 checkbox(String(localized: "Highlight Current Line"), \.highlightsCurrentLine),
                 checkbox(String(localized: "Show invisibles (space ·, tab →, line break ¬)"), \.showsInvisibles),
+                checkbox(String(localized: "Mark hidden characters (zero-width, non-breaking space, control characters)"), \.marksHiddenCharacters),
                 checkbox(String(localized: "Show Indent Guides"), \.showsIndentGuides),
                 checkbox(String(localized: "Sticky scroll: keep the enclosing function, type or heading at the top"), \.showsStickyScroll),
                 checkbox(String(localized: "Show Text Statistics in the Status Bar"), \.showsStatistics),

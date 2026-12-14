@@ -363,7 +363,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
             layoutManager.invisiblesFont = font
             layoutManager.invisiblesColor = theme.invisibles
             layoutManager.showsInvisibles = settings.showsInvisibles
+            layoutManager.marksHiddenCharacters = settings.marksHiddenCharacters
         }
+        folding.hiddenCharacterWidth = max(4, (font.pointSize * 0.5).rounded())
+        folding.marksHiddenCharacters = settings.marksHiddenCharacters
         indentUnitCache = nil
 
         setWrapsLines(settings.wrapsLines)

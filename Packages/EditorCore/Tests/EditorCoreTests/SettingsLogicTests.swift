@@ -4,6 +4,13 @@ import XCTest
 final class SettingsLogicTests: XCTestCase {
     // MARK: 不可见字符
 
+    func testHiddenCharacterScan() {
+        let text = "a\u{200B}- b\u{00A0}c\u{FEFF}\u{00AD}\t\n\u{200D}\u{2066}x" as NSString
+        XCTAssertEqual(HiddenCharacter.scan(text, in: NSRange(location: 0, length: text.length)), [1, 5, 7, 8, 12])
+        XCTAssertEqual(HiddenCharacter.scan(text, in: NSRange(location: 2, length: 4)), [5])
+        XCTAssertTrue(HiddenCharacter.scan(text, in: NSRange(location: 50, length: 2)).isEmpty)
+    }
+
     func testInvisibleScan() {
         let text = "a b\tc\u{3000}\n\u{A0}" as NSString
         let found = Invisible.scan(text, in: NSRange(location: 0, length: text.length))
