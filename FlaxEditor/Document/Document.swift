@@ -91,23 +91,34 @@ final class Document: NSDocument {
         performOnMain { [self] in NotificationCenter.default.post(name: .documentEditedDidChange, object: self) }
     }
 
-    /// 关闭没保存过的新文档：设置允许时先存进 iCloud Drive 草稿，存不了再照常询问
+    /// 从没保存过且没有内容：关闭时没什么可丢的
+    var isEmptyUntitled: Bool { fileURL == nil && textStorage.length == 0 }
+
+    /// 关闭没保存过的新文档：内容为空直接关；设置允许时先存进 iCloud Drive 草稿，存不了再照常询问
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
                            contextInfo: UnsafeMutableRawPointer?) {
+        if isEmptyUntitled, let shouldCloseSelector {
+            if isDocumentEdited { updateChangeCount(.changeCleared) }
+            return replyShouldClose(delegate, shouldCloseSelector, contextInfo)
+        }
         guard DraftStore.canSave(self), let shouldCloseSelector else {
             return super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
         }
         DraftStore.save(self) { saved in
             if saved {
-                // 回调签名：- (void)document:(NSDocument *)doc shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
-                let target = delegate as AnyObject
-                typealias Reply = @convention(c) (AnyObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
-                let reply = unsafeBitCast(target.method(for: shouldCloseSelector), to: Reply.self)
-                reply(target, shouldCloseSelector, self, true, contextInfo)
+                self.replyShouldClose(delegate, shouldCloseSelector, contextInfo)
             } else {
                 self.askToClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
             }
         }
+    }
+
+    /// 回调签名：- (void)document:(NSDocument *)doc shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
+    private func replyShouldClose(_ delegate: Any, _ selector: Selector, _ contextInfo: UnsafeMutableRawPointer?) {
+        let target = delegate as AnyObject
+        typealias Reply = @convention(c) (AnyObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
+        let reply = unsafeBitCast(target.method(for: selector), to: Reply.self)
+        reply(target, selector, self, true, contextInfo)
     }
 
     private func askToClose(withDelegate delegate: Any, shouldClose selector: Selector?, contextInfo: UnsafeMutableRawPointer?) {

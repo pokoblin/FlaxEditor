@@ -275,7 +275,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     private func requestClose(_ id: String) {
         guard tabs.contains(id) else { return }
-        guard let document = tabDocuments[id], document.isDocumentEdited else { return finishClose(id, discard: false) }
+        guard let document = tabDocuments[id], document.isDocumentEdited, !document.isEmptyUntitled else { return finishClose(id, discard: false) }
         guard document.fileURL != nil else {
             guard DraftStore.canSave(document) else { return confirmDiscard(id, error: nil) }
             // 存成草稿后标签换成草稿文件的路径
