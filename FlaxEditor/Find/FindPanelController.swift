@@ -278,47 +278,84 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
         return menu
     }
 
-    private enum MenuOption: Int { case wholeWord, wrapAround, dotAll, allDocuments }
+    private enum MenuOption: Int {
+        case wrapAround, incremental, allDocuments, wholeWord
+        case literal, diacritics, width
+        case dotAll, anchorsLines, unicodeBoundaries, unescape
+    }
 
-    /// 「⋯」菜单：不常用的选项、范围、替换并查找、插入正则
+    /// 「⋯」菜单：不常用的选项（普通查找、正则查找各一组）、范围、替换并查找、插入正则
     @objc private func showMoreMenu(_ sender: NSButton) {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let options = state.options
-        func toggle(_ title: String, _ option: MenuOption, on: Bool, enabled: Bool = true) {
+        func toggle(_ title: String, _ option: MenuOption, on: Bool, enabled: Bool = true, tip: String? = nil) {
             let item = NSMenuItem(title: title, action: #selector(menuOptionToggled(_:)), keyEquivalent: "")
             item.target = self
             item.tag = option.rawValue
             item.state = on ? .on : .off
             item.isEnabled = enabled
+            item.toolTip = tip
             menu.addItem(item)
         }
-        toggle(String(localized: "Whole Words"), .wholeWord, on: options.wholeWord)
+        func header(_ title: String) {
+            menu.addItem(.separator())
+            if #available(macOS 14, *) {
+                menu.addItem(.sectionHeader(title: title))
+            } else {
+                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                item.isEnabled = false
+                menu.addItem(item)
+            }
+        }
         toggle(String(localized: "Wrap Around"), .wrapAround, on: state.wrapsAround)
-        toggle(String(localized: "Dot Matches Line Breaks"), .dotAll, on: options.dotMatchesLineSeparators, enabled: options.usesRegex)
-        menu.addItem(.separator())
+        toggle(String(localized: "Search Incrementally"), .incremental, on: state.searchesIncrementally,
+               tip: String(localized: "Jump to the first match while typing."))
         toggle(String(localized: "Search All Open Documents"), .allDocuments, on: state.scope == .allDocuments)
+        toggle(String(localized: "Whole Words"), .wholeWord, on: options.wholeWord)
+
+        let textual = !options.usesRegex
+        header(String(localized: "Textual Search"))
+        toggle(String(localized: "Distinguish Characters Strictly"), .literal, on: options.isLiteral, enabled: textual,
+               tip: String(localized: "Compare character by character, so é and e followed by a combining accent differ."))
+        toggle(String(localized: "Ignore Diacritical Marks"), .diacritics, on: options.ignoresDiacritics, enabled: textual,
+               tip: String(localized: "For example, ö matches o."))
+        toggle(String(localized: "Ignore Width Differences"), .width, on: options.ignoresWidth, enabled: textual,
+               tip: String(localized: "For example, ａ matches a."))
+
+        header(String(localized: "Regular Expression"))
+        toggle(String(localized: "Dot Matches Line Breaks"), .dotAll, on: options.dotMatchesLineSeparators, enabled: !textual)
+        toggle(String(localized: "Anchors Match Lines"), .anchorsLines, on: options.anchorsMatchLines, enabled: !textual,
+               tip: String(localized: "^ and $ match the start and end of each line."))
+        toggle(String(localized: "Use Unicode Word Boundaries"), .unicodeBoundaries, on: options.usesUnicodeWordBoundaries, enabled: !textual,
+               tip: String(localized: "Find word boundaries (\\b) by Unicode rules (UAX #29)."))
+        toggle(String(localized: "Unescape Replacement Text"), .unescape, on: options.unescapesReplacement, enabled: !textual,
+               tip: String(localized: "Turn \\n and \\t in the replacement into a line break and a tab."))
+
         menu.addItem(.separator())
         let replaceAndFind = NSMenuItem(title: String(localized: "Replace & Find"), action: #selector(replaceAndFindClicked(_:)), keyEquivalent: "")
         replaceAndFind.target = self
         menu.addItem(replaceAndFind)
-        menu.addItem(.separator())
         let insert = NSMenuItem(title: String(localized: "Insert Regex"), action: nil, keyEquivalent: "")
         insert.submenu = makeRegexMenu()
         menu.addItem(insert)
-        let reference = NSMenuItem(title: String(localized: "Regular Expression Reference…"), action: #selector(openRegexReference(_:)), keyEquivalent: "")
-        reference.target = self
-        menu.addItem(reference)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 4), in: sender)
     }
 
     @objc private func menuOptionToggled(_ sender: NSMenuItem) {
         var options = state.options
         switch MenuOption(rawValue: sender.tag) {
-        case .wholeWord: options.wholeWord.toggle()
-        case .dotAll: options.dotMatchesLineSeparators.toggle()
         case .wrapAround: state.wrapsAround.toggle(); return
+        case .incremental: state.searchesIncrementally.toggle(); return
         case .allDocuments: state.scope = state.scope == .allDocuments ? .document : .allDocuments; return
+        case .wholeWord: options.wholeWord.toggle()
+        case .literal: options.isLiteral.toggle()
+        case .diacritics: options.ignoresDiacritics.toggle()
+        case .width: options.ignoresWidth.toggle()
+        case .dotAll: options.dotMatchesLineSeparators.toggle()
+        case .anchorsLines: options.anchorsMatchLines.toggle()
+        case .unicodeBoundaries: options.usesUnicodeWordBoundaries.toggle()
+        case .unescape: options.unescapesReplacement.toggle()
         case nil: return
         }
         state.options = options

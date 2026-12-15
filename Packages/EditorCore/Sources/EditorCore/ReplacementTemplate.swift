@@ -22,8 +22,9 @@ public struct ReplacementTemplate: Equatable, Sendable {
 
     let tokens: [Token]
 
-    public init(_ replacement: String, usesRegex: Bool) {
-        tokens = usesRegex ? Self.parse(replacement) : [.literal(replacement)]
+    /// unescapes 为 false 时 \n \t 原样保留，不转成换行、制表符
+    public init(_ replacement: String, usesRegex: Bool, unescapes: Bool = true) {
+        tokens = usesRegex ? Self.parse(replacement, unescapes: unescapes) : [.literal(replacement)]
     }
 
     /// 不含捕获组和大小写转换：每处替换结果都相同
@@ -31,7 +32,7 @@ public struct ReplacementTemplate: Equatable, Sendable {
         tokens.allSatisfy { if case .literal = $0 { true } else { false } }
     }
 
-    static func parse(_ text: String) -> [Token] {
+    static func parse(_ text: String, unescapes: Bool = true) -> [Token] {
         var tokens: [Token] = []
         var literal = ""
         func flush() {
@@ -48,8 +49,8 @@ public struct ReplacementTemplate: Equatable, Sendable {
                 let next = chars[index]
                 index += 1
                 switch next {
-                case "n": literal.append("\n")
-                case "t": literal.append("\t")
+                case "n": literal.append(unescapes ? "\n" : "\\n")
+                case "t": literal.append(unescapes ? "\t" : "\\t")
                 case "U": flush(); tokens.append(.upper)
                 case "L": flush(); tokens.append(.lower)
                 case "E": flush(); tokens.append(.endCase)

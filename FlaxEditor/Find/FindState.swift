@@ -52,6 +52,11 @@ final class FindState {
         didSet { if wrapsAround != oldValue { saveOptions() } }
     }
 
+    /// 输入查找词时就跳到第一处匹配
+    var searchesIncrementally: Bool {
+        didSet { if searchesIncrementally != oldValue { saveOptions() } }
+    }
+
     var scope: FindScope = .document {
         didSet { if scope != oldValue { post(.options) } }
     }
@@ -69,8 +74,15 @@ final class FindState {
         options = FindOptions(usesRegex: saved["regex"] == true,
                               ignoresCase: saved["case"] != true,
                               wholeWord: saved["word"] == true,
-                              dotMatchesLineSeparators: saved["dotAll"] == true)
+                              dotMatchesLineSeparators: saved["dotAll"] == true,
+                              anchorsMatchLines: saved["anchorsLines"] ?? true,
+                              usesUnicodeWordBoundaries: saved["unicodeBoundaries"] == true,
+                              unescapesReplacement: saved["unescape"] ?? true,
+                              isLiteral: saved["literal"] == true,
+                              ignoresDiacritics: saved["diacritics"] == true,
+                              ignoresWidth: saved["width"] == true)
         wrapsAround = saved["wrap"] ?? true
+        searchesIncrementally = saved["incremental"] ?? true
         findHistory = defaults.stringArray(forKey: Self.findHistoryKey) ?? []
         replaceHistory = defaults.stringArray(forKey: Self.replaceHistoryKey) ?? []
         // 初始化时不发通知（观察者会回头读 shared），直接取查找剪贴板里的词
@@ -92,7 +104,14 @@ final class FindState {
             "case": !options.ignoresCase,
             "word": options.wholeWord,
             "dotAll": options.dotMatchesLineSeparators,
+            "anchorsLines": options.anchorsMatchLines,
+            "unicodeBoundaries": options.usesUnicodeWordBoundaries,
+            "unescape": options.unescapesReplacement,
+            "literal": options.isLiteral,
+            "diacritics": options.ignoresDiacritics,
+            "width": options.ignoresWidth,
             "wrap": wrapsAround,
+            "incremental": searchesIncrementally,
         ], forKey: Self.optionsKey)
     }
 

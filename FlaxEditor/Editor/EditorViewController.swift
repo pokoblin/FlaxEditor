@@ -938,7 +938,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         }
         guard view.window != nil else { return }
         let isTarget = FindPanelController.shared.targetEditor === self
-        guard isTarget, reason == .query else {
+        guard isTarget, reason == .query, findState.searchesIncrementally else {
             if isTarget, document.textStorage.length <= Self.largeTextLength { refreshFindMatches() } else { scheduleFindRefresh() }
             return
         }
