@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // 字体族列表在后台读好，打开设置时直接用
         FontCatalog.shared.load()
         ClosedDocumentStack.shared.start()
+        SystemTabContextMenu.install()
     }
 
     private var isLaunching = true
