@@ -31,6 +31,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     /// 还没建编辑器的标签要恢复的光标位置（会话恢复、重新打开关闭的标签）
     private var pendingSelections: [String: Int] = [:]
     private var closedSelections: [String: Int] = [:]
+    /// 没保存就关掉的未命名标签的文本，⇧⌘T 时放回新的未命名标签（只在内存里）
+    private var discardedTexts: [String: String] = [:]
     private var isRestoring = false
     private var editedStates: [String: Bool] = [:]
 
@@ -275,19 +277,34 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     private func requestClose(_ id: String) {
         guard tabs.contains(id) else { return }
-        guard let document = tabDocuments[id], document.isDocumentEdited, !document.isEmptyUntitled else { return finishClose(id, discard: false) }
+        guard let document = tabDocuments[id], document.isDocumentEdited, !document.closesWithoutAsking else { return finishClose(id, discard: false) }
         guard document.fileURL != nil else {
-            guard DraftStore.canSave(document) else { return confirmDiscard(id, error: nil) }
+            guard DraftStore.canSave(document) else { return askToSaveUntitled(id) }
             // 存成草稿后标签换成草稿文件的路径
             return DraftStore.save(document) { [weak self] saved in
                 guard let self else { return }
-                if saved, let newID = self.tabID(of: document) { self.finishClose(newID, discard: false) } else { self.confirmDiscard(id, error: nil) }
+                if saved, let newID = self.tabID(of: document) { self.finishClose(newID, discard: false) } else { self.askToSaveUntitled(id) }
             }
         }
         document.autosave(withImplicitCancellability: false) { [weak self] error in
             DispatchQueue.main.async {
                 if let error { self?.confirmDiscard(id, error: error) } else { self?.finishClose(id, discard: false) }
             }
+        }
+    }
+
+    /// 未命名标签：选中后照系统的样子询问是否保存；不保存的文本记下，⇧⌘T 可以找回
+    private func askToSaveUntitled(_ id: String) {
+        guard tabs.contains(id), let document = tabDocuments[id] else { return }
+        if tabs.current != id {
+            tabs.select(id)
+            displayCurrent()
+        }
+        document.canClose { [weak self] shouldClose in
+            guard shouldClose, let self, let id = self.tabID(of: document) else { return }
+            let discarded = document.fileURL == nil
+            if discarded { self.discardedTexts[id] = document.textStorage.string }
+            self.finishClose(id, discard: discarded)
         }
     }
 
@@ -485,8 +502,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     /// ⇧⌘T：重新打开最近关闭的标签
     @objc func reopenClosedTab(_ sender: Any?) {
-        guard let id = tabs.popClosed(where: { FileManager.default.fileExists(atPath: $0) }) else { return NSSound.beep() }
-        if let location = closedSelections.removeValue(forKey: id) { pendingSelections[id] = location }
+        guard let id = tabs.popClosed(where: { discardedTexts[$0] != nil || FileManager.default.fileExists(atPath: $0) }) else { return NSSound.beep() }
+        let location = closedSelections.removeValue(forKey: id)
+        if let text = discardedTexts.removeValue(forKey: id) {
+            guard let document = Self.makeUntitledDocument() else { return NSSound.beep() }
+            document.restoreUnsavedText(text)
+            return show(document, select: location.map { NSRange(location: min($0, document.textStorage.length), length: 0) })
+        }
+        if let location { pendingSelections[id] = location }
         openFile(URL(fileURLWithPath: id))
     }
 
@@ -819,6 +842,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         alert.buttons[1].hasDestructiveAction = true
         alert.beginSheetModal(for: sender) { [weak self] response in
             guard response == .alertSecondButtonReturn else { return }
+            unsaved.forEach { ClosedDocumentStack.shared.recordDiscarded($0.textStorage.string) }
             self?.confirmedDiscardingUntitled = true
             sender.performClose(nil)
             self?.confirmedDiscardingUntitled = false
@@ -828,6 +852,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     func windowWillClose(_ notification: Notification) {
         saveSession()
+        // 窗口没了，它关闭栈里的未命名文本和当前没保存的未命名文档交给全局的关闭栈，⇧⌘T 仍能找回
+        for id in tabs.closed { discardedTexts[id].map { ClosedDocumentStack.shared.recordDiscarded($0) } }
+        if let current = currentDocument, current.fileURL == nil {
+            ClosedDocumentStack.shared.recordDiscarded(current.textStorage.string, location: existingEditor(for: current)?.textView.selectedRange().location ?? 0)
+        }
         isRestoring = true  // 之后的变化不再写会话
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }

@@ -36,20 +36,22 @@ final class GeneralSettingsPane: SettingsPane {
         }
         let syncSettings = checkbox(String(localized: "Sync settings with my other Macs"),
                                     get: { sync.isEnabled }, set: { sync.isEnabled = $0; updateStatus() })
-        let drafts = checkbox(String(localized: "Save new documents to iCloud Drive when closing them"),
-                              get: { DraftStore.isEnabled }, set: { DraftStore.isEnabled = $0 })
-        let draftsNote = label(String(localized: "Untitled documents go to iCloud Drive › FlaxEditor › Drafts instead of asking whether to save"), secondary: true)
         onRefresh {
             syncSettings.isEnabled = ICloudDrive.isAvailable
-            drafts.isEnabled = ICloudDrive.isAvailable
             updateStatus()
         }
+
+        let untitledClose = popup(UntitledCloseBehavior.allCases.map { ($0.title, $0) },
+                                  get: { [settings] in settings.untitledCloseBehavior },
+                                  set: { [settings] in settings.untitledCloseBehavior = $0 })
+        let untitledCloseNote = label(String(localized: "Drafts go to iCloud Drive › FlaxEditor › Drafts. Text you don’t save can still be reopened with ⇧⌘T until you quit."), secondary: true)
 
         let grid = form([
             (String(localized: "Language"), row([language, languageNote], spacing: 8)),
             (String(localized: "On Launch"), launch),
             (String(localized: "Editor Tabs"), column([preview, closeWindow])),
-            ("iCloud Drive", column([column([syncSettings, syncStatus], spacing: 3), column([drafts, draftsNote], spacing: 3)], spacing: 8)),
+            (String(localized: "Closing Untitled Documents"), column([untitledClose, untitledCloseNote], spacing: 3)),
+            ("iCloud Drive", column([syncSettings, syncStatus], spacing: 3)),
             (String(localized: "Settings"), column([
                 row([
                     button(String(localized: "Export Settings…")) { [weak self] in SettingsTransfer.export(from: self?.view.window) },

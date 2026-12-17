@@ -14,7 +14,7 @@ enum SettingsTransfer {
         Key.showsInvisibles: .bool, Key.marksHiddenCharacters: .bool, Key.showsIndentGuides: .bool, Key.showsStickyScroll: .bool, Key.reflowWidth: .integer, Key.showsStatistics: .bool, Key.statisticsMetric: .string, Key.smartIndent: .bool, Key.autoPairBrackets: .bool, Key.surroundSelection: .bool,
         Key.trimsTrailingWhitespace: .bool, Key.ensuresFinalNewline: .bool,
         Key.followsSystemAppearance: .bool, Key.lightTheme: .string, Key.darkTheme: .string,
-        Key.launchBehavior: .string, Key.closesWindowWithLastTab: .bool,
+        Key.launchBehavior: .string, Key.closesWindowWithLastTab: .bool, Key.untitledCloseBehavior: .string,
         Key.newDocumentEncoding: .integer, Key.newDocumentLineEnding: .integer, Key.prefersGB18030: .bool,
         Key.extensionOverrides: .stringMap,
         Key.completionEnabled: .bool, Key.completionMinPrefix: .integer, Key.completionAcceptsReturn: .bool,

@@ -18,6 +18,19 @@ enum LaunchBehavior: String, CaseIterable {
     }
 }
 
+/// 关闭有改动的未命名文档时怎么办
+enum UntitledCloseBehavior: String, CaseIterable {
+    case ask, askIfNotEmpty, saveDraft
+
+    var title: String {
+        switch self {
+        case .ask: return String(localized: "Always ask whether to save")
+        case .askIfNotEmpty: return String(localized: "Ask only if it has text")
+        case .saveDraft: return String(localized: "Save to iCloud Drive Drafts")
+        }
+    }
+}
+
 /// Markdown 文档的显示方式
 enum MarkdownPreviewMode: String, CaseIterable {
     case editor, split, preview
@@ -82,6 +95,7 @@ final class EditorSettings {
             Key.darkTheme: Theme.night.name,
             Key.launchBehavior: LaunchBehavior.restoreWindows.rawValue,
             Key.closesWindowWithLastTab: false,
+            Key.untitledCloseBehavior: UntitledCloseBehavior.ask.rawValue,
             Key.newDocumentEncoding: 0,
             Key.newDocumentLineEnding: 0,
             Key.prefersGB18030: false,
@@ -134,6 +148,7 @@ final class EditorSettings {
         static let darkTheme = "darkTheme"
         static let launchBehavior = "launchBehavior"
         static let closesWindowWithLastTab = "closesWindowWithLastTab"
+        static let untitledCloseBehavior = "untitledCloseBehavior"
         static let newDocumentEncoding = "newDocumentEncoding"
         static let newDocumentLineEnding = "newDocumentLineEnding"
         static let prefersGB18030 = "prefersGB18030"
@@ -449,6 +464,12 @@ final class EditorSettings {
     var closesWindowWithLastTab: Bool {
         get { defaults.bool(forKey: Key.closesWindowWithLastTab) }
         set { defaults.set(newValue, forKey: Key.closesWindowWithLastTab); notify() }
+    }
+
+    /// 关闭有改动的未命名文档时：询问 / 有内容才询问 / 存成 iCloud Drive 草稿
+    var untitledCloseBehavior: UntitledCloseBehavior {
+        get { UntitledCloseBehavior(rawValue: defaults.string(forKey: Key.untitledCloseBehavior) ?? "") ?? .ask }
+        set { defaults.set(newValue.rawValue, forKey: Key.untitledCloseBehavior); notify() }
     }
 
     var newDocumentEncoding: FileEncoding {

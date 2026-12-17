@@ -39369,134 +39369,6 @@
         }
       }
     },
-    "Save new documents to iCloud Drive when closing them": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新規書類を閉じるときにiCloud Driveに保存"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭新文档时存入 iCloud 云盘"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關閉新文件時存入 iCloud 雲碟"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 문서를 닫을 때 iCloud Drive에 저장"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer les nouveaux documents dans iCloud Drive à leur fermeture"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Dokumente beim Schließen in iCloud Drive sichern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardar los documentos nuevos en iCloud Drive al cerrarlos"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salva i nuovi documenti in iCloud Drive alla chiusura"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvar novos documentos no iCloud Drive ao fechá-los"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сохранять новые документы в iCloud Drive при закрытии"
-          }
-        }
-      }
-    },
-    "Untitled documents go to iCloud Drive › FlaxEditor › Drafts instead of asking whether to save": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名称未設定の書類は保存するか確認せずに iCloud Drive › FlaxEditor › Drafts に入ります"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未命名文档不再询问是否保存，直接存进 iCloud 云盘 › FlaxEditor › Drafts"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未命名文件不再詢問是否儲存，直接存進 iCloud 雲碟 › FlaxEditor › Drafts"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "제목 없는 문서는 저장 여부를 묻지 않고 iCloud Drive › FlaxEditor › Drafts에 저장됩니다"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les documents sans titre vont dans iCloud Drive › FlaxEditor › Drafts au lieu de demander s’il faut les enregistrer"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unbenannte Dokumente landen in iCloud Drive › FlaxEditor › Drafts, statt nach dem Sichern zu fragen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los documentos sin título van a iCloud Drive › FlaxEditor › Drafts en lugar de preguntar si guardarlos"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I documenti senza titolo finiscono in iCloud Drive › FlaxEditor › Drafts invece di chiedere se salvarli"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documentos sem título vão para iCloud Drive › FlaxEditor › Drafts em vez de perguntar se devem ser salvos"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Документы без названия сохраняются в iCloud Drive › FlaxEditor › Drafts без вопроса о сохранении"
-          }
-        }
-      }
-    },
     "Expand Selection": {
       "localizations": {
         "zh-Hans": {
@@ -49669,6 +49541,326 @@
           "stringUnit": {
             "state": "translated",
             "value": "Преобразовывать \\n и \\t в замене в перевод строки и табуляцию."
+          }
+        }
+      }
+    },
+    "Closing Untitled Documents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭未命名文档时"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉未命名文件時"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称未設定の書類を閉じるとき"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제목 없는 문서를 닫을 때"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermeture des documents sans titre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen unbenannter Dokumente"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al cerrar documentos sin título"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiusura dei documenti senza titolo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao fechar documentos sem título"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При закрытии документов без названия"
+          }
+        }
+      }
+    },
+    "Always ask whether to save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次询问是否保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次詢問是否儲存"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎回保存するか確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "항상 저장 여부 묻기"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toujours demander s’il faut enregistrer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Immer fragen, ob gesichert werden soll"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar siempre si guardar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi sempre se salvare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre perguntar se deseja salvar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда спрашивать о сохранении"
+          }
+        }
+      }
+    },
+    "Ask only if it has text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有内容时才询问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有內容時才詢問"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容がある場合のみ確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내용이 있을 때만 묻기"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demander seulement s’il contient du texte"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur fragen, wenn es Text enthält"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar solo si tiene texto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiedi solo se contiene testo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar só se houver texto"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашивать, только если есть текст"
+          }
+        }
+      }
+    },
+    "Save to iCloud Drive Drafts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存入 iCloud 云盘草稿"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存入 iCloud 雲碟草稿"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Driveの下書きに保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Drive 초안에 저장"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer dans les brouillons iCloud Drive"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In iCloud Drive-Entwürfen sichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar en borradores de iCloud Drive"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva nelle bozze di iCloud Drive"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar nos rascunhos do iCloud Drive"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранять в черновики iCloud Drive"
+          }
+        }
+      }
+    },
+    "Drafts go to iCloud Drive › FlaxEditor › Drafts. Text you don’t save can still be reopened with ⇧⌘T until you quit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿存在 iCloud 云盘 › FlaxEditor › Drafts。不保存的内容在退出前仍可用 ⇧⌘T 找回。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿存在 iCloud 雲碟 › FlaxEditor › Drafts。不儲存的內容在結束前仍可用 ⇧⌘T 找回。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下書きは iCloud Drive › FlaxEditor › Drafts に保存されます。保存しなかった内容も終了するまでは ⇧⌘T で再び開けます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초안은 iCloud Drive › FlaxEditor › Drafts에 저장됩니다. 저장하지 않은 내용도 종료하기 전까지 ⇧⌘T로 다시 열 수 있습니다."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les brouillons vont dans iCloud Drive › FlaxEditor › Drafts. Le texte non enregistré peut être rouvert avec ⇧⌘T jusqu’à ce que vous quittiez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwürfe landen in iCloud Drive › FlaxEditor › Drafts. Nicht gesicherter Text lässt sich bis zum Beenden mit ⇧⌘T wieder öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los borradores van a iCloud Drive › FlaxEditor › Drafts. El texto que no guardes se puede reabrir con ⇧⌘T hasta que salgas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le bozze vanno in iCloud Drive › FlaxEditor › Drafts. Il testo non salvato si può riaprire con ⇧⌘T fino all’uscita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os rascunhos vão para iCloud Drive › FlaxEditor › Drafts. O texto não salvo pode ser reaberto com ⇧⌘T até você encerrar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Черновики сохраняются в iCloud Drive › FlaxEditor › Drafts. Несохранённый текст можно снова открыть с помощью ⇧⌘T до выхода из приложения."
           }
         }
       }

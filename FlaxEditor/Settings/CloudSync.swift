@@ -219,14 +219,10 @@ final class SettingsSyncController {
 
 // MARK: - 草稿
 
-/// 关闭没保存过的新文档时，不再询问，存进 iCloud Drive/FlaxEditor/Drafts（同 macOS 对 iCloud 文稿 App 的草稿处理）
+/// 设置选了草稿时，关闭没保存过的新文档不再询问，存进 iCloud Drive/FlaxEditor/Drafts（同 macOS 对 iCloud 文稿 App 的草稿处理）
 enum DraftStore {
-    private static let enabledKey = "savesUntitledDocumentsToICloudDrive"
-
-    static var isEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
-    }
+    /// 设置「关闭未命名文档时」选了存成草稿
+    static var isEnabled: Bool { EditorSettings.shared.untitledCloseBehavior == .saveDraft }
 
     /// 这份文档关闭时可以存成草稿：开着、iCloud Drive 可用、未命名、改过且不全是空白
     static func canSave(_ document: Document) -> Bool {

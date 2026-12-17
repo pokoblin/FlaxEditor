@@ -94,10 +94,15 @@ final class Document: NSDocument {
     /// 从没保存过且没有内容：关闭时没什么可丢的
     var isEmptyUntitled: Bool { fileURL == nil && textStorage.length == 0 }
 
-    /// 关闭没保存过的新文档：内容为空直接关；设置允许时先存进 iCloud Drive 草稿，存不了再照常询问
+    /// 关闭时内容为空就不问：设置为「每次询问」时除外
+    var closesWithoutAsking: Bool {
+        isEmptyUntitled && EditorSettings.shared.untitledCloseBehavior != .ask
+    }
+
+    /// 关闭没保存过的新文档，按设置「关闭未命名文档时」：询问；或空的直接关；或先存进 iCloud Drive 草稿，存不了再照常询问
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
                            contextInfo: UnsafeMutableRawPointer?) {
-        if isEmptyUntitled, let shouldCloseSelector {
+        if closesWithoutAsking, let shouldCloseSelector {
             if isDocumentEdited { updateChangeCount(.changeCleared) }
             return replyShouldClose(delegate, shouldCloseSelector, contextInfo)
         }
@@ -111,6 +116,12 @@ final class Document: NSDocument {
                 self.askToClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
             }
         }
+    }
+
+    /// canClose 的闭包版（项目窗口关标签用）
+    func canClose(completion: @escaping (Bool) -> Void) {
+        let reply = CloseReply(completion)
+        canClose(withDelegate: reply, shouldClose: #selector(CloseReply.document(_:shouldClose:contextInfo:)), contextInfo: nil)
     }
 
     /// 回调签名：- (void)document:(NSDocument *)doc shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
@@ -464,5 +475,22 @@ final class Document: NSDocument {
         undoManager?.removeAllActions()
         load(string: string, encoding: fileEncoding)
         updateChangeCount(.changeCleared)
+    }
+}
+
+/// 接 canClose 的回调；AppKit 不保证持有 delegate，回调前自己留着
+private final class CloseReply: NSObject {
+    private static var pending: Set<CloseReply> = []
+    private let completion: (Bool) -> Void
+
+    init(_ completion: @escaping (Bool) -> Void) {
+        self.completion = completion
+        super.init()
+        Self.pending.insert(self)
+    }
+
+    @objc func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        Self.pending.remove(self)
+        completion(shouldClose)
     }
 }
