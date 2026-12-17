@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.applyWindowRestorationPreference()
         // 字体族列表在后台读好，打开设置时直接用
         FontCatalog.shared.load()
+        ClosedDocumentStack.shared.start()
     }
 
     private var isLaunching = true
@@ -104,6 +105,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// ⌘W 的默认处理（独立窗口、面板）：关闭窗口。项目窗口里由 ProjectWindowController 改为关闭标签
     @objc func closeTabOrWindow(_ sender: Any?) {
         (NSApp.keyWindow ?? NSApp.mainWindow)?.performClose(sender)
+    }
+
+    /// ⇧⌘T 的默认处理：重新打开独立窗口里最近关闭的文件（项目窗口由 ProjectWindowController 处理）
+    @objc func reopenClosedTab(_ sender: Any?) {
+        if !ClosedDocumentStack.shared.reopen() { NSSound.beep() }
     }
 
     // MARK: 新建标签 / 窗口
@@ -247,6 +253,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return NSApp.keyWindow != nil || NSApp.mainWindow != nil
         case #selector(quickOpen(_:)):
             return !Self.documentWindows().isEmpty
+        case #selector(reopenClosedTab(_:)):
+            return !ClosedDocumentStack.shared.isEmpty
         case #selector(selectTabByNumber(_:)):
             return NSApp.keyWindow.flatMap { Self.systemTabIndex(menuItem.tag, in: $0) } != nil
         case #selector(togglePreviewTabs(_:)):

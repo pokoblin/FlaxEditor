@@ -125,6 +125,17 @@ final class Document: NSDocument {
         super.canClose(withDelegate: delegate, shouldClose: selector, contextInfo: contextInfo)
     }
 
+    /// 文件 › 在 Finder 中显示（没保存过的文档不可用）
+    @objc func showInFinder(_ sender: Any?) {
+        guard let fileURL else { return NSSound.beep() }
+        NSWorkspace.shared.activateFileViewerSelecting([fileURL])
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(showInFinder(_:)) { return fileURL != nil }
+        return super.validateUserInterfaceItem(item)
+    }
+
     override func close() {
         NotificationCenter.default.post(name: .documentWillClose, object: self)
         super.close()
