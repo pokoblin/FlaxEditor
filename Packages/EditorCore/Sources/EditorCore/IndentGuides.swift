@@ -4,6 +4,7 @@ import Foundation
 public enum IndentGuides {
     /// 行首空白的列数（制表符按 tabWidth 对齐）；整行都是空白时返回 nil
     public static func indentColumns(of line: NSRange, in text: NSString, tabWidth: Int) -> Int? {
+        let tabWidth = max(1, tabWidth)
         var column = 0
         var index = line.location
         let end = NSMaxRange(line)

@@ -33,4 +33,27 @@ final class MarkdownMathTests: XCTestCase {
         XCTAssertTrue(html.contains("class=\"math-display\"") && html.contains("E=mc^2"), html)
         XCTAssertFalse(html.contains("\u{E002}"))
     }
+
+    func testIndentedCodeBlockUntouched() {
+        let (text, formulas) = MarkdownMath.extract("para\n\n    echo $x$ $HOME\n\tcost $y$\n\n$z$")
+        XCTAssertEqual(formulas.map(\.tex), ["z"])
+        XCTAssertTrue(text.contains("    echo $x$ $HOME"))
+        let html = MarkdownHTMLRenderer().render("para\n\n    echo $x$\n\nafter $z$").bodyHTML
+        XCTAssertTrue(html.contains("echo $x$"), html)
+        XCTAssertTrue(html.contains("<span class=\"math-inline\">z</span>"), html)
+    }
+
+    func testIndentedListContinuationStillMath() {
+        // 列表项里缩进的续行不是代码块
+        let (_, formulas) = MarkdownMath.extract("- item\n\n    more $a$")
+        XCTAssertEqual(formulas.map(\.tex), ["a"])
+    }
+
+    func testMathInAttributesStaysLiteral() {
+        let html = MarkdownHTMLRenderer().render("![$x^2$ \"q\"](a.png) and [link $y$](b.html \"t $z$\")").bodyHTML
+        XCTAssertTrue(html.contains("alt=\"$x^2$ &quot;q&quot;\""), html)
+        XCTAssertTrue(html.contains("title=\"t $z$\""), html)
+        XCTAssertTrue(html.contains("<span class=\"math-inline\">y</span>"), html)
+        XCTAssertFalse(html.contains("\u{E000}"), html)
+    }
 }

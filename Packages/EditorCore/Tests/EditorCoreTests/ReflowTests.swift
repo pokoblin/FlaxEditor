@@ -56,4 +56,16 @@ final class ReflowTests: XCTestCase {
         // 「。」不能放行首，连同前一个字一起换行
         XCTAssertEqual(reflow("这是一段比较长的中文。\n第二行", options), "这是一段比\n较长的中\n文。第二行")
     }
+
+    func testOverlappingSelectionsMerged() throws {
+        let text = "one two three\nfour five\nsix seven\neight\n\nnext"
+        let nsText = text as NSString
+        // 光标在第一行（整段）+ 选中第二、三行（段落的一部分）+ 同一段里的另一个光标
+        let selections = [NSRange(location: 1, length: 0),
+                          NSRange(location: nsText.range(of: "four").location, length: 12),
+                          NSRange(location: nsText.range(of: "eight").location, length: 0)]
+        let result = try XCTUnwrap(Reflow.reflow(text, selectedRanges: selections, options: Reflow.Options(width: 80)))
+        XCTAssertEqual(result.replacements.count, 1)
+        XCTAssertEqual(result.applied(to: text), "one two three four five six seven eight\n\nnext")
+    }
 }

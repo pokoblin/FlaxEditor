@@ -144,7 +144,7 @@ public enum MarkdownPreviewPage {
     /// 整页 HTML。页面脚本一律禁止（CSP + WKWebView 设置）；同步滚动的脚本在独立的脚本环境里注入，不受影响。
     public static func html(body: String, themeCSS: String, allowsRemoteImages: Bool) -> String {
         let remote = allowsRemoteImages ? " https: http:" : ""
-        let policy = "default-src 'none'; img-src \(scheme): data:\(remote); media-src \(scheme): data:\(remote); style-src 'unsafe-inline'; font-src \(scheme): data:"
+        let policy = "default-src 'none'; img-src \(scheme): data:\(remote); media-src \(scheme): data:\(remote); style-src 'unsafe-inline'; font-src \(scheme): data:; form-action 'none'"
         return """
         <!DOCTYPE html>
         <html><head><meta charset="utf-8">

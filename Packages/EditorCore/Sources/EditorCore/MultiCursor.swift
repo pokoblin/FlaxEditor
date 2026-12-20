@@ -235,8 +235,9 @@ public enum MultiCursor {
     /// 连续大写后接小写（HTMLParser 的 P 前）、字母与数字之间都算边界
     public static func subwordBoundary(_ string: NSString, from location: Int, forward: Bool) -> Int {
         enum Kind { case space, lower, upper, digit, underscore, other }
+        // 按字素簇（emoji、国旗、ZWJ 序列、字母 + 组合符号）移动和分类，免得停在簇中间
         func kind(_ index: Int) -> Kind {
-            guard let scalar = Unicode.Scalar(string.character(at: index)) else { return .other }
+            guard let scalar = firstScalar(string, at: index) else { return .other }
             if scalar == "_" { return .underscore }
             let properties = scalar.properties
             if properties.isWhitespace { return .space }
@@ -246,56 +247,68 @@ public enum MultiCursor {
             return .other
         }
         let length = string.length
+        func next(_ index: Int) -> Int { NSMaxRange(string.rangeOfComposedCharacterSequence(at: index)) }
+        func previous(_ index: Int) -> Int { string.rangeOfComposedCharacterSequence(at: index - 1).location }
         var i = max(0, min(location, length))
         if forward {
-            while i < length, kind(i) == .space { i += 1 }
+            while i < length, kind(i) == .space { i = next(i) }
             guard i < length else { return i }
             let first = kind(i)
             if first == .other {
-                while i < length, kind(i) == .other { i += 1 }
+                while i < length, kind(i) == .other { i = next(i) }
                 return i
             }
-            while i < length, kind(i) == .underscore { i += 1 }
+            while i < length, kind(i) == .underscore { i = next(i) }
             guard i < length else { return i }
             switch kind(i) {
             case .upper:
-                i += 1
+                i = next(i)
                 if i < length, kind(i) == .upper {
                     // 连续大写：停在最后一个后面跟着小写的大写字母之前
-                    while i < length, kind(i) == .upper, !(i + 1 < length && kind(i + 1) == .lower) { i += 1 }
+                    while i < length, kind(i) == .upper, !(next(i) < length && kind(next(i)) == .lower) { i = next(i) }
                 } else {
-                    while i < length, kind(i) == .lower { i += 1 }
+                    while i < length, kind(i) == .lower { i = next(i) }
                 }
             case .lower:
-                while i < length, kind(i) == .lower { i += 1 }
+                while i < length, kind(i) == .lower { i = next(i) }
             case .digit:
-                while i < length, kind(i) == .digit { i += 1 }
+                while i < length, kind(i) == .digit { i = next(i) }
             default:
                 break
             }
             return i
         } else {
-            while i > 0, kind(i - 1) == .space { i -= 1 }
+            while i > 0, kind(previous(i)) == .space { i = previous(i) }
             guard i > 0 else { return i }
-            if kind(i - 1) == .other {
-                while i > 0, kind(i - 1) == .other { i -= 1 }
+            if kind(previous(i)) == .other {
+                while i > 0, kind(previous(i)) == .other { i = previous(i) }
                 return i
             }
-            while i > 0, kind(i - 1) == .underscore { i -= 1 }
+            while i > 0, kind(previous(i)) == .underscore { i = previous(i) }
             guard i > 0 else { return i }
-            switch kind(i - 1) {
+            switch kind(previous(i)) {
             case .lower:
-                while i > 0, kind(i - 1) == .lower { i -= 1 }
-                if i > 0, kind(i - 1) == .upper { i -= 1 }
+                while i > 0, kind(previous(i)) == .lower { i = previous(i) }
+                if i > 0, kind(previous(i)) == .upper { i = previous(i) }
             case .upper:
-                while i > 0, kind(i - 1) == .upper { i -= 1 }
+                while i > 0, kind(previous(i)) == .upper { i = previous(i) }
             case .digit:
-                while i > 0, kind(i - 1) == .digit { i -= 1 }
+                while i > 0, kind(previous(i)) == .digit { i = previous(i) }
             default:
                 break
             }
             return i
         }
+    }
+
+    /// index 处的完整 Unicode 标量（代理对合在一起）
+    private static func firstScalar(_ string: NSString, at index: Int) -> Unicode.Scalar? {
+        let char = string.character(at: index)
+        if UTF16.isLeadSurrogate(char), index + 1 < string.length {
+            let trail = string.character(at: index + 1)
+            if UTF16.isTrailSurrogate(trail) { return Unicode.Scalar(UTF16.decode(UTF16.EncodedScalar([char, trail]))) }
+        }
+        return Unicode.Scalar(char)
     }
 
     /// 上一行 / 下一行同列的位置；已在首行 / 末行时到文首 / 文末
@@ -498,26 +511,29 @@ public enum MultiCursor {
         return CharacterSet.alphanumerics.contains(scalar) ? .word : .symbol
     }
 
-    /// 按词移动的落点：先跳过空白（不跨过换行之外的行），再跳过一串同类字符
+    /// 按词移动的落点：先跳过空白（不跨过换行之外的行），再跳过一串同类字符。
+    /// 按字素簇移动，类别取簇的第一个字符，不会停在 emoji、国旗、ZWJ 序列或组合符号中间
     static func wordBoundary(_ string: NSString, from location: Int, forward: Bool) -> Int {
         let length = string.length
+        func next(_ index: Int) -> Int { NSMaxRange(string.rangeOfComposedCharacterSequence(at: index)) }
+        func previous(_ index: Int) -> Int { string.rangeOfComposedCharacterSequence(at: index - 1).location }
         var index = location
         if forward {
             guard index < length else { return length }
-            if characterClass(string, at: index) == .newline { return index + 1 }
-            while index < length, characterClass(string, at: index) == .space { index += 1 }
+            if characterClass(string, at: index) == .newline { return next(index) }
+            while index < length, characterClass(string, at: index) == .space { index = next(index) }
             guard index < length else { return length }
             let kind = characterClass(string, at: index)
             if kind == .newline { return index }
-            while index < length, characterClass(string, at: index) == kind { index += 1 }
+            while index < length, characterClass(string, at: index) == kind { index = next(index) }
         } else {
             guard index > 0 else { return 0 }
-            if characterClass(string, at: index - 1) == .newline { return index - 1 }
-            while index > 0, characterClass(string, at: index - 1) == .space { index -= 1 }
+            if characterClass(string, at: previous(index)) == .newline { return previous(index) }
+            while index > 0, characterClass(string, at: previous(index)) == .space { index = previous(index) }
             guard index > 0 else { return 0 }
-            let kind = characterClass(string, at: index - 1)
+            let kind = characterClass(string, at: previous(index))
             if kind == .newline { return index }
-            while index > 0, characterClass(string, at: index - 1) == kind { index -= 1 }
+            while index > 0, characterClass(string, at: previous(index)) == kind { index = previous(index) }
         }
         return index
     }

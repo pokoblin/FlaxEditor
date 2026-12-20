@@ -1,4 +1,5 @@
 import Foundation
+import Markdown
 
 /// Markdown 里的 TeX 公式（$…$、$$…$$）。
 ///
@@ -21,9 +22,12 @@ public enum MarkdownMath {
         var formulas: [Formula] = []
         var lines = source.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         var fence: (character: Character, count: Int)?
+        let codeLines = indentedCodeLines(source, lines: lines)
         var index = 0
         while index < lines.count {
             let line = lines[index]
+            // 缩进代码块内不处理
+            if codeLines.contains(index) { index += 1; continue }
             let indent = line.prefix { $0 == " " || $0 == "\t" }
             let trimmed = line.dropFirst(indent.count)
 
@@ -75,6 +79,28 @@ public enum MarkdownMath {
             index += 1
         }
         return (lines.joined(separator: "\n"), formulas)
+    }
+
+    /// 缩进代码块（4 个空格或制表符）所在的行（从 0 开始）。列表项里的缩进不算代码，所以交给 swift-markdown 判断；
+    /// 只在有带 $ 的缩进行时才多解析一次
+    private static func indentedCodeLines(_ source: String, lines: [String]) -> Set<Int> {
+        let candidate = lines.contains { line in
+            (line.hasPrefix("    ") || line.hasPrefix("\t") || line.hasPrefix(" \t") || line.hasPrefix("  \t") || line.hasPrefix("   \t"))
+                && line.contains("$")
+        }
+        guard candidate else { return [] }
+        var collector = CodeBlockLines()
+        collector.visit(Markdown.Document(parsing: source, options: [.disableSmartOpts]))
+        return collector.lines
+    }
+
+    private struct CodeBlockLines: MarkupWalker {
+        var lines = Set<Int>()
+
+        mutating func visitCodeBlock(_ codeBlock: CodeBlock) {
+            guard let range = codeBlock.range else { return }
+            lines.formUnion((range.lowerBound.line - 1)...(range.upperBound.line - 1))
+        }
     }
 
     private static func fenceMarker(_ trimmed: Substring) -> (character: Character, count: Int)? {
@@ -159,13 +185,16 @@ public enum MarkdownMath {
         return nil
     }
 
-    /// 把 HTML 里的占位符换回公式元素
+    /// 把 HTML 里的占位符换回公式元素；落在标签里（如图片的 alt、链接的 title）的换回原文
     public static func restore(_ html: String, formulas: [Formula]) -> String {
         guard !formulas.isEmpty, html.contains(open) || html.contains(continuation) else { return html }
         var out = ""
         out.reserveCapacity(html.utf8.count)
         var iterator = html.makeIterator()
         var pendingNewline = false
+        // 文本里的 < 都已转义，未转义的 < 只会是标签的开头
+        var inTag = false
+        var quote: Character?
         while let c = iterator.next() {
             if pendingNewline {
                 pendingNewline = false
@@ -182,10 +211,26 @@ public enum MarkdownMath {
                 while let d = iterator.next(), d != close { digits.append(d) }
                 if let index = Int(digits), formulas.indices.contains(index) {
                     let formula = formulas[index]
-                    let kind = formula.display ? "math-display" : "math-inline"
-                    out += "<span class=\"\(kind)\">\(HTMLEscaping.text(formula.tex))</span>"
+                    if inTag {
+                        let dollars = formula.display ? "$$" : "$"
+                        out += HTMLEscaping.attribute(dollars + formula.tex + dollars)
+                    } else {
+                        let kind = formula.display ? "math-display" : "math-inline"
+                        out += "<span class=\"\(kind)\">\(HTMLEscaping.text(formula.tex))</span>"
+                    }
                 }
             default:
+                if inTag {
+                    if let current = quote {
+                        if c == current { quote = nil }
+                    } else if c == "\"" || c == "'" {
+                        quote = c
+                    } else if c == ">" {
+                        inTag = false
+                    }
+                } else if c == "<" {
+                    inTag = true
+                }
                 out.append(c)
             }
         }

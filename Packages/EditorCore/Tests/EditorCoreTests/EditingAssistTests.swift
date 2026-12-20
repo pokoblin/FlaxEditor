@@ -250,4 +250,16 @@ final class EditingAssistTests: XCTestCase {
         let text = String(repeating: line, count: 25_000) as NSString // 约 1MB
         measure { _ = Folding.regions(in: text) }
     }
+
+    func testFoldingChecksCancellationDuringBracketScan() {
+        // 一行很长、没有括号：逐行阶段不检查，括号扫描阶段要定期检查
+        let text = String(repeating: "a", count: 300_000) as NSString
+        var calls = 0
+        _ = Folding.regions(in: text, isCancelled: { calls += 1; return false })
+        XCTAssertGreaterThanOrEqual(calls, 4)
+        var cancelledAfter = 0
+        let regions = Folding.regions(in: ("{\n" + String(repeating: "a", count: 300_000) + "\n}") as NSString,
+                                      isCancelled: { cancelledAfter += 1; return cancelledAfter > 1 })
+        XCTAssertEqual(regions, [])
+    }
 }

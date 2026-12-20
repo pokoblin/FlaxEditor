@@ -327,4 +327,27 @@ final class MultiCursorTests: XCTestCase {
         let moved = MultiCursor.move([TextSelection(caret: 0)], .subwordRight, in: text, extending: true)
         XCTAssertEqual(moved.map(\.range), [NSRange(location: 0, length: 3)])
     }
+
+    /// 按词 / 子词来回走一遍，收集所有落点
+    private func stops(_ text: NSString, _ step: (NSString, Int, Bool) -> Int) -> (forward: [Int], backward: [Int]) {
+        var forward: [Int] = [], backward: [Int] = []
+        var location = 0
+        while location < text.length { location = step(text, location, true); forward.append(location) }
+        while location > 0 { location = step(text, location, false); backward.append(location) }
+        return (forward, backward)
+    }
+
+    func testWordMovesStepOverComposedCharacters() {
+        // ❤️ = U+2764 U+FE0F；🇯🇵 两个区域指示符；👨‍👩‍👧 ZWJ 序列；-́ 是符号 + 组合符号
+        let text = "a ❤️ 🇯🇵🇯🇵 👨‍👩‍👧 x-\u{301}y" as NSString
+        let valid = Set((0...text.length).filter { $0 == text.length || text.rangeOfComposedCharacterSequence(at: $0).location == $0 })
+        for step in [MultiCursor.wordBoundary, MultiCursor.subwordBoundary] as [(NSString, Int, Bool) -> Int] {
+            let (forward, backward) = stops(text, step)
+            XCTAssertTrue(Set(forward + backward).isSubset(of: valid), "\(forward) \(backward)")
+        }
+        let words = stops(text, MultiCursor.wordBoundary)
+        let heart = text.range(of: "❤️")
+        XCTAssertTrue(words.forward.contains(NSMaxRange(heart)))
+        XCTAssertTrue(words.backward.contains(heart.location))
+    }
 }

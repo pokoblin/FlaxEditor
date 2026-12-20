@@ -162,8 +162,10 @@ public struct TabList: Equatable, Codable {
 
     /// 把 id 改名（文件被重命名 / 另存为）
     public mutating func rename(_ old: String, to new: String) {
-        guard old != new, let index = index(of: old) else { return }
+        guard old != new, contains(old) else { return }
+        // 先关掉同名的 new，再取 old 的位置（new 在 old 左边时下标会变）
         if contains(new) { close(new) }
+        guard let index = index(of: old) else { return }
         tabs[index].id = new
         if current == old { current = new }
         recent = recent.map { $0 == old ? new : $0 }

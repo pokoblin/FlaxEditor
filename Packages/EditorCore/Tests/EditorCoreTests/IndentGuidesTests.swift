@@ -84,4 +84,11 @@ final class IndentGuidesTests: XCTestCase {
             _ = IndentGuides.levels(in: text, lines: ranges, indentWidth: 4, tabWidth: 4)
         }
     }
+
+    func testZeroTabWidthDoesNotCrash() {
+        let text = "\t\tx\n  y" as NSString
+        XCTAssertEqual(IndentGuides.indentColumns(of: NSRange(location: 0, length: 4), in: text, tabWidth: 0), 2)
+        XCTAssertEqual(IndentGuides.levels(in: text, lines: [NSRange(location: 0, length: 4), NSRange(location: 4, length: 3)],
+                                           indentWidth: 0, tabWidth: 0), [2, 2])
+    }
 }

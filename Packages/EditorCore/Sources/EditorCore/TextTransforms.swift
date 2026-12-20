@@ -44,7 +44,8 @@ public enum TextTransforms {
             allowed.insert(charactersIn: "-._~")
             return string.addingPercentEncoding(withAllowedCharacters: allowed) ?? string
         case .urlDecode:
-            guard let decoded = string.replacingOccurrences(of: "+", with: " ").removingPercentEncoding else {
+            // 只做百分号解码；+ 原样保留（只有表单编码才把 + 当空格）
+            guard let decoded = string.removingPercentEncoding else {
                 throw TextTransformError(L("Not valid percent-encoded text"))
             }
             return decoded
@@ -428,6 +429,8 @@ struct JSONFormatter {
     private var index = 0
     private var output = ""
     private var depth = 0
+    /// 嵌套层数上限：逐层递归解析，过深会把栈用完
+    static let maxDepth = 512
 
     init(_ string: String, indent: String?) {
         chars = Array(string.utf16)
@@ -481,6 +484,7 @@ struct JSONFormatter {
             index += 1
             return
         }
+        guard depth < Self.maxDepth else { throw error(L("The JSON is nested too deeply")) }
         depth += 1
         var first = true
         while true {
@@ -586,6 +590,8 @@ struct XMLFormatter {
 
     private let chars: [unichar]
     private var index = 0
+    /// 元素嵌套层数上限：输出和释放节点树都是递归的，过深会把栈用完
+    static let maxDepth = 512
 
     init(_ string: String) { chars = Array(string.utf16) }
 
@@ -679,6 +685,7 @@ struct XMLFormatter {
                 if end - start >= 2, chars[end - 2] == 0x2F {
                     append(.element(name: name, start: raw, children: [], end: nil))
                 } else {
+                    guard stack.count <= Self.maxDepth else { throw TextTransformError(L("The XML is nested too deeply"), offset: start) }
                     stack.append((name, raw, start, []))
                 }
             }
@@ -690,6 +697,19 @@ struct XMLFormatter {
     }
 
     private static func isBlank(_ string: String) -> Bool { string.allSatisfy(\.isWhitespace) }
+
+    private static func writeVerbatim(_ nodes: [Node], into output: inout String) {
+        for node in nodes {
+            switch node {
+            case .raw(let string), .text(let string):
+                output += string
+            case .element(_, let start, let children, let end):
+                output += start
+                writeVerbatim(children, into: &output)
+                if let end { output += end }
+            }
+        }
+    }
 
     static func write(_ nodes: [Node], indent: String?, depth: Int, into output: inout String) {
         let nodes = nodes.filter { if case .text(let string) = $0 { return !isBlank(string) }; return true }
@@ -707,7 +727,12 @@ struct XMLFormatter {
                 output += start
                 guard let end else { continue }
                 let content = children.filter { if case .text(let string) = $0 { return !isBlank(string) }; return true }
-                if content.isEmpty {
+                let hasText = content.contains { if case .text = $0 { return true }; return false }
+                if hasText, content.count > 1 {
+                    // 混合内容（文字和标签交错，如 <p>Hello <b>world</b></p>）：空白有意义，整段原样输出
+                    writeVerbatim(children, into: &output)
+                    output += end
+                } else if content.isEmpty {
                     output += end
                 } else if content.count == 1, case .text(let string) = content[0] {
                     output += indent == nil ? string : string.trimmingCharacters(in: .whitespacesAndNewlines)

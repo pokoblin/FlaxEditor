@@ -73,6 +73,8 @@ public enum Folding {
         var opens: [(char: unichar, location: Int, line: Int)] = []
         var lineIndex = 0
         for location in 0..<length {
+            // 放在循环开头：放在后面会被非括号字符的 continue 跳过，几乎从不检查
+            if location % 65536 == 0, isCancelled() { return [] }
             while lineIndex + 1 < lines.count, lines[lineIndex + 1].start <= location { lineIndex += 1 }
             let char = chars[location]
             guard char == 0x7B || char == 0x7D || char == 0x5B || char == 0x5D else { continue }
@@ -89,7 +91,6 @@ public enum Folding {
                 byHeader[header.start] = FoldRegion(headerStart: header.start,
                                                     range: NSRange(location: header.contentEnd, length: location - header.contentEnd))
             }
-            if location % 65536 == 0, isCancelled() { return [] }
         }
 
         return byHeader.values.sorted { $0.range.location < $1.range.location }

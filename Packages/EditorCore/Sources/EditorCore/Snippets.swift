@@ -275,10 +275,13 @@ public enum SnippetParser {
                 if next.isASCII, next.isNumber {
                     var end = index + 1
                     while end < chars.count, chars[end].isASCII, chars[end].isNumber { end += 1 }
-                    flush()
-                    nodes.append(.tabStop(Int(String(chars[(index + 1)..<end]))!, []))
-                    index = end
-                    continue
+                    // 数字溢出时按字面处理
+                    if let number = Int(String(chars[(index + 1)..<end])) {
+                        flush()
+                        nodes.append(.tabStop(number, []))
+                        index = end
+                        continue
+                    }
                 }
                 if isNameStart(next) {
                     var end = index + 1
@@ -307,8 +310,7 @@ public enum SnippetParser {
         var index = start
         if index < chars.count, chars[index].isASCII, chars[index].isNumber {
             while index < chars.count, chars[index].isASCII, chars[index].isNumber { index += 1 }
-            let number = Int(String(chars[start..<index]))!
-            guard index < chars.count else { return nil }
+            guard let number = Int(String(chars[start..<index])), index < chars.count else { return nil }
             if chars[index] == "}" { return (.tabStop(number, []), index + 1) }
             guard chars[index] == ":" else { return nil }
             let inner = parse(chars, at: index + 1, stopAtBrace: true)

@@ -39,7 +39,8 @@ public struct FindOptions: Equatable {
 public enum TextSearch {
     public static func regex(pattern: String, options: FindOptions) throws -> NSRegularExpression {
         var body = options.usesRegex ? pattern : textualPattern(for: pattern, options: options)
-        if options.wholeWord { body = "\\b(?:" + body + ")\\b" }
+        // 前后不能紧挨着字母、数字、下划线（\\b 对 `foo()`、`$var`、`-x` 这类以符号开头或结尾的词不成立）
+        if options.wholeWord { body = "(?<!" + wordCharacter + ")(?:" + body + ")(?!" + wordCharacter + ")" }
         var regexOptions: NSRegularExpression.Options = []
         if options.ignoresCase { regexOptions.insert(.caseInsensitive) }
         if options.usesRegex {
@@ -49,6 +50,9 @@ public enum TextSearch {
         }
         return try NSRegularExpression(pattern: body, options: regexOptions)
     }
+
+    /// 「全词匹配」里算作单词组成部分的字符
+    static let wordCharacter = "[\\p{L}\\p{M}\\p{N}_]"
 
     /// 普通查找的查找词转成正则：按选项让每个字符也匹配它的等价写法、带变音符号或全角半角的变体
     static func textualPattern(for query: String, options: FindOptions) -> String {
@@ -95,6 +99,7 @@ public enum TextSearch {
     }
 
     /// 计算替换：返回升序、互不重叠的 (区间, 替换文本)。
+    /// 空匹配（`^`、`$`、前瞻等）也算：区间长度为 0，替换就是在该处插入；插入内容为空的空匹配略过。
     /// - only：只替换这些区间上的命中（nil 为全部）；excluding：跳过这些区间上的命中
     public static func replacements(in text: String, regex: NSRegularExpression, template: ReplacementTemplate,
                                     only: Set<NSRange>? = nil, excluding: Set<NSRange> = []) -> [(range: NSRange, string: String)] {
@@ -102,10 +107,12 @@ public enum TextSearch {
         let bound = template.bound(to: regex)
         let string = text as NSString
         regex.enumerateMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length)) { match, _, _ in
-            guard let match, match.range.length > 0 else { return }
+            guard let match else { return }
             if let only, !only.contains(match.range) { return }
             if excluding.contains(match.range) { return }
-            result.append((match.range, bound.expand(match, in: string)))
+            let replacement = bound.expand(match, in: string)
+            if match.range.length == 0, replacement.isEmpty { return }
+            result.append((match.range, replacement))
         }
         return result
     }

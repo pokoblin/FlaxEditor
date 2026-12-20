@@ -59,6 +59,13 @@ final class SnippetTests: XCTestCase {
         XCTAssertEqual(SnippetParser.expand("${1:a\\}b}").text, "a}b")
     }
 
+    func testOverflowingTabStopNumberIsLiteral() {
+        let huge = "99999999999999999999"
+        XCTAssertEqual(SnippetParser.expand("a $\(huge) b").text, "a $\(huge) b")
+        XCTAssertEqual(SnippetParser.expand("a ${\(huge)} b").text, "a ${\(huge)} b")
+        XCTAssertEqual(SnippetParser.expand("${\(huge):x}$1").text, "${\(huge):x}")
+    }
+
     func testUnclosedPlaceholderIsLiteral() {
         XCTAssertEqual(SnippetParser.expand("${1:abc").text, "${1:abc")
         XCTAssertEqual(SnippetParser.expand("${1x}").text, "${1x}")

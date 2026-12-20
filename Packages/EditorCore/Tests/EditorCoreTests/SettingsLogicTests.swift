@@ -33,6 +33,17 @@ final class SettingsLogicTests: XCTestCase {
         XCTAssertEqual(clean("x  ", newline: false), "x")
     }
 
+    func testTrimKeepsMarkdownHardBreaks() {
+        func markdown(_ text: String) -> String {
+            SaveCleanup.apply(SaveCleanup.replacements(in: text as NSString, trimTrailingWhitespace: true, ensureFinalNewline: false,
+                                                       preserveMarkdownHardBreaks: true), to: text)
+        }
+        // 两个以上空格结尾的非空行保留；一个空格、制表符结尾、空白行照常删
+        XCTAssertEqual(markdown("line one  \nline two   \nsingle \ntab\t\n   \nend  "), "line one  \nline two   \nsingle\ntab\n\nend  ")
+        // 默认不保留
+        XCTAssertEqual(clean("line one  \nb", newline: false), "line one\nb")
+    }
+
     func testEnsureFinalNewline() {
         XCTAssertEqual(clean("a", trim: false), "a\n")
         XCTAssertEqual(clean("a\n", trim: false), "a\n")

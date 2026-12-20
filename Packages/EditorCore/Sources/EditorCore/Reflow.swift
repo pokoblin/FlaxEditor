@@ -38,7 +38,7 @@ public enum Reflow {
         let lines = parseLines(text, options: options)
         guard !lines.isEmpty else { return nil }
 
-        // 要排的段落（行号区间），去重
+        // 要排的段落（行号区间），去重；多个选区碰到同一段落时区间会重叠，合并成一个
         var paragraphs: [ClosedRange<Int>] = []
         for selection in selectedRanges {
             let first = lineNumber(at: selection.location, in: lines)
@@ -50,8 +50,13 @@ public enum Reflow {
                 paragraphs += split(first...last, in: lines)
             }
         }
-        paragraphs = Array(Set(paragraphs.map { [$0.lowerBound, $0.upperBound] })).map { $0[0]...$0[1] }
-            .sorted { $0.lowerBound < $1.lowerBound }
+        paragraphs = paragraphs.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: []) { merged, range in
+            if let last = merged.last, range.lowerBound <= last.upperBound {
+                merged[merged.count - 1] = last.lowerBound...max(last.upperBound, range.upperBound)
+            } else {
+                merged.append(range)
+            }
+        }
         guard !paragraphs.isEmpty else { return nil }
 
         var replacements: [Replacement] = []

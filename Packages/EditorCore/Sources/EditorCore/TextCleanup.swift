@@ -88,8 +88,10 @@ public enum HiddenCharacter {
 // MARK: - 保存前处理
 
 public enum SaveCleanup {
-    /// 保存前的替换：删除每行行尾的空格 / 制表符，确保文末有换行（空文本不加）
-    public static func replacements(in text: NSString, trimTrailingWhitespace: Bool, ensureFinalNewline: Bool) -> [TextReplacement] {
+    /// 保存前的替换：删除每行行尾的空格 / 制表符，确保文末有换行（空文本不加）。
+    /// preserveMarkdownHardBreaks：非空行末尾以两个以上空格结尾时（Markdown 的硬换行）不删
+    public static func replacements(in text: NSString, trimTrailingWhitespace: Bool, ensureFinalNewline: Bool,
+                                    preserveMarkdownHardBreaks: Bool = false) -> [TextReplacement] {
         var result: [TextReplacement] = []
         let length = text.length
         var lastLineIsEmpty = length == 0 || text.character(at: length - 1) == 0x0A
@@ -102,7 +104,9 @@ public enum SaveCleanup {
                 while end < length, text.character(at: end) != 0x0A { end += 1 }
                 var trimmed = end
                 while trimmed > lineStart, [0x20, 0x09].contains(text.character(at: trimmed - 1)) { trimmed -= 1 }
-                if trimmed < end {
+                let isHardBreak = preserveMarkdownHardBreaks && trimmed > lineStart && end - trimmed >= 2
+                    && text.character(at: end - 1) == 0x20 && text.character(at: end - 2) == 0x20
+                if trimmed < end, !isHardBreak {
                     result.append(TextReplacement(range: NSRange(location: trimmed, length: end - trimmed), string: ""))
                     if end == length, trimmed == lineStart { lastLineIsEmpty = true }
                 }

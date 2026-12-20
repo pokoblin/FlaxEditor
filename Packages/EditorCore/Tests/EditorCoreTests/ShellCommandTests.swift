@@ -40,8 +40,28 @@ final class ShellCommandTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 3)
     }
 
+    func testTimeoutWithBackgroundProcessHoldingPipes() {
+        // 后台进程占着输出管道，shell 卡在 wait 上；超时要结束整个进程组并立刻返回
+        let start = Date()
+        XCTAssertEqual(run("sleep 300 & echo hi; wait", timeout: 0.5), .failure(.timedOut(0.5)))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+    }
+
+    func testExitWithBackgroundProcessDoesNotHang() {
+        // shell 已退出，但后台进程还开着 stdout：限时等待后用已读到的输出收尾
+        let start = Date()
+        XCTAssertEqual(try run("sleep 300 & echo hi", timeout: 10).get(), "hi\n")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+    }
+
     func testCancel() {
         XCTAssertEqual(run("sleep 5", cancelAfter: 0.3), .failure(.cancelled))
+    }
+
+    func testCancelWithBackgroundProcess() {
+        let start = Date()
+        XCTAssertEqual(run("sleep 300 & sleep 300 | cat", cancelAfter: 0.3), .failure(.cancelled))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
     }
 
     func testCommandIgnoringLargeInput() {

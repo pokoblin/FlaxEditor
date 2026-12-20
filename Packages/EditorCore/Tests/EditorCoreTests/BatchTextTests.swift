@@ -149,6 +149,26 @@ final class TextTransformTests: XCTestCase {
         XCTAssertEqual(try TextTransforms.formatXML(pretty, indent: nil), xml.replacingOccurrences(of: "</x> <y>", with: "</x><y>"))
     }
 
+    func testFormatXMLKeepsMixedContentWhitespace() throws {
+        let xml = "<doc><p>Hello <b>world</b> again</p><q><i>a</i> <i>b</i>.</q></doc>"
+        XCTAssertEqual(try TextTransforms.formatXML(xml, indent: "  "), """
+        <doc>
+          <p>Hello <b>world</b> again</p>
+          <q><i>a</i> <i>b</i>.</q>
+        </doc>
+        """)
+        XCTAssertEqual(try TextTransforms.formatXML(xml, indent: nil), xml)
+    }
+
+    func testDeepNestingFailsInsteadOfCrashing() {
+        let depth = 100_000
+        XCTAssertThrowsError(try TextTransforms.formatJSON(String(repeating: "[", count: depth) + String(repeating: "]", count: depth), indent: "  "))
+        XCTAssertThrowsError(try TextTransforms.formatXML(String(repeating: "<a>", count: depth) + String(repeating: "</a>", count: depth), indent: "  "))
+        // 上限以内照常
+        let nested = String(repeating: "[", count: 100) + String(repeating: "]", count: 100)
+        XCTAssertEqual(try TextTransforms.formatJSON(nested, indent: nil), nested)
+    }
+
     func testFormatXMLErrors() {
         func offset(_ s: String) -> Int? {
             do { _ = try TextTransforms.formatXML(s, indent: "  "); return nil } catch { return (error as? TextTransformError)?.offset }
@@ -162,7 +182,9 @@ final class TextTransformTests: XCTestCase {
 
     func testURLAndBase64() throws {
         XCTAssertEqual(try t("a b/中?x=1&y", .urlEncode), "a%20b%2F%E4%B8%AD%3Fx%3D1%26y")
-        XCTAssertEqual(try t("a%20b+c%E4%B8%AD", .urlDecode), "a b c中")
+        // 只做百分号解码，+ 原样保留
+        XCTAssertEqual(try t("a%20b+c%E4%B8%AD", .urlDecode), "a b+c中")
+        XCTAssertEqual(try t("1%2B1", .urlDecode), "1+1")
         XCTAssertThrowsError(try t("%E4%B8", .urlDecode))
         XCTAssertEqual(try t("中文 ok", .base64Encode), "5Lit5paHIG9r")
         XCTAssertEqual(try t("5Lit5paH\nIG9r", .base64Decode), "中文 ok")

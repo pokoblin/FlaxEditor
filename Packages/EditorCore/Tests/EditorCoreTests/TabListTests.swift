@@ -13,6 +13,21 @@ final class TabListTests: XCTestCase {
         XCTAssertEqual(list.current, "b")
     }
 
+    func testRenameOntoOpenTabToTheLeft() {
+        // new 在 old 左边且已打开：先关掉 new，old 的下标随之左移
+        var list = TabList()
+        list.open("a"); list.open("b")
+        list.rename("b", to: "a")
+        XCTAssertEqual(list.ids, ["a"])
+        XCTAssertEqual(list.current, "a")
+
+        var three = TabList()
+        three.open("x"); three.open("y"); three.open("z"); three.select("z")
+        three.rename("z", to: "x")
+        XCTAssertEqual(three.ids, ["y", "x"])
+        XCTAssertEqual(three.current, "x")
+    }
+
     func testPreviewReplacesPreview() {
         var list = TabList()
         list.open("a")

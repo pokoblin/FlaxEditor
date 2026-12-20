@@ -31,7 +31,13 @@ public enum FuzzyMatch {
 
         let lowerQuery = query.map { $0.lowercased() }
         let lowerCandidate = candidate.map { $0.lowercased() }
+        // 偏向词首的贪心匹配跳过了字符可能导致后面配不上（`tst` 对 `test_s.go`），这时退回最早出现处的子序列匹配
+        return match(query, lowerQuery, in: candidate, lowerCandidate, prefersBoundaries: true)
+            ?? match(query, lowerQuery, in: candidate, lowerCandidate, prefersBoundaries: false)
+    }
 
+    private static func match(_ query: [Character], _ lowerQuery: [String], in candidate: [Character], _ lowerCandidate: [String],
+                              prefersBoundaries: Bool) -> Result? {
         var indices: [Int] = []
         indices.reserveCapacity(query.count)
         var score = 0
@@ -44,7 +50,7 @@ public enum FuzzyMatch {
             while i < lowerCandidate.count {
                 if lowerCandidate[i] == needle {
                     if firstHit == nil { firstHit = i }
-                    if isBoundary(candidate, i) || (indices.last.map { $0 + 1 == i } ?? false) {
+                    if !prefersBoundaries || isBoundary(candidate, i) || (indices.last.map { $0 + 1 == i } ?? false) {
                         boundaryHit = i
                         break
                     }

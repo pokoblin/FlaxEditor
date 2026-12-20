@@ -32,6 +32,41 @@ final class TextSearchReplaceTests: XCTestCase {
     }
 }
 
+extension TextSearchReplaceTests {
+    private func wholeWordMatches(_ pattern: String, in text: String, regex usesRegex: Bool = false) throws -> [String] {
+        let regex = try TextSearch.regex(pattern: pattern, options: FindOptions(usesRegex: usesRegex, ignoresCase: false, wholeWord: true))
+        let string = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).map { string.substring(with: $0.range) }
+    }
+
+    func testWholeWordWithSymbolEdges() throws {
+        XCTAssertEqual(try wholeWordMatches("foo()", in: "foo() xfoo() foo();"), ["foo()", "foo()"])
+        XCTAssertEqual(try wholeWordMatches("$var", in: "$var $variable a$var echo $var"), ["$var", "$var"])
+        XCTAssertEqual(try wholeWordMatches("-x", in: "ls -x -xy a-x"), ["-x"])
+        XCTAssertEqual(try wholeWordMatches("cat", in: "cat concat cats cat_ cat."), ["cat", "cat"])
+        XCTAssertEqual(try wholeWordMatches("中文", in: "中文 中文字"), ["中文"])
+        XCTAssertEqual(try wholeWordMatches("\\$\\w+", in: "$a b$c $d", regex: true), ["$a", "$d"])
+        XCTAssertEqual(try wholeWordMatches("a|b", in: "a ab b", regex: true), ["a", "b"])
+    }
+
+    private func regexReplaceAll(_ text: String, _ pattern: String, _ replacement: String) throws -> (String, Int) {
+        let options = FindOptions(usesRegex: true, ignoresCase: false)
+        let regex = try TextSearch.regex(pattern: pattern, options: options)
+        let items = TextSearch.replacements(in: text, regex: regex, template: TextSearch.template(for: replacement, options: options))
+        return (TextSearch.apply(items, to: text), items.count)
+    }
+
+    func testZeroLengthMatchesInsert() throws {
+        XCTAssertEqual(try regexReplaceAll("a\nb\nc", "^", "> ").0, "> a\n> b\n> c")
+        XCTAssertEqual(try regexReplaceAll("a\nb", "$", ";").0, "a;\nb;")
+        XCTAssertEqual(try regexReplaceAll("ab12", "(?=\\d)", "_").0, "ab_1_2")
+        // 插入内容为空的空匹配不算
+        XCTAssertEqual(try regexReplaceAll("a\nb", "^", "").1, 0)
+        // 空匹配和非空匹配混合
+        XCTAssertEqual(try regexReplaceAll("ab", "x*", "-").0, "-a-b-")
+    }
+}
+
 final class ReplacementTemplateTests: XCTestCase {
     private func replaceAll(_ text: String, _ pattern: String, _ replacement: String,
                             options: FindOptions = FindOptions(usesRegex: true, ignoresCase: false)) throws -> String {
