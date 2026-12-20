@@ -150,6 +150,8 @@ final class EditorSettings {
         static let closesWindowWithLastTab = "closesWindowWithLastTab"
         static let untitledCloseBehavior = "untitledCloseBehavior"
         static let newDocumentEncoding = "newDocumentEncoding"
+        /// 按编码名记（旧版按 presets 下标记在 newDocumentEncoding 里，调整 presets 顺序会错位）
+        static let newDocumentEncodingName = "newDocumentEncodingName"
         static let newDocumentLineEnding = "newDocumentLineEnding"
         static let prefersGB18030 = "prefersGB18030"
         static let extensionOverrides = "syntaxExtensionOverrides"
@@ -239,7 +241,8 @@ final class EditorSettings {
     static let defaultFontSize: CGFloat = 12
 
     var fontSize: CGFloat {
-        get { CGFloat(defaults.double(forKey: Key.fontSize)) }
+        // 导入或同步来的值可能越界：读的时候也限制在范围内
+        get { min(max(CGFloat(defaults.double(forKey: Key.fontSize)), Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound) }
         set {
             let clamped = min(max(newValue, Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound)
             defaults.set(Double(clamped), forKey: Key.fontSize)
@@ -322,7 +325,7 @@ final class EditorSettings {
     }
 
     var tabWidth: Int {
-        get { max(1, defaults.integer(forKey: Key.tabWidth)) }
+        get { min(max(1, defaults.integer(forKey: Key.tabWidth)), 16) }
         set { defaults.set(min(max(newValue, 1), 16), forKey: Key.tabWidth); notify() }
     }
 
@@ -474,10 +477,17 @@ final class EditorSettings {
 
     var newDocumentEncoding: FileEncoding {
         get {
+            if let name = defaults.string(forKey: Key.newDocumentEncodingName) {
+                return FileEncoding.presets.first { $0.name == name } ?? .utf8
+            }
             let index = defaults.integer(forKey: Key.newDocumentEncoding)
             return FileEncoding.presets.indices.contains(index) ? FileEncoding.presets[index] : .utf8
         }
-        set { defaults.set(max(0, newValue.presetTag), forKey: Key.newDocumentEncoding); notify() }
+        set {
+            defaults.set(newValue.name, forKey: Key.newDocumentEncodingName)
+            defaults.removeObject(forKey: Key.newDocumentEncoding)
+            notify()
+        }
     }
 
     var newDocumentLineEnding: LineEnding {

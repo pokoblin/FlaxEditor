@@ -47,6 +47,8 @@ final class SettingsSyncController {
         static let lastLocal = "settingsSync.lastLocalDigest"
         static let localChangedAt = "settingsSync.localChangedAt"
         static let lastSyncDate = "settingsSync.lastSyncDate"
+        /// 上次同步完成时的主题 / 语法 / 片段文件（判断别的 Mac 删了哪些）
+        static let lastSyncedFiles = "settingsSync.lastSyncedFiles"
     }
 
     private let defaults = UserDefaults.standard
@@ -87,8 +89,19 @@ final class SettingsSyncController {
                 self.scheduleSync()
             }
         }
+        // 窗口位置、查找历史等也会写偏好：只有参与同步的偏好真的变了才排队
+        preferenceSnapshot = currentPreferenceSnapshot()
+        let preferencesChanged: @Sendable (Notification) -> Void = { [weak self] notification in
+            MainActor.assumeIsolated {
+                guard let self, !self.isSyncing else { return }
+                let snapshot = self.currentPreferenceSnapshot()
+                guard !snapshot.isEqual(self.preferenceSnapshot) else { return }
+                self.preferenceSnapshot = snapshot
+                self.scheduleSync()
+            }
+        }
         observers = [
-            center.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main, using: schedule),
+            center.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main, using: preferencesChanged),
             center.addObserver(forName: .shortcutsDidChange, object: nil, queue: .main, using: schedule),
             center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sync() } },
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sync() } },
@@ -108,6 +121,15 @@ final class SettingsSyncController {
         folderSource = nil
         pending?.cancel()
         pending = nil
+    }
+
+    private var preferenceSnapshot: NSDictionary = [:]
+
+    private func currentPreferenceSnapshot() -> NSDictionary {
+        var values: [String: Any] = [:]
+        for key in SettingsTransfer.schema.keys { values[key] = defaults.object(forKey: key) }
+        values[EditorSettings.Key.followsSystemAppearance] = defaults.object(forKey: EditorSettings.Key.followsSystemAppearance)
+        return values as NSDictionary
     }
 
     private func scheduleSync(after delay: TimeInterval = 2) {
@@ -166,17 +188,23 @@ final class SettingsSyncController {
             switch action {
             case .none:
                 if defaults.string(forKey: Key.lastSynced) != local { defaults.set(local, forKey: Key.lastSynced) }
+                let files = archive.files.keys.sorted()
+                if defaults.stringArray(forKey: Key.lastSyncedFiles) != files { defaults.set(files, forKey: Key.lastSyncedFiles) }
                 lastError = nil
                 return
             case .upload:
                 try FileManager.default.createDirectory(at: ICloudDrive.folder, withIntermediateDirectories: true)
                 try coordinatedWrite(archive.encoded(), to: url)
                 defaults.set(local, forKey: Key.lastSynced)
+                defaults.set(archive.files.keys.sorted(), forKey: Key.lastSyncedFiles)
                 log.info("uploaded settings")
             case .download:
-                guard let remoteData, let remoteDigest else { return }
-                try SettingsTransfer.apply(remoteData, mirroring: true)
+                guard let remoteData, let remoteDigest, let remote else { return }
+                // 上次同步时两边都有、现在云端没有的文件是别的 Mac 删掉的：本机也删，免得又被传回去
+                let previous = Set(defaults.stringArray(forKey: Key.lastSyncedFiles) ?? [])
+                try SettingsTransfer.apply(remoteData, mirroring: true, removingFiles: previous.subtracting(remote.archive.files.keys))
                 defaults.set(remoteDigest, forKey: Key.lastSynced)
+                defaults.set(remote.archive.files.keys.sorted(), forKey: Key.lastSyncedFiles)
                 // 套用后的本机设置算作已知状态；本机多出的文件（云端没有）下次会补传上去
                 defaults.set(SettingsSync.digest(of: SettingsTransfer.makeArchive(includingFiles: true)), forKey: Key.lastLocal)
                 log.info("applied settings from iCloud Drive")

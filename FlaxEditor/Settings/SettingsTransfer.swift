@@ -15,7 +15,7 @@ enum SettingsTransfer {
         Key.trimsTrailingWhitespace: .bool, Key.ensuresFinalNewline: .bool,
         Key.followsSystemAppearance: .bool, Key.lightTheme: .string, Key.darkTheme: .string,
         Key.launchBehavior: .string, Key.closesWindowWithLastTab: .bool, Key.untitledCloseBehavior: .string,
-        Key.newDocumentEncoding: .integer, Key.newDocumentLineEnding: .integer, Key.prefersGB18030: .bool,
+        Key.newDocumentEncoding: .integer, Key.newDocumentEncodingName: .string, Key.newDocumentLineEnding: .integer, Key.prefersGB18030: .bool,
         Key.extensionOverrides: .stringMap,
         Key.completionEnabled: .bool, Key.completionMinPrefix: .integer, Key.completionAcceptsReturn: .bool,
         Key.completionInStringsAndComments: .bool,
@@ -36,7 +36,9 @@ enum SettingsTransfer {
     static func makeArchive(includingFiles: Bool) -> SettingsArchive {
         let defaults = UserDefaults.standard
         var preferences: [String: SettingsArchive.Value] = [:]
-        for (key, kind) in schema {
+        // 跟随系统外观时当前主题是按亮暗派生的：不放进归档，否则一亮一暗两台 Mac 的同步会来回覆盖
+        let followsSystem = defaults.bool(forKey: Key.followsSystemAppearance)
+        for (key, kind) in schema where !(followsSystem && key == Key.theme) {
             guard let raw = defaults.object(forKey: key) else { continue }
             switch kind {
             case .bool: if let v = raw as? Bool { preferences[key] = .bool(v) }
@@ -59,7 +61,7 @@ enum SettingsTransfer {
             }
         }
         return SettingsArchive(preferences: preferences, shortcuts: ShortcutManager.shared.overrides.storage,
-                               theme: EditorSettings.shared.theme.name, files: files,
+                               theme: followsSystem ? nil : EditorSettings.shared.theme.name, files: files,
                                appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
     }
 
@@ -114,9 +116,10 @@ enum SettingsTransfer {
     }
 
     /// 应用导入的设置，返回给用户看的摘要。
-    /// mirroring：同步时让本机与之一致，文件里没有的偏好恢复默认（文件只增不删）
+    /// mirroring：同步时让本机与之一致，文件里没有的偏好恢复默认（文件只增不删）。
+    /// removingFiles：上次同步时还有、这份归档里已没有的文件（别的 Mac 删了），本机也删掉
     @discardableResult
-    static func apply(_ data: Data, mirroring: Bool = false) throws -> String {
+    static func apply(_ data: Data, mirroring: Bool = false, removingFiles: Set<String> = []) throws -> String {
         let result = try SettingsArchive.decode(data, schema: schema)
         let archive = result.archive
         let defaults = UserDefaults.standard
@@ -134,7 +137,11 @@ enum SettingsTransfer {
                 failed.append(path)
             }
         }
-        if written > 0 {
+        var removed = 0
+        for path in removingFiles.sorted() where archive.files[path] == nil && SettingsArchive.isAllowedFilePath(path) {
+            if (try? FileManager.default.removeItem(at: supportDirectory.appendingPathComponent(path))) != nil { removed += 1 }
+        }
+        if written > 0 || removed > 0 {
             ThemeStore.shared.reload()
             SyntaxStore.shared.reload()
         }
@@ -150,6 +157,10 @@ enum SettingsTransfer {
             case .string(let v): defaults.set(v, forKey: key)
             case .stringMap(let v): defaults.set(v, forKey: key)
             }
+        }
+        // 旧版导出的只有按下标记的新文档编码：让它生效
+        if archive.preferences[Key.newDocumentEncoding] != nil, archive.preferences[Key.newDocumentEncodingName] == nil {
+            defaults.removeObject(forKey: Key.newDocumentEncodingName)
         }
         if archive.preferences[EditorSettings.Key.theme] == nil, let theme = archive.theme {
             defaults.set(theme, forKey: EditorSettings.Key.theme)
