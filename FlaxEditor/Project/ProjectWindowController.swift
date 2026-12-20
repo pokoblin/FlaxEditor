@@ -43,6 +43,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     private var watcher: FileWatcher?
     private var fileListCache: [String]?
+    /// 文件变化的代数：扫描期间有变化时扫描结果不缓存
+    private var fileListGeneration = 0
     private var fileListCallbacks: [([String]) -> Void] = []
     private var isScanningFiles = false
     private lazy var quickOpenPanel = QuickOpenPanelController { [weak self] path in
@@ -347,7 +349,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     private func discardDocument(_ id: String, saving: Bool) {
         pendingSelections[id] = nil
         guard let document = tabDocuments.removeValue(forKey: id) else { return }
-        editors[ObjectIdentifier(document)] = nil
+        editors.removeValue(forKey: ObjectIdentifier(document))?.detachFromDocument()
         if document === currentDocument {
             document.removeWindowController(self)
             currentDocument = nil
@@ -387,7 +389,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         guard let document = notification.object as? Document, let old = tabID(of: document), let url = document.fileURL else { return }
         let new = ProjectFiles.canonicalURL(url).path
         guard new != old else { return }
-        if let existing = tabDocuments[new], existing !== document { discardDocument(new, saving: true) }
+        // 被另存为覆盖的旧文档不能再自动保存，否则会把旧内容写回刚保存的文件
+        if let existing = tabDocuments[new], existing !== document { discardDocument(new, saving: false) }
         tabs.rename(old, to: new)
         tabDocuments[old] = nil
         tabDocuments[new] = document
@@ -494,7 +497,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
             placeholder.removeWindowController(project)
             project.currentDocument = nil
         }
-        project.editors.removeValue(forKey: ObjectIdentifier(placeholder))
+        project.editors.removeValue(forKey: ObjectIdentifier(placeholder))?.detachFromDocument()
         placeholder.close()
         project.displayCurrent()
         return true
@@ -736,6 +739,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     private func filesDidChange(directories: [String], needsRescan: Bool) {
         fileListCache = nil
+        fileListGeneration += 1
         sidebar.fileTree.refresh(directories: directories, needsRescan: needsRescan)
     }
 
@@ -746,12 +750,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         guard !isScanningFiles else { return }
         isScanningFiles = true
         let root = rootURL
+        let generation = fileListGeneration
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let files = ProjectFiles.allFiles(in: root)
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.isScanningFiles = false
-                self.fileListCache = files
+                // 扫描期间文件又变了：这份结果可能已过时，只交给等着的调用方，不缓存
+                if generation == self.fileListGeneration { self.fileListCache = files }
                 let callbacks = self.fileListCallbacks
                 self.fileListCallbacks = []
                 callbacks.forEach { $0(files) }

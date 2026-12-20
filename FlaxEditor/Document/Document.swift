@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import EditorCore
 
 extension Notification.Name {
@@ -54,7 +55,7 @@ final class Document: NSDocument {
     }
 
     /// 文本每改一次加一，用来判断先编码好的保存数据是否还对得上
-    private var textGeneration = 0
+    private(set) var textGeneration = 0
     /// 自动保存前检查编码时已经编码好的数据，data(ofType:) 直接用，免得整篇再编码一遍
     private var preparedSaveData: (data: Data, generation: Int, encoding: FileEncoding, lineEnding: LineEnding)?
 
@@ -106,6 +107,10 @@ final class Document: NSDocument {
             if isDocumentEdited { updateChangeCount(.changeCleared) }
             return replyShouldClose(delegate, shouldCloseSelector, contextInfo)
         }
+        // 当前编码表示不了的改动：自动保存写不进文件，不问就关会把改动丢掉
+        if fileURL != nil, let shouldCloseSelector, unencodableText != nil {
+            return askAboutUnencodableText { self.replyShouldClose(delegate, shouldCloseSelector, contextInfo, $0) }
+        }
         guard DraftStore.canSave(self), let shouldCloseSelector else {
             return super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
         }
@@ -125,11 +130,43 @@ final class Document: NSDocument {
     }
 
     /// 回调签名：- (void)document:(NSDocument *)doc shouldClose:(BOOL)shouldClose contextInfo:(void *)contextInfo
-    private func replyShouldClose(_ delegate: Any, _ selector: Selector, _ contextInfo: UnsafeMutableRawPointer?) {
+    private func replyShouldClose(_ delegate: Any, _ selector: Selector, _ contextInfo: UnsafeMutableRawPointer?, _ shouldClose: Bool = true) {
         let target = delegate as AnyObject
         typealias Reply = @convention(c) (AnyObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
         let reply = unsafeBitCast(target.method(for: selector), to: Reply.self)
-        reply(target, selector, self, true, contextInfo)
+        reply(target, selector, self, shouldClose, contextInfo)
+    }
+
+    /// 关闭时有当前编码存不了的改动：存为 UTF-8、不存、或取消
+    private func askAboutUnencodableText(_ reply: @escaping (Bool) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Couldn’t save using \(fileEncoding.name)")
+        alert.informativeText = String(localized: "The text contains characters this encoding can’t represent. Choose another encoding (such as UTF-8) and save again.")
+        alert.addButton(withTitle: String(localized: "Save as UTF-8"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Don’t Save"))
+        let handle: (NSApplication.ModalResponse) -> Void = { [self] response in
+            switch response {
+            case .alertFirstButtonReturn:
+                guard let url = fileURL, let type = fileType else { return reply(false) }
+                setFileEncoding(.utf8)
+                save(to: url, ofType: type, for: .saveOperation) { error in
+                    if let error { self.presentError(error) }
+                    reply(error == nil)
+                }
+            case .alertThirdButtonReturn:
+                unsavedText = nil
+                updateChangeCount(.changeCleared)
+                reply(true)
+            default:
+                reply(false)
+            }
+        }
+        if let window = windowForSheet ?? ProjectWindowController.owner(of: self)?.window {
+            alert.beginSheetModal(for: window, completionHandler: handle)
+        } else {
+            handle(alert.runModal())
+        }
     }
 
     private func askToClose(withDelegate delegate: Any, shouldClose selector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
@@ -182,6 +219,11 @@ final class Document: NSDocument {
         guard let url = fileURL, let known = fileModificationDate,
               let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
               date > known else { return }
+        // 只改了修改时间、内容没变（touch、git checkout 出同样的内容）：不重新读入，免得清掉撤销历史和手选的编码
+        if let diskDigest, let data = try? Data(contentsOf: url), SHA256.hash(data: data) == diskDigest {
+            fileModificationDate = date
+            return
+        }
         if isDocumentEdited {
             changedOnDisk = true
         } else {
@@ -206,6 +248,7 @@ final class Document: NSDocument {
     nonisolated override func read(from data: Data, ofType typeName: String) throws {
         // 文件不并发读取（canConcurrentlyReadDocuments 为 false），AppKit 在主线程调用
         performOnMainAndWait {
+            diskDigest = SHA256.hash(data: data)
             let result = FileEncoding.detectWithConfidence(data, prefersGB18030: EditorSettings.shared.prefersGB18030)
             load(string: result.string, encoding: result.encoding, confidence: result.confidence)
         }
@@ -213,6 +256,10 @@ final class Document: NSDocument {
 
     /// 自动保存时当前编码表示不了的文本：不写文件，退出时放进窗口恢复数据，下次打开时还原（nil 表示没有）
     private(set) var unsavedText: String?
+    /// 磁盘上这个文件的内容摘要（读入、存盘时记下），用来分辨文件是否真的被别的程序改过
+    private var diskDigest: SHA256.Digest?
+    /// data(ofType:) 刚生成、正要写出的内容的摘要；写到 fileURL 成功后才算数
+    private var writingDigest: SHA256.Digest?
 
     /// 手动保存（不含自动保存）前按设置删除行尾空白、补文末换行
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
@@ -238,7 +285,11 @@ final class Document: NSDocument {
                 DispatchQueue.main.async { ProjectWindowController.owner(of: self)?.window?.invalidateRestorableState() }
             }
             // 存盘覆盖了磁盘上的版本
-            if error == nil, let self, saveOperation != .autosaveElsewhereOperation { self.changedOnDisk = false }
+            if error == nil, let self, saveOperation != .autosaveElsewhereOperation {
+                self.changedOnDisk = false
+                self.diskDigest = self.writingDigest
+            }
+            self?.writingDigest = nil
             // 写出的文件换行符已统一，编码也按当前设置写出
             if error == nil, let self, saveOperation != .autosaveElsewhereOperation,
                self.mixedLineEndings != nil || self.encodingConfidence != .certain {
@@ -345,12 +396,26 @@ final class Document: NSDocument {
         if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
             textView.replace(ranges: items.map(\.range), with: items.map(\.string), actionName: actionName)
         } else {
+            // 没有编辑器（标签还没显示过）时自己登记撤销：换回原文，新位置按前面替换的长度差推算
+            let string = textStorage.string as NSString
+            var delta = 0
+            let inverse = items.map { item -> (range: NSRange, string: String) in
+                let length = (item.string as NSString).length
+                let range = NSRange(location: item.range.location + delta, length: length)
+                delta += length - item.range.length
+                return (range, string.substring(with: item.range))
+            }
             textStorage.beginEditing()
             for item in items.reversed() {
                 textStorage.replaceCharacters(in: item.range, with: item.string)
             }
             textStorage.endEditing()
-            updateChangeCount(.changeDone)
+            if let undoManager {
+                undoManager.registerUndo(withTarget: self) { $0.applyReplacements(inverse, actionName: actionName) }
+                undoManager.setActionName(actionName)
+            } else {
+                updateChangeCount(.changeDone)
+            }
         }
     }
 
@@ -359,7 +424,8 @@ final class Document: NSDocument {
         guard settings.trimsTrailingWhitespaceOnSave || settings.ensuresFinalNewlineOnSave else { return }
         let replacements = SaveCleanup.replacements(in: textStorage.string as NSString,
                                                     trimTrailingWhitespace: settings.trimsTrailingWhitespaceOnSave,
-                                                    ensureFinalNewline: settings.ensuresFinalNewlineOnSave)
+                                                    ensureFinalNewline: settings.ensuresFinalNewlineOnSave,
+                                                    preserveMarkdownHardBreaks: syntax?.name == "Markdown")
         guard !replacements.isEmpty else { return }
         // 通过编辑器修改：可撤销，多光标、折叠等跟着调整
         if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
@@ -374,6 +440,12 @@ final class Document: NSDocument {
     }
 
     override func data(ofType typeName: String) throws -> Data {
+        let data = try makeData()
+        writingDigest = SHA256.hash(data: data)
+        return data
+    }
+
+    private func makeData() throws -> Data {
         if let prepared = preparedSaveData {
             preparedSaveData = nil
             if prepared.generation == textGeneration, prepared.encoding == fileEncoding, prepared.lineEnding == lineEnding {

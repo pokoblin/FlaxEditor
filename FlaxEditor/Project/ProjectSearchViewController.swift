@@ -263,14 +263,17 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         search()
     }
 
-    private func search() {
+    /// keepsDismissed：替换后重搜时保留用户移除的结果（查询或选项变了才清空）
+    private func search(keepsDismissed: Bool = false) {
         cancel()
         results = []
         totalMatches = 0
         currentRegex = nil
         reachedLimit = false
-        dismissedFiles = []
-        dismissedMatches = [:]
+        if !keepsDismissed {
+            dismissedFiles = []
+            dismissedMatches = [:]
+        }
         replaceAllButton.isEnabled = false
         outlineView.reloadData()
 
@@ -340,8 +343,12 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     private func append(_ batch: (URL, String, [LineMatch])) {
+        guard !dismissedFiles.contains(batch.1) else { return }
+        let dismissed = dismissedMatches[batch.1] ?? []
+        let matches = batch.2.filter { !dismissed.contains($0.range) }
+        guard !matches.isEmpty else { return }
         let file = FileResult(url: batch.0, relativePath: batch.1)
-        file.matches = batch.2.map { MatchItem(file: file, match: $0) }
+        file.matches = matches.map { MatchItem(file: file, match: $0) }
         results.append(file)
         totalMatches += file.matches.count
         outlineView.insertItems(at: IndexSet(integer: results.count - 1), inParent: nil, withAnimation: [])
@@ -408,11 +415,16 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         let root = project.rootURL
         var replaced = 0, changedFiles = 0
         var failures: [String] = []
+        var applied: [String: [(range: NSRange, string: String)]] = [:]
         for path in paths {
             let url = root.appendingPathComponent(path)
             let (only, excluding) = filter(path)
             let compute = { (text: String) in
-                TextSearch.replacements(in: text, regex: regex, template: template, only: only, excluding: excluding)
+                // 结果列表不列零宽匹配，替换也不碰它们，两边一致
+                let items = TextSearch.replacements(in: text, regex: regex, template: template, only: only, excluding: excluding)
+                    .filter { $0.range.length > 0 }
+                applied[path] = items
+                return items
             }
             if let document = NSDocumentController.shared.document(for: url) as? Document {
                 let items = compute(document.textStorage.string)
@@ -430,7 +442,16 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
             }
         }
         notice = String(localized: "Replaced \(replaced) matches in \(changedFiles) files")
-        search()
+        // 被移除的命中在替换后位置会移动：按前面替换的长度差平移
+        for (path, items) in applied where !items.isEmpty {
+            guard let ranges = dismissedMatches[path] else { continue }
+            dismissedMatches[path] = Set(ranges.map { range in
+                let delta = items.filter { $0.range.location < range.location }
+                    .reduce(0) { $0 + ($1.string as NSString).length - $1.range.length }
+                return NSRange(location: range.location + delta, length: range.length)
+            })
+        }
+        search(keepsDismissed: true)
         if !failures.isEmpty {
             let alert = NSAlert()
             alert.messageText = String(localized: "Some files couldn’t be changed")

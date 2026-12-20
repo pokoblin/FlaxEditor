@@ -10,6 +10,9 @@ nonisolated enum GitRepository {
             "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
             "/opt/homebrew/bin/git",
             "/usr/local/bin/git",
+            "/opt/local/bin/git",                              // MacPorts
+            "/run/current-system/sw/bin/git",                  // nix-darwin
+            NSHomeDirectory() + "/.nix-profile/bin/git",       // Nix
         ]
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
     }()
@@ -43,6 +46,15 @@ nonisolated enum GitRepository {
     }
 
     /// 运行 git，成功时返回 stdout
+    /// 目录（及子目录）里 git 认为该列出的文件：已跟踪的和未被 .gitignore 排除的新文件，路径相对 directory。
+    /// 不在仓库里或没有 git 时为 nil
+    static func listFiles(in directory: URL) -> [String]? {
+        guard let data = run(["ls-files", "--cached", "--others", "--exclude-standard", "-z"], in: directory, timeout: 10) else { return nil }
+        var seen = Set<String>()
+        return data.split(separator: 0).compactMap { String(data: Data($0), encoding: .utf8) }
+            .filter { seen.insert($0).inserted }
+    }
+
     private static func run(_ arguments: [String], in directory: URL, timeout: TimeInterval = 3) -> Data? {
         guard let executable, FileManager.default.fileExists(atPath: directory.path) else { return nil }
         let process = Process()

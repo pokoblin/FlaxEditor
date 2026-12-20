@@ -15,8 +15,10 @@ final class QuickOpenPanelController {
 
     /// 项目文件（相对路径）；nil 表示仍在扫描
     var files: [String]? {
-        didSet { palette.reload() }
+        didSet { lastMatch = nil; palette.reload() }
     }
+    /// 上一次的查询和命中的文件：查询只是往后多打了字时，只在这些文件里找
+    private var lastMatch: (query: String, paths: [String])?
 
     init(placeholder: String = String(localized: "Search by file name"),
          status: ((Int) -> String)? = nil, onOpen: @escaping (String) -> Void) {
@@ -27,7 +29,9 @@ final class QuickOpenPanelController {
         }
         palette.statusProvider = { [unowned self] in
             guard let files = self.files else { return String(localized: "Scanning files…") }
-            return status?(files.count) ?? String(localized: "\(files.count) files")
+            let text = status?(files.count) ?? String(localized: "\(files.count) files")
+            // 文件太多只列了前一部分：说明一下
+            return files.count >= ProjectFiles.fileLimit ? text + String(localized: " (limit reached)") : text
         }
         palette.onChoose = { [unowned self] index in onOpen(self.items[index].path) }
     }
@@ -45,12 +49,27 @@ final class QuickOpenPanelController {
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
             return files.prefix(Self.maxResults).map { Item(path: $0, indices: []) }
         }
-        var scored: [(Item, Int)] = []
-        for path in files {
-            if let result = FuzzyMatch.score(query: query, path: path) {
-                scored.append((Item(path: path, indices: result.indices), result.score))
+        let candidates = lastMatch.flatMap { query.hasPrefix($0.query) ? $0.paths : nil } ?? files
+        // 文件多时分块并行打分
+        let chunkCount = candidates.count > 4_000 ? ProcessInfo.processInfo.activeProcessorCount : 1
+        let chunkSize = (candidates.count + chunkCount - 1) / max(chunkCount, 1)
+        var chunks = [[(Item, Int)]](repeating: [], count: chunkCount)
+        chunks.withUnsafeMutableBufferPointer { buffer in
+            let output = UncheckedSendable(buffer)
+            DispatchQueue.concurrentPerform(iterations: chunkCount) { chunk in
+                let start = chunk * chunkSize, end = min(candidates.count, start + chunkSize)
+                guard start < end else { return }
+                var result: [(Item, Int)] = []
+                for path in candidates[start..<end] {
+                    if let match = FuzzyMatch.score(query: query, path: path) {
+                        result.append((Item(path: path, indices: match.indices), match.score))
+                    }
+                }
+                output.value[chunk] = result
             }
         }
+        var scored = chunks.flatMap { $0 }
+        lastMatch = (query, scored.map(\.0.path))
         scored.sort { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.path.count < $1.0.path.count }
         return scored.prefix(Self.maxResults).map(\.0)
     }

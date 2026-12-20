@@ -56,6 +56,8 @@ nonisolated enum ProjectSearch {
     /// compute 收到换行统一为 LF 的文本，返回要替换的区间。返回替换次数。
     static func replaceInFile(at url: URL, prefersGB18030: Bool,
                               compute: (String) -> [(range: NSRange, string: String)]) throws -> Int {
+        // 符号链接写到它指向的文件，不把链接换成普通文件
+        let url = url.resolvingSymlinksInPath()
         let data = try Data(contentsOf: url)
         guard data.count <= maxFileSize, !looksBinary(data) else { return 0 }
         let (raw, encoding) = FileEncoding.detect(data, prefersGB18030: prefersGB18030)
@@ -63,15 +65,45 @@ nonisolated enum ProjectSearch {
         let text = raw.normalizingLineEndings()
         let items = compute(text)
         guard !items.isEmpty else { return 0 }
-        let output = TextSearch.apply(items, to: text).converting(to: lineEnding)
+        let output = applyPreservingLineEndings(items, normalized: text, raw: raw, lineEnding: lineEnding)
         guard let encoded = encoding.encode(output) else {
             throw CocoaError(.fileWriteInapplicableStringEncoding, userInfo: [
                 NSLocalizedDescriptionKey: String(localized: "Couldn’t save using \(encoding.name)"),
                 NSFilePathErrorKey: url.path,
             ])
         }
+        // 原子写入会新建文件：把权限（如可执行位）还原回去
+        let permissions = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions]
         try encoded.write(to: url, options: .atomic)
+        if let permissions {
+            try? FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: url.path)
+        }
         return items.count
+    }
+
+    /// 把在 LF 文本上算出的替换应用到原文：没被替换的地方保留原来的换行符（混用换行的文件不被整体统一）
+    static func applyPreservingLineEndings(_ items: [(range: NSRange, string: String)], normalized: String,
+                                           raw: String, lineEnding: LineEnding) -> String {
+        let rawString = raw as NSString
+        guard raw.utf8.contains(0x0D) else {
+            return TextSearch.apply(items, to: raw)
+        }
+        // offsets[i]：LF 文本第 i 个 UTF-16 单元在原文里的位置
+        var offsets: [Int] = []
+        offsets.reserveCapacity((normalized as NSString).length + 1)
+        var j = 0
+        let cr: unichar = 13, lf: unichar = 10
+        while j < rawString.length {
+            offsets.append(j)
+            j += rawString.character(at: j) == cr && j + 1 < rawString.length && rawString.character(at: j + 1) == lf ? 2 : 1
+        }
+        offsets.append(rawString.length)
+        let mapped = items.map { item -> (range: NSRange, string: String) in
+            let start = offsets[min(item.range.location, offsets.count - 1)]
+            let end = offsets[min(NSMaxRange(item.range), offsets.count - 1)]
+            return (NSRange(location: start, length: end - start), item.string.converting(to: lineEnding))
+        }
+        return TextSearch.apply(mapped, to: raw)
     }
 
     static func matches(in text: String, regex: NSRegularExpression, limit: Int) -> [LineMatch] {

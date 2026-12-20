@@ -37,17 +37,40 @@ nonisolated enum ProjectFiles {
         let entries = urls.compactMap { url -> FileEntry? in
             let name = url.lastPathComponent
             guard !isIgnored(name: name) else { return nil }
-            let isDirectory = (try? url.resourceValues(forKeys: Set(keys)))?.isDirectory ?? false
+            // 指向目录的符号链接也当目录显示
+            var isDirectory = (try? url.resourceValues(forKeys: Set(keys)))?.isDirectory ?? false
+            if !isDirectory, (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+                isDirectory = (try? url.resolvingSymlinksInPath().resourceValues(forKeys: Set(keys)))?.isDirectory ?? false
+            }
             return FileEntry(url: url, name: name, isDirectory: isDirectory)
         }
         return sorted(entries)
     }
 
-    /// 递归列出全部文件，返回相对 root 的路径（用 / 分隔）
-    static func allFiles(in root: URL, limit: Int = 50_000, isCancelled: () -> Bool = { false }) -> [String] {
+    /// 快速打开、文件夹内搜索最多列出这么多文件
+    static let fileLimit = 50_000
+
+    /// 递归列出全部文件，返回相对 root 的路径（用 / 分隔）。
+    /// 在 git 仓库里时按 git 的规则列（遵守 .gitignore），否则遍历目录；都跳过 ignoredNames 和指向目录的符号链接
+    static func allFiles(in root: URL, limit: Int = fileLimit, isCancelled: () -> Bool = { false }) -> [String] {
+        // 整个目录都被忽略时 git 一个也不列：退回遍历目录
+        if let files = GitRepository.listFiles(in: root), !files.isEmpty {
+            var result: [String] = []
+            for path in files {
+                if result.count >= limit || isCancelled() { break }
+                guard !path.split(separator: "/").contains(where: { isIgnored(name: String($0)) }) else { continue }
+                // 已删除但还在索引里的文件、子模块、指向目录的符号链接都不算
+                var isDirectory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path, isDirectory: &isDirectory),
+                      !isDirectory.boolValue else { continue }
+                result.append(path)
+            }
+            return result
+        }
         let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
         guard let enumerator = FileManager.default.enumerator(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey], options: []
+            at: root, includingPropertiesForKeys: keys, options: []
         ) else { return [] }
 
         var result: [String] = []
@@ -57,7 +80,11 @@ nonisolated enum ProjectFiles {
                 enumerator.skipDescendants()
                 continue
             }
-            if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { continue }
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            if values?.isDirectory == true { continue }
+            // 符号链接不跟进（避免循环），指向目录的也不当文件列出
+            if values?.isSymbolicLink == true,
+               (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { continue }
             let path = url.path
             guard path.hasPrefix(rootPath) else { continue }
             result.append(String(path.dropFirst(rootPath.count)))
