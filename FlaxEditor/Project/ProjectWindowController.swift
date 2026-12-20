@@ -288,6 +288,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
                 if saved, let newID = self.tabID(of: document) { self.finishClose(newID, discard: false) } else { self.askToSaveUntitled(id) }
             }
         }
+        // 当前编码存不了的改动：自动保存写不进文件，改为询问（存为 UTF-8 / 不存储 / 取消）
+        if document.unencodableText != nil { return askToSaveUntitled(id) }
         document.autosave(withImplicitCancellability: false) { [weak self] error in
             DispatchQueue.main.async {
                 if let error { self?.confirmDiscard(id, error: error) } else { self?.finishClose(id, discard: false) }
@@ -295,7 +297,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         }
     }
 
-    /// 未命名标签：选中后照系统的样子询问是否保存；不保存的文本记下，⇧⌘T 可以找回
+    /// 未命名标签（或当前编码存不了的改动）：选中后询问是否保存；未命名标签不保存的文本记下，⇧⌘T 可以找回
     private func askToSaveUntitled(_ id: String) {
         guard tabs.contains(id), let document = tabDocuments[id] else { return }
         if tabs.current != id {
@@ -714,7 +716,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
     func unsavedTexts() -> [String: String] {
         let prefix = rootURL.path + "/"
         var result: [String: String] = [:]
-        for (id, document) in tabDocuments where document.isDocumentEdited && id.hasPrefix(prefix) {
+        // 已打开的都用编辑器里的文本：刚替换完时「已修改」标记要到这一轮事件结束才更新，不能靠它判断
+        for (id, document) in tabDocuments where id.hasPrefix(prefix) {
             result[String(id.dropFirst(prefix.count))] = document.textStorage.mutableString.copy() as? String
         }
         return result
@@ -823,6 +826,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     /// 关窗口时其他未命名标签的改动会丢：先确认（当前标签的文档由 AppKit 照常询问；⌘Q 退出不走这里）
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        // 其他标签里有当前编码存不了的改动：关窗时的自动保存写不进去，逐个切过去询问
+        if let document = tabDocuments.values.first(where: { $0 !== currentDocument && $0.fileURL != nil && $0.unencodableText != nil }),
+           let id = tabID(of: document) {
+            tabs.select(id)
+            displayCurrent()
+            document.canClose { [weak sender] shouldClose in
+                if shouldClose { sender?.performClose(nil) }
+            }
+            return false
+        }
         let unsaved = tabDocuments.values.filter {
             $0 !== currentDocument && $0.fileURL == nil && $0.isDocumentEdited && !$0.textStorage.string.isEmpty
         }
