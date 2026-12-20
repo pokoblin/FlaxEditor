@@ -1,7 +1,21 @@
 import AppKit
 
-/// 「通用」：语言、启动、窗口标签、iCloud、设置的导入导出
+/// 「通用」：语言、启动、窗口标签、iCloud、更新、设置的导入导出
 final class GeneralSettingsPane: SettingsPane {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(updateStatusDidChange(_:)), name: .updateStatusDidChange, object: nil)
+    }
+
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        refresh()
+    }
+
+    @objc private func updateStatusDidChange(_ notification: Notification) {
+        refresh()
+    }
+
     override func loadView() {
         title = String(localized: "General")
         let launch = popup(LaunchBehavior.allCases.map { ($0.title, $0) },
@@ -46,12 +60,33 @@ final class GeneralSettingsPane: SettingsPane {
                                   set: { [settings] in settings.untitledCloseBehavior = $0 })
         let untitledCloseNote = label(String(localized: "Drafts go to iCloud Drive › FlaxEditor › Drafts. Text you don’t save can still be reopened with ⇧⌘T until you quit."), secondary: true)
 
+        let updates = UpdateController.shared
+        let autoCheck = checkbox(String(localized: "Automatically check for updates"),
+                                 get: { updates.automaticallyChecksForUpdates }, set: { updates.automaticallyChecksForUpdates = $0 })
+        let autoInstall = checkbox(String(localized: "Automatically download and install updates"),
+                                   get: { updates.automaticallyDownloadsUpdates }, set: { updates.automaticallyDownloadsUpdates = $0 })
+        let lastCheck = label("", secondary: true)
+        let checkNow = button(String(localized: "Check Now")) { updates.checkForUpdates() }
+        checkNow.controlSize = .small
+        onRefresh {
+            autoCheck.isEnabled = updates.isAvailable
+            autoInstall.isEnabled = updates.isAvailable && updates.automaticallyChecksForUpdates
+            checkNow.isEnabled = updates.canCheckForUpdates
+            if let date = updates.lastUpdateCheckDate {
+                let when = date.formatted(date: .abbreviated, time: .shortened)
+                lastCheck.stringValue = String(localized: "Last checked: \(when)")
+            } else {
+                lastCheck.stringValue = String(localized: "Last checked: never")
+            }
+        }
+
         let grid = form([
             (String(localized: "Language"), row([language, languageNote], spacing: 8)),
             (String(localized: "On Launch"), launch),
             (String(localized: "Editor Tabs"), column([preview, closeWindow])),
             (String(localized: "Closing Untitled Documents"), column([untitledClose, untitledCloseNote], spacing: 3)),
             ("iCloud Drive", column([syncSettings, syncStatus], spacing: 3)),
+            (String(localized: "Updates"), column([autoCheck, autoInstall, row([lastCheck, checkNow], spacing: 6)], spacing: 3)),
             (String(localized: "Settings"), column([
                 row([
                     button(String(localized: "Export Settings…")) { [weak self] in SettingsTransfer.export(from: self?.view.window) },

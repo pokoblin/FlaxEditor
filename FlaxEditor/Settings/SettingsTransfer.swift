@@ -6,7 +6,8 @@ enum SettingsTransfer {
     typealias Kind = SettingsArchive.ValueKind
     private typealias Key = EditorSettings.Key
 
-    /// 参与导出导入的偏好字段及类型（窗口状态、查找选项、历史记录不算设置，不导出）
+    /// 参与导出导入（也是 iCloud 同步）的偏好字段及类型（窗口状态、查找选项、历史记录不算设置，不导出；
+    /// 更新设置 SU* 由每台 Mac 自己决定，也不在这里）
     static let schema: [String: Kind] = [
         Key.theme: .string, Key.fontName: .string, Key.fontSize: .number, Key.fontWeight: .integer,
         Key.lineHeight: .number, Key.tabWidth: .integer, Key.insertsSpaces: .bool, Key.detectsIndentation: .bool,

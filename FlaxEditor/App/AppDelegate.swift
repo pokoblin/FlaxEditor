@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if settings.launchBehavior == .restoreWindows { restoreLegacyWindows() }
         DispatchQueue.main.async { self.isLaunching = false }
         SettingsSyncController.shared.start()
+        UpdateController.shared.start()
     }
 
     /// 启动时是否新建空白文档（按设置；之后点 Dock 图标时照常新建）。
@@ -67,6 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 restoredLegacyWindows = true
             }
         }
+    }
+
+    // MARK: 更新
+
+    @objc func checkForUpdates(_ sender: Any?) {
+        UpdateController.shared.checkForUpdates()
     }
 
     // MARK: 设置
@@ -249,6 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(checkForUpdates(_:)):
+            return UpdateController.shared.canCheckForUpdates
         case #selector(closeTabOrWindow(_:)):
             menuItem.title = String(localized: "Close")
             return NSApp.keyWindow != nil || NSApp.mainWindow != nil

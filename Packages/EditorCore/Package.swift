@@ -29,7 +29,8 @@ let package = Package(
         .library(name: "EditorCore", targets: ["EditorCore"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", exact: "0.25.0"),
+        // 0.25.0 的提交；上游删掉了 0.25.0 这个 tag，按提交固定
+        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", revision: "08ef81eb8620617b55b08868126707ad72bf754f"),
         .package(url: "https://github.com/swiftlang/swift-markdown", exact: "0.9.0"),
     ] + grammars.map { .package(url: $0.url, exact: $0.version) },
     targets: [
