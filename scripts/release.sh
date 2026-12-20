@@ -34,8 +34,8 @@ build_number() { grep -m1 -oE 'CURRENT_PROJECT_VERSION = [0-9]+' | grep -oE '[0-
 BUILD=$(build_number < "$PBXPROJ")
 if (( ! SKIP_NOTARIZE )); then
     LATEST_TAG=$(gh release view -R "$REPO" --json tagName -q .tagName)
-    git fetch -q origin "refs/tags/$LATEST_TAG:refs/tags/$LATEST_TAG"
-    LATEST_BUILD=$(git show "$LATEST_TAG:$PBXPROJ" | build_number)
+    git fetch -q origin "refs/tags/${LATEST_TAG}:refs/tags/${LATEST_TAG}"
+    LATEST_BUILD=$(git show "${LATEST_TAG}:${PBXPROJ}" | build_number)
     if (( BUILD <= LATEST_BUILD )); then
         echo "CURRENT_PROJECT_VERSION ($BUILD) must be larger than $LATEST_BUILD of the latest Release $LATEST_TAG" >&2
         exit 1
