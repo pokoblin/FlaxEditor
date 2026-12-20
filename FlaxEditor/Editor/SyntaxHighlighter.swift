@@ -13,6 +13,9 @@ import EditorCore
 /// 语法定义带 tree-sitter 语法、设置里开着时，上色改用 tree-sitter：每次编辑增量解析，
 /// 只查询可见区附近的高亮；正则分词照旧在后台跑，但只找注释、字符串和字符，给大纲、折叠和括号匹配用。
 /// 语法加载失败或文件超过 treeSitterLimit 时退回正则上色。
+///
+/// 同一文档在分屏的两个窗格里时，只有先打开的那个（主高亮器）分词和解析；
+/// 另一个跟随它，只用它的结果给自己的 layoutManager 上色，大纲和折叠块也由它转发。
 final class SyntaxHighlighter {
     static let fullParseLimit = 3_000_000
     static let treeSitterLimit = 5_000_000
@@ -31,12 +34,12 @@ final class SyntaxHighlighter {
 
     var definition: SyntaxDefinition? {
         didSet {
-            guard definition !== oldValue else { return }
+            guard definition !== oldValue, leader == nil else { return }
             tokens = []
             parsedRange = NSRange(location: 0, length: 0)
             tokensBaseLength = -1
             clearAll()
-            if definition == nil { onOutlineChange?([]) }
+            if definition == nil { emitOutline([]) }
             protectedCache = nil
             invalidate(delay: 0)
             scheduleReconfigure()
@@ -45,16 +48,17 @@ final class SyntaxHighlighter {
 
     /// 文件扩展名（同一种语言按扩展名选 tree-sitter 语法，如 .tsx）
     var fileExtension: String? {
-        didSet { if fileExtension != oldValue { scheduleReconfigure() } }
+        didSet { if fileExtension != oldValue, leader == nil { scheduleReconfigure() } }
     }
 
     /// 设置开关变化时调用
     func treeSitterSettingDidChange() {
+        guard leader == nil else { return }
         if desiredGrammar() != tsGrammar { scheduleReconfigure() }
     }
 
     /// 当前上色用的是不是 tree-sitter
-    var usesTreeSitter: Bool { tsGrammar != nil }
+    var usesTreeSitter: Bool { leader?.usesTreeSitter ?? (tsGrammar != nil) }
 
     /// 大纲更新（主线程回调）
     var onOutlineChange: (([OutlineItem]) -> Void)?
@@ -63,6 +67,7 @@ final class SyntaxHighlighter {
 
     /// 注释、字符串等区间（括号匹配时跳过）；分词结果与当前文本一致时才有
     var protectedRanges: [NSRange]? {
+        if let leader { return leader.protectedRanges }
         guard tokensVersion == version.value else { return nil }
         if let protectedCache { return protectedCache }
         let ranges = SyntaxDefinition.protectedRanges(tokens)
@@ -114,12 +119,109 @@ final class SyntaxHighlighter {
     init(textView: NSTextView, storage: NSTextStorage) {
         self.textView = textView
         self.storage = storage
+        let key = ObjectIdentifier(storage)
+        if let leader = Self.leaders[key]?.value, leader.storage === storage {
+            leaderRef = leader
+            wasFollower = true
+            leader.followers.append(WeakHighlighter(self))
+            // 回调在 init 之后才设：下一轮把主高亮器已有的大纲和折叠块交过来
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let leader = self.leader else { return }
+                if let outline = leader.lastOutline { self.onOutlineChange?(outline) }
+                if let folds = leader.lastFolds { self.onFoldRegionsChange?(folds) }
+                self.applyVisible()
+            }
+        } else {
+            Self.leaders[key] = WeakHighlighter(self)
+        }
     }
+
+    // MARK: 分屏共享
+
+    private final class WeakHighlighter {
+        weak var value: SyntaxHighlighter?
+        init(_ value: SyntaxHighlighter) { self.value = value }
+    }
+
+    /// 每个文档（按 textStorage）负责分词的高亮器
+    private static var leaders: [ObjectIdentifier: WeakHighlighter] = [:]
+    private var followers: [WeakHighlighter] = []
+    private weak var leaderRef: SyntaxHighlighter?
+    private var wasFollower = false
+    /// 最近一次交出去的大纲和折叠块（给后加入的窗格）
+    private var lastOutline: [OutlineItem]?
+    private var lastFolds: [FoldRegion]?
+
+    /// 跟随的主高亮器；nil 表示自己分词。主高亮器的窗格没了（没走 detach）时自己接手
+    private var leader: SyntaxHighlighter? {
+        if let leaderRef { return leaderRef }
+        if wasFollower { promote(followers: []) }
+        return nil
+    }
+
+    private var liveFollowers: [SyntaxHighlighter] {
+        followers.removeAll { $0.value == nil }
+        return followers.compactMap(\.value)
+    }
+
+    /// 编辑器不再使用：跟随者离开主高亮器；主高亮器把分词交给第一个跟随者
+    func detach() {
+        if let leaderRef {
+            leaderRef.followers.removeAll { $0.value == nil || $0.value === self }
+            self.leaderRef = nil
+            wasFollower = false
+            return
+        }
+        let key = ObjectIdentifier(storage)
+        if Self.leaders[key]?.value === self { Self.leaders[key] = nil }
+        var rest = liveFollowers
+        followers = []
+        guard !rest.isEmpty else { return }
+        let next = rest.removeFirst()
+        next.promote(followers: rest)
+    }
+
+    private func promote(followers others: [SyntaxHighlighter]) {
+        leaderRef = nil
+        wasFollower = false
+        Self.leaders[ObjectIdentifier(storage)] = WeakHighlighter(self)
+        followers = others.map(WeakHighlighter.init)
+        others.forEach { $0.leaderRef = self }
+        tokensBaseLength = -1
+        invalidate(delay: 0)
+        scheduleReconfigure()
+    }
+
+    private func emitOutline(_ outline: [OutlineItem]) {
+        lastOutline = outline
+        onOutlineChange?(outline)
+        liveFollowers.forEach { $0.onOutlineChange?(outline) }
+    }
+
+    private func emitFolds(_ folds: [FoldRegion]) {
+        lastFolds = folds
+        onFoldRegionsChange?(folds)
+        liveFollowers.forEach { $0.onFoldRegionsChange?(folds) }
+    }
+
+    /// 自己和跟随者的可见区（前后各扩 margin）合起来；两处相距太远时只用自己的
+    private func sharedVisibleRange(margin: Int) -> NSRange? {
+        guard let own = textView?.visibleCharacterRange(margin: margin) else { return nil }
+        var union = own
+        for follower in liveFollowers {
+            guard let range = follower.textView?.visibleCharacterRange(margin: margin) else { continue }
+            let combined = NSUnionRange(union, range)
+            if combined.length <= Self.maxSharedWindow { union = combined }
+        }
+        return union
+    }
+    private static let maxSharedWindow = 1_000_000
 
     // MARK: 触发
 
     /// 文本被编辑
     func textDidChange(editedRange: NSRange, changeInLength: Int) {
+        guard leader == nil else { return }
         let length = storage.length
         pendingEdit.record(editedRange: editedRange, newLength: length)
         structureWork?.cancel()
@@ -137,12 +239,27 @@ final class SyntaxHighlighter {
     /// 文本被整体替换
     func textDidReload() {
         clearAll()
+        guard leader == nil else { return }
         invalidate(delay: 0)
         scheduleReconfigure()
     }
 
     /// 滚动或尺寸变化
     func visibleRangeDidChange() {
+        if let leader {
+            // 跟随者：自己的可见区超出了主高亮器解析、查询过的范围时请它补上
+            if leader.tsGrammar != nil, leader.tsTokensVersion == leader.version.value, !leader.tsQuerying,
+               let visible = textView?.visibleCharacterRange(margin: Self.applyMargin),
+               NSIntersectionRange(visible, leader.tsRange).length < visible.length {
+                leader.queryTreeSitter()
+            }
+            if storage.length > Self.fullParseLimit, leader.tokensVersion == leader.version.value,
+               let visible = textView?.visibleCharacterRange(margin: 0),
+               NSIntersectionRange(visible, leader.parsedRange).length < visible.length {
+                leader.schedule(delay: 0.05)
+            }
+            return applyVisible(incremental: true)
+        }
         if tsGrammar != nil, tsTokensVersion == version.value, !tsQuerying,
            let visible = textView?.visibleCharacterRange(margin: Self.applyMargin),
            NSIntersectionRange(visible, tsRange).length < visible.length {
@@ -244,8 +361,8 @@ final class SyntaxHighlighter {
                 DispatchQueue.main.async {
                     guard let self, counter.value == current, self.definition === definition else { return }
                     self.structureVersion = current
-                    self.onOutlineChange?(structure.outline)
-                    self.onFoldRegionsChange?(structure.folds)
+                    self.emitOutline(structure.outline)
+                    self.emitFolds(structure.folds)
                 }
             }
         }
@@ -291,7 +408,7 @@ final class SyntaxHighlighter {
 
     /// 超大文件：只解析可见区前后一段，大纲和折叠一起算
     private func parseWindow(_ definition: SyntaxDefinition) {
-        guard let range = textView?.visibleCharacterRange(margin: Self.windowMargin) else { return }
+        guard let range = sharedVisibleRange(margin: Self.windowMargin) else { return }
         let text = (storage.string as NSString).copy() as! NSString as String
         let current = version.value
         let counter = version
@@ -303,8 +420,8 @@ final class SyntaxHighlighter {
             let structure = Self.structure(of: text, tokens: result, definition: definition, tabWidth: tabWidth, isCancelled: cancelled)
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition === definition else { return }
-                self.onOutlineChange?(structure.outline)
-                self.onFoldRegionsChange?(structure.folds)
+                self.emitOutline(structure.outline)
+                self.emitFolds(structure.folds)
                 self.structureVersion = current
                 self.protectedCache = nil
                 self.tokens = result
@@ -329,7 +446,7 @@ final class SyntaxHighlighter {
             let folds = Folding.regions(in: text as NSString, tabWidth: tabWidth, isCancelled: { counter.value != current })
             DispatchQueue.main.async {
                 guard let self, counter.value == current, self.definition == nil else { return }
-                self.onFoldRegionsChange?(folds)
+                self.emitFolds(folds)
             }
         }
     }
@@ -435,6 +552,7 @@ final class SyntaxHighlighter {
     /// 语法树里包住各选区的节点范围（扩选用）。先把未交给会话的编辑交过去，再同步查询；
     /// 没有用 tree-sitter 或正在重新配置时返回 nil。
     func enclosingSyntaxRanges(of ranges: [NSRange]) -> [[NSRange]]? {
+        if let leader { return leader.enclosingSyntaxRanges(of: ranges) }
         guard tsGrammar != nil, !tsReconfigurePending else { return nil }
         if !tsPendingEdit.isEmpty { flushTreeSitterEdits() }
         let box = tsBox
@@ -476,13 +594,14 @@ final class SyntaxHighlighter {
     }
 
     private func queryWindow() -> NSRange {
-        textView?.visibleCharacterRange(margin: Self.treeSitterMargin) ?? NSRange(location: 0, length: storage.length)
+        sharedVisibleRange(margin: Self.treeSitterMargin) ?? NSRange(location: 0, length: storage.length)
     }
 
     // MARK: 上色
 
     private func clearAll() {
         appliedRange = nil
+        if leaderRef == nil { liveFollowers.forEach { $0.clearAll() } }
         guard let layoutManager = textView?.layoutManager else { return }
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: storage.length))
     }
@@ -494,17 +613,22 @@ final class SyntaxHighlighter {
     /// 给可见区附近重新上色（只在分词结果与当前文本一致时）。
     /// incremental：滚动引起的，分词结果没变时只补上新露出、还没上过色的部分
     private func applyVisible(incremental: Bool = false) {
-        let usesTS = tsGrammar != nil
+        // 主高亮器的结果变了：跟随的窗格一起重新上色
+        if !incremental, leaderRef == nil { liveFollowers.forEach { $0.applyVisible() } }
+        // 跟随者用主高亮器的分词结果
+        let source = leader ?? self
+        let usesTS = source.tsGrammar != nil
         // 只有注释和字符串的分词结果不拿来上色（等完整分词）
-        guard definition != nil, usesTS ? tsTokensVersion == version.value : tokensVersion == version.value && !tokensProtectedOnly,
+        guard source.definition != nil,
+              usesTS ? source.tsTokensVersion == source.version.value : source.tokensVersion == source.version.value && !source.tokensProtectedOnly,
               let layoutManager = textView?.layoutManager,
               var range = textView?.visibleCharacterRange(margin: Self.applyMargin) else { return }
-        let tokens = usesTS ? tsTokens : self.tokens
+        let tokens = usesTS ? source.tsTokens : source.tokens
         if usesTS {
-            range = NSIntersectionRange(range, tsRange)
+            range = NSIntersectionRange(range, source.tsRange)
             guard range.length > 0 else { return }
         }
-        let state = (version: version.value, usesTS: usesTS, tsRange: tsRange)
+        let state = (version: source.version.value, usesTS: usesTS, tsRange: source.tsRange)
         var pieces = [range]
         if incremental, let applied = appliedRange, let old = appliedState,
            old.version == state.version, old.usesTS == state.usesTS, old.tsRange == state.tsRange,

@@ -91,6 +91,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 编辑器不再使用（关闭分屏、关闭标签）：把自己的 layoutManager 从文档的 textStorage 上摘下，
     /// 否则文档还开着时每次编辑都会在这个看不见的 layoutManager 上排版
     func detachFromDocument() {
+        highlighter?.detach()
         guard isViewLoaded, let layoutManager = textView.layoutManager,
               document.textStorage.layoutManagers.contains(layoutManager) else { return }
         document.textStorage.removeLayoutManager(layoutManager)
