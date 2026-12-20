@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillTerminate(_ notification: Notification) {
         ProjectWindowController.saveAllSessions()
-        SettingsSyncController.shared.sync()
+        SettingsSyncController.shared.syncBeforeTerminate()
     }
 
     // MARK: 旧版本的窗口记录

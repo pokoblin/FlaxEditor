@@ -4,7 +4,7 @@ import os
 
 /// iCloud Drive 里的 FlaxEditor 文件夹。App 没有 iCloud 容器（ad-hoc 签名拿不到 entitlement），
 /// 直接读写 ~/Library/Mobile Documents/com~apple~CloudDocs，由系统的 iCloud Drive 负责同步
-enum ICloudDrive {
+nonisolated enum ICloudDrive {
     static var root: URL {
         // 测试用：启动参数 -FlaxICloudDriveRoot <文件夹> 换成本地文件夹，模拟两台 Mac 共用一个 iCloud Drive
         if let path = UserDefaults.standard.string(forKey: "FlaxICloudDriveRoot") {
@@ -151,12 +151,18 @@ final class SettingsSyncController {
         folderSource = source
     }
 
-    /// 比较本机和云端，按需上传或下载（主线程）
-    func sync() {
-        guard isEnabled, ICloudDrive.isAvailable, !isSyncing else { return }
+    /// 读写 iCloud Drive 的串行队列：文件协调可能要等 iCloud 下载或别的进程，不能卡住主线程
+    private static let ioQueue = DispatchQueue(label: "FlaxEditor.SettingsSync", qos: .utility)
+
+    /// 比较本机和云端，按需上传或下载。归档、比较、套用在主线程，iCloud Drive 的读写在后台；completion 在主线程
+    func sync(completion: (() -> Void)? = nil) {
+        guard isEnabled, ICloudDrive.isAvailable, !isSyncing else { completion?(); return }
         isSyncing = true
-        defer { isSyncing = false }
         pending?.cancel()
+        let done: () -> Void = { [weak self] in
+            self?.isSyncing = false
+            completion?()
+        }
 
         let archive = SettingsTransfer.makeArchive(includingFiles: true)
         let local = SettingsSync.digest(of: archive)
@@ -166,40 +172,91 @@ final class SettingsSyncController {
         }
 
         let url = ICloudDrive.settingsFile
-        if ICloudDrive.requestDownloadIfEvicted(url) { return }
-        var remoteData: Data?
-        var remote: SettingsArchive.ImportResult?
-        do {
-            if let data = try coordinatedRead(url) {
-                remoteData = data
-                remote = try SettingsArchive.decode(data, schema: SettingsTransfer.schema)
+        let schema = SettingsTransfer.schema
+        let state = UncheckedSendable(PendingSync(archive: archive, local: local, done: done))
+        Self.ioQueue.async { [weak self] in
+            let result = UncheckedSendable(Self.readRemote(url, schema: schema))
+            DispatchQueue.main.async {
+                let pending = state.value
+                guard let self else { return pending.done() }
+                self.didReadRemote(result.value, pending: pending)
             }
-        } catch {
-            // 读不了（没授权访问 iCloud Drive、文件损坏或来自更新的版本）：不覆盖云端
-            return fail(error)
         }
+    }
 
+    private struct PendingSync {
+        let archive: SettingsArchive
+        let local: String
+        let done: () -> Void
+    }
+
+    private enum RemoteRead {
+        case evicted
+        case failed(Error)
+        case read(Data?, SettingsArchive.ImportResult?)
+    }
+
+    nonisolated private static func readRemote(_ url: URL, schema: [String: SettingsArchive.ValueKind]) -> RemoteRead {
+        if ICloudDrive.requestDownloadIfEvicted(url) { return .evicted }
+        do {
+            guard let data = try coordinatedRead(url) else { return .read(nil, nil) }
+            return .read(data, try SettingsArchive.decode(data, schema: schema))
+        } catch {
+            return .failed(error)
+        }
+    }
+
+    private func didReadRemote(_ result: RemoteRead, pending: PendingSync) {
+        switch result {
+        case .evicted:
+            pending.done()
+        case .failed(let error):
+            // 读不了（没授权访问 iCloud Drive、文件损坏或来自更新的版本）：不覆盖云端
+            fail(error)
+            pending.done()
+        case .read(let data, let remote):
+            finishSync(archive: pending.archive, local: pending.local, remoteData: data, remote: remote, done: pending.done)
+        }
+    }
+
+    private func finishSync(archive: SettingsArchive, local: String, remoteData: Data?, remote: SettingsArchive.ImportResult?,
+                            done: @escaping () -> Void) {
+        let url = ICloudDrive.settingsFile
         let remoteDigest = remote.map { SettingsSync.digest(of: $0.archive) }
         let action = SettingsSync.decide(local: local, remote: remoteDigest,
                                          lastSynced: defaults.string(forKey: Key.lastSynced),
                                          localChangedAt: defaults.object(forKey: Key.localChangedAt) as? Date,
                                          remoteChangedAt: remote?.exportedAt)
-        do {
-            switch action {
-            case .none:
-                if defaults.string(forKey: Key.lastSynced) != local { defaults.set(local, forKey: Key.lastSynced) }
-                let files = archive.files.keys.sorted()
-                if defaults.stringArray(forKey: Key.lastSyncedFiles) != files { defaults.set(files, forKey: Key.lastSyncedFiles) }
-                lastError = nil
-                return
-            case .upload:
-                try FileManager.default.createDirectory(at: ICloudDrive.folder, withIntermediateDirectories: true)
-                try coordinatedWrite(archive.encoded(), to: url)
-                defaults.set(local, forKey: Key.lastSynced)
-                defaults.set(archive.files.keys.sorted(), forKey: Key.lastSyncedFiles)
-                log.info("uploaded settings")
-            case .download:
-                guard let remoteData, let remoteDigest, let remote else { return }
+        switch action {
+        case .none:
+            if defaults.string(forKey: Key.lastSynced) != local { defaults.set(local, forKey: Key.lastSynced) }
+            let files = archive.files.keys.sorted()
+            if defaults.stringArray(forKey: Key.lastSyncedFiles) != files { defaults.set(files, forKey: Key.lastSyncedFiles) }
+            lastError = nil
+            done()
+        case .upload:
+            let data: Data
+            do { data = try archive.encoded() } catch { fail(error); return done() }
+            let files = archive.files.keys.sorted()
+            let finish = UncheckedSendable(done)
+            let folder = ICloudDrive.folder
+            Self.ioQueue.async { [weak self] in
+                var failure: Error?
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try Self.coordinatedWrite(data, to: url)
+                } catch {
+                    failure = error
+                }
+                let box = UncheckedSendable(failure)
+                DispatchQueue.main.async {
+                    self?.didUpload(error: box.value, local: local, files: files)
+                    finish.value()
+                }
+            }
+        case .download:
+            guard let remoteData, let remoteDigest, let remote else { return done() }
+            do {
                 // 上次同步时两边都有、现在云端没有的文件是别的 Mac 删掉的：本机也删，免得又被传回去
                 let previous = Set(defaults.stringArray(forKey: Key.lastSyncedFiles) ?? [])
                 try SettingsTransfer.apply(remoteData, mirroring: true, removingFiles: previous.subtracting(remote.archive.files.keys))
@@ -207,13 +264,33 @@ final class SettingsSyncController {
                 defaults.set(remote.archive.files.keys.sorted(), forKey: Key.lastSyncedFiles)
                 // 套用后的本机设置算作已知状态；本机多出的文件（云端没有）下次会补传上去
                 defaults.set(SettingsSync.digest(of: SettingsTransfer.makeArchive(includingFiles: true)), forKey: Key.lastLocal)
+                defaults.set(Date(), forKey: Key.lastSyncDate)
+                lastError = nil
                 log.info("applied settings from iCloud Drive")
+            } catch {
+                fail(error)
             }
-            defaults.set(Date(), forKey: Key.lastSyncDate)
-            lastError = nil
-        } catch {
-            fail(error)
+            done()
         }
+    }
+
+    /// 退出前同步一次：等进行中的和这一次做完，最多等 timeout 秒（主线程转 run loop 等后台读写回来）
+    func syncBeforeTerminate(timeout: TimeInterval = 3) {
+        guard isEnabled, ICloudDrive.isAvailable else { return }
+        let deadline = Date().addingTimeInterval(timeout)
+        while isSyncing, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+        var finished = false
+        sync { finished = true }
+        while !finished, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    }
+
+    private func didUpload(error: Error?, local: String, files: [String]) {
+        if let error { return fail(error) }
+        defaults.set(local, forKey: Key.lastSynced)
+        defaults.set(files, forKey: Key.lastSyncedFiles)
+        defaults.set(Date(), forKey: Key.lastSyncDate)
+        lastError = nil
+        log.info("uploaded settings")
     }
 
     private func fail(_ error: Error) {
@@ -221,7 +298,7 @@ final class SettingsSyncController {
         log.error("settings sync failed: \(error.localizedDescription, privacy: .public)")
     }
 
-    private func coordinatedRead(_ url: URL) throws -> Data? {
+    nonisolated private static func coordinatedRead(_ url: URL) throws -> Data? {
         var result: Result<Data?, Error> = .success(nil)
         var coordinationError: NSError?
         NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { url in
@@ -234,7 +311,7 @@ final class SettingsSyncController {
         return try result.get()
     }
 
-    private func coordinatedWrite(_ data: Data, to url: URL) throws {
+    nonisolated private static func coordinatedWrite(_ data: Data, to url: URL) throws {
         var result: Result<Void, Error> = .success(())
         var coordinationError: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
