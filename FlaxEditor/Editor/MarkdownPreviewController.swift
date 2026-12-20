@@ -258,13 +258,29 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
             guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory) else { return NSSound.beep() }
             if !isDirectory.boolValue, ["md", "markdown", "mdown", "mkd", "mkdn"].contains(file.pathExtension.lowercased()) {
                 onOpenMarkdown?(file)
+            } else if isDirectory.boolValue {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
             } else {
-                NSWorkspace.shared.open(file)
+                Self.openLinkedFile(file)
             }
         case "http", "https", "mailto":
             NSWorkspace.shared.open(url)
         default:
             NSSound.beep()
+        }
+    }
+
+    /// 预览里链接到的本地文件：文本（含脚本）在编辑器里打开，图片、PDF、音视频交给系统查看，
+    /// 其余（App、.command、可执行文件等）只在 Finder 中显示。克隆来的仓库没有隔离标记，直接打开等于点一下就运行
+    private static func openLinkedFile(_ file: URL) {
+        let type = (try? file.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+        let viewable: [UTType] = [.image, .pdf, .audiovisualContent]
+        if let type, type.conforms(to: .text) {
+            NSDocumentController.shared.openDocument(withContentsOf: file, display: true) { _, _, _ in }
+        } else if let type, viewable.contains(where: type.conforms(to:)) {
+            NSWorkspace.shared.open(file)
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
         }
     }
 
@@ -462,7 +478,9 @@ private final class PreviewToolbar: ChromeView {
 /// flaxpreview://local/<路径>：页面本身由 page 生成，其余按路径读本地文件（图片等）
 final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     var page: (() -> String)?
-    private var stopped = Set<ObjectIdentifier>()
+    /// 正在后台读文件的任务。记进行中的而不是记已停止的：任务对象释放后地址会被新任务复用，
+    /// 只增不减的「已停止」集合会让复用了地址的新请求永远收不到数据
+    private var active = Set<ObjectIdentifier>()
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return task.didFailWithError(URLError(.badURL)) }
@@ -471,7 +489,8 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
             return finish(task, url: url, data: data, mimeType: "text/html", encoding: "utf-8")
         }
         let path = url.path
-        // 任务只在主线程上使用；后台只读文件
+        active.insert(ObjectIdentifier(task))
+        // 任务只在主线程上使用；后台只读文件（闭包持有任务，结果回来前它的地址不会被复用）
         let task = UncheckedSendable(task)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var isDirectory: ObjCBool = false
@@ -479,7 +498,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
                 ? try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) : nil
             let type = UTType(filenameExtension: (path as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             DispatchQueue.main.async {
-                guard let self, !self.stopped.contains(ObjectIdentifier(task.value)) else { return }
+                guard let self, self.active.remove(ObjectIdentifier(task.value)) != nil else { return }
                 if let data {
                     self.finish(task.value, url: url, data: data, mimeType: type, encoding: nil)
                 } else {
@@ -490,7 +509,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
-        stopped.insert(ObjectIdentifier(task))
+        active.remove(ObjectIdentifier(task))
     }
 
     private func finish(_ task: WKURLSchemeTask, url: URL, data: Data, mimeType: String, encoding: String?) {

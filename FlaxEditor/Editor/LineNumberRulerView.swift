@@ -3,12 +3,19 @@ import EditorCore
 
 /// 左侧行号栏（TextKit 1）
 final class LineNumberRulerView: NSRulerView {
-    var lineIndex = LineIndex() {
-        didSet {
-            if oldValue.count != lineIndex.count { updateThickness() }
+    var lineIndex: LineIndex {
+        get { storedLineIndex }
+        set {
+            let oldCount = storedLineIndex.count
+            storedLineIndex = newValue
+            if oldCount != newValue.count { updateThickness() }
             needsDisplay = true
         }
     }
+    private var storedLineIndex = LineIndex()
+
+    /// 放掉手上的行索引副本：编辑器原地增量更新它的那份时不必整组复制（写时复制）
+    func releaseLineIndex() { storedLineIndex = LineIndex() }
 
     var font: NSFont = .monospacedDigitSystemFont(ofSize: 10.5, weight: .regular) {
         didSet { updateThickness(); needsDisplay = true }

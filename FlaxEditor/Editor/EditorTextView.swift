@@ -19,6 +19,8 @@ final class EditorTextView: NSTextView {
     private var markedSelectionIndex: Int?
     /// shouldChangeText 记下、didChangeText 用来调整多光标和片段占位符的编辑
     private var pendingChanges: [RangeTracking.Change]?
+    /// 这个文本视图自己发起、还没处理完的编辑（同一文档的其他窗格据此判断要不要自己调整折叠）
+    var hasPendingChanges: Bool { pendingChanges != nil }
     /// 正在更新输入法组字文本（其余光标由 setMarkedText 自己挪）
     private var isComposing = false
     private var isUnmarking = false

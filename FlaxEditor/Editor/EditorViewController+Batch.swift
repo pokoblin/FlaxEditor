@@ -127,6 +127,8 @@ extension EditorViewController {
         guard let document = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) as? Document else { return }
         let storage = document.textStorage
         storage.replaceCharacters(in: NSRange(location: 0, length: storage.length), with: result)
+        // 新文档里的结果不是用户打的字，也要算作改动，关闭时才会提示保存
+        document.updateChangeCount(.changeDone)
     }
 
     // MARK: 包裹选区
@@ -177,28 +179,33 @@ extension EditorViewController {
         statisticsWork?.cancel()
         let settings = EditorSettings.shared
         guard settings.showsStatistics else { statusBar.setStatistics(nil); return }
-        let storage = document.textStorage
-        let selected = currentSelections.filter { $0.length > 0 && NSMaxRange($0) <= storage.length }
-        let ns = storage.string as NSString
-        let text = selected.isEmpty
-            ? ns.copy() as! NSString as String
-            : selected.map { ns.substring(with: $0) }.joined(separator: "\n")
-        let isSelection = !selected.isEmpty
         let metric = settings.statisticsMetric
         statisticsCounter.increment()
         let counter = statisticsCounter
         let current = counter.value
+        let length = document.textStorage.length
+        // 全文拷贝放到防抖之后：连续按键、移动光标时不必每次都拷一遍
         let work = DispatchWorkItem { [weak self] in
-            DispatchQueue.global(qos: .utility).async {
-                guard let stats = TextStatistics.count(text, isCancelled: { counter.value != current }) else { return }
-                DispatchQueue.main.async {
-                    guard let self, counter.value == current else { return }
-                    self.statusBar.setStatistics(Self.statisticsText(stats, metric: metric, selection: isSelection))
+            MainActor.assumeIsolated {
+                guard let self, counter.value == current else { return }
+                let storage = self.document.textStorage
+                let selected = self.currentSelections.filter { $0.length > 0 && NSMaxRange($0) <= storage.length }
+                let ns = storage.string as NSString
+                let text = selected.isEmpty
+                    ? ns.copy() as! NSString as String
+                    : selected.map { ns.substring(with: $0) }.joined(separator: "\n")
+                let isSelection = !selected.isEmpty
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    guard let stats = TextStatistics.count(text, isCancelled: { counter.value != current }) else { return }
+                    DispatchQueue.main.async {
+                        guard let self, counter.value == current else { return }
+                        self.statusBar.setStatistics(Self.statisticsText(stats, metric: metric, selection: isSelection))
+                    }
                 }
             }
         }
         statisticsWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (ns.length > 200_000 ? 0.4 : 0.05), execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (length > 200_000 ? 0.4 : 0.05), execute: work)
     }
 
     static func statisticsText(_ stats: TextStatistics, metric: String, selection: Bool) -> String {

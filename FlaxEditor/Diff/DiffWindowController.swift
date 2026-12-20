@@ -97,8 +97,14 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         controller.showWindow(nil)
     }
 
-    private var left: DiffSource
+    private var left: DiffSource {
+        didSet { sourceCache = [:] }
+    }
     private let right: DiffSource
+    /// 不是编辑中文档的一侧（磁盘文件、旧版本、HEAD）读一次就记下，刷新时不必每次重读磁盘
+    private var sourceCache: [Bool: String?] = [:]
+    /// 后台比较的代数：过期的结果丢掉
+    private var diffGeneration = 0
     private let isHistory: Bool
     /// 版本历史里可选的左栏：磁盘上的文件，再按时间从新到旧排列旧版本
     private var versions: [DiffSource] = []
@@ -236,20 +242,45 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: 计算与刷新
 
+    private func text(of source: DiffSource, isLeft: Bool) -> String? {
+        if case .document = source { return source.text() }
+        if let cached = sourceCache[isLeft] { return cached }
+        let text = source.text()
+        sourceCache[isLeft] = .some(text)
+        return text
+    }
+
+    /// 读出两侧文本（只读一次），比较放到后台，结果回主线程显示
     private func reload() {
-        let oldText = left.text() ?? ""
-        let newText = right.text() ?? ""
-        let oldLines = LineDiff.lines(oldText)
-        let newLines = LineDiff.lines(newText)
-        let rows = LineDiff.rows(old: oldLines, new: newLines)
-        hunks = LineDiff.hunks(rows)
+        let oldSource = text(of: left, isLeft: true)
+        let newSource = text(of: right, isLeft: false)
+        let oldText = oldSource ?? "", newText = newSource ?? ""
+        let unreadable = oldSource == nil || newSource == nil
+        diffGeneration += 1
+        let generation = diffGeneration
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let oldLines = LineDiff.lines(oldText)
+            let newLines = LineDiff.lines(newText)
+            let rows = LineDiff.rows(old: oldLines, new: newLines)
+            let hunks = LineDiff.hunks(rows)
+            let result = UncheckedSendable((rows, oldLines, newLines, hunks))
+            DispatchQueue.main.async {
+                guard let self, self.diffGeneration == generation else { return }
+                let (rows, oldLines, newLines, hunks) = result.value
+                self.show(rows: rows, oldLines: oldLines, newLines: newLines, hunks: hunks, unreadable: unreadable)
+            }
+        }
+    }
+
+    private func show(rows: [LineDiff.Row], oldLines: [Substring], newLines: [Substring], hunks: [Range<Int>], unreadable: Bool) {
+        self.hunks = hunks
         currentHunk = min(currentHunk, hunks.count - 1)
 
         let font = EditorSettings.shared.font
         leftPane.show(rows: rows, lines: oldLines, other: newLines, font: font)
         rightPane.show(rows: rows, lines: newLines, other: oldLines, font: font)
 
-        if left.text() == nil || right.text() == nil {
+        if unreadable {
             summaryLabel.stringValue = String(localized: "Couldn’t read the file")
         } else if hunks.isEmpty {
             summaryLabel.stringValue = String(localized: "No differences")
@@ -281,6 +312,8 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func sourceChanged(_ notification: Notification) {
+        // 保存后磁盘上的版本变了：重读
+        if notification.name == .documentEditedDidChange { sourceCache = [:] }
         guard !refreshPending else { return }
         refreshPending = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in

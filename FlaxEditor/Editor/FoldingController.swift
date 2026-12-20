@@ -114,6 +114,13 @@ final class FoldingController: NSObject, NSLayoutManagerDelegate {
 
     /// 文本编辑后调整折叠位置；改动碰到折叠内部时展开那一块
     func adjust(for changes: [RangeTracking.Change]) {
+        // 可折叠块要等后台重算，这之间也跟着平移，免得点折叠三角折错位置
+        if !regions.isEmpty {
+            regions = regions.map { region in
+                FoldRegion(headerStart: RangeTracking.adjust(NSRange(location: region.headerStart, length: 0), for: changes, growsAtEdges: false).location,
+                           range: RangeTracking.adjust(region.range, for: changes, growsAtEdges: true))
+            }
+        }
         guard !folded.isEmpty else { return }
         var touched: [NSRange] = []
         var kept: [FoldRegion] = []

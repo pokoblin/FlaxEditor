@@ -153,7 +153,7 @@ final class SyntaxHighlighter {
            NSIntersectionRange(visible, parsedRange).length < visible.length {
             schedule(delay: 0.05)
         }
-        applyVisible()
+        applyVisible(incremental: true)
     }
 
     private func invalidate(delay: TimeInterval) {
@@ -482,12 +482,18 @@ final class SyntaxHighlighter {
     // MARK: 上色
 
     private func clearAll() {
+        appliedRange = nil
         guard let layoutManager = textView?.layoutManager else { return }
         layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: storage.length))
     }
 
-    /// 给可见区附近重新上色（只在分词结果与当前文本一致时）
-    private func applyVisible() {
+    /// 上次上色覆盖的范围，以及当时的文本版本和 tree-sitter 查询范围：滚动时只给新露出的部分上色
+    private var appliedRange: NSRange?
+    private var appliedState: (version: Int, usesTS: Bool, tsRange: NSRange)?
+
+    /// 给可见区附近重新上色（只在分词结果与当前文本一致时）。
+    /// incremental：滚动引起的，分词结果没变时只补上新露出、还没上过色的部分
+    private func applyVisible(incremental: Bool = false) {
         let usesTS = tsGrammar != nil
         // 只有注释和字符串的分词结果不拿来上色（等完整分词）
         guard definition != nil, usesTS ? tsTokensVersion == version.value : tokensVersion == version.value && !tokensProtectedOnly,
@@ -498,8 +504,28 @@ final class SyntaxHighlighter {
             range = NSIntersectionRange(range, tsRange)
             guard range.length > 0 else { return }
         }
-        layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+        let state = (version: version.value, usesTS: usesTS, tsRange: tsRange)
+        var pieces = [range]
+        if incremental, let applied = appliedRange, let old = appliedState,
+           old.version == state.version, old.usesTS == state.usesTS, old.tsRange == state.tsRange,
+           NSIntersectionRange(applied, range).length > 0 {
+            pieces = []
+            if range.location < applied.location {
+                pieces.append(NSRange(location: range.location, length: applied.location - range.location))
+            }
+            if NSMaxRange(range) > NSMaxRange(applied) {
+                pieces.append(NSRange(location: NSMaxRange(applied), length: NSMaxRange(range) - NSMaxRange(applied)))
+            }
+            appliedRange = NSUnionRange(applied, range)
+        } else {
+            appliedRange = range
+        }
+        appliedState = state
+        for piece in pieces { color(piece, tokens: tokens, layoutManager: layoutManager) }
+    }
 
+    private func color(_ range: NSRange, tokens: [SyntaxToken], layoutManager: NSLayoutManager) {
+        layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
         // 二分找到第一个结束位置在 range 之后的记号
         var low = 0, high = tokens.count
         while low < high {

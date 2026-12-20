@@ -50,7 +50,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 智能扩选的历史（收缩用）
     var selectionExpansion = SelectionExpansionHistory()
     /// 缩进单位的缓存（判断要扫全文，两秒内复用）
-    var indentUnitCache: (unit: String, date: Date)?
+    var indentUnitCache: (unit: String, date: Date, generation: Int)?
+    /// 上次整篇设到 textStorage 上的字体、文字颜色、段落样式
+    private var appliedBaseAttributes: (NSFont, NSColor, NSParagraphStyle)?
+    private var columnCache: (generation: Int, lineStart: Int, location: Int, column: Int)?
     private lazy var outlinePalette = OutlinePaletteController { [weak self] item in self?.jump(to: item) }
     /// 当前文档的大纲（后台随高亮一起提取）
     private(set) var outline: [OutlineItem] = []
@@ -84,6 +87,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// 编辑器不再使用（关闭分屏、关闭标签）：把自己的 layoutManager 从文档的 textStorage 上摘下，
+    /// 否则文档还开着时每次编辑都会在这个看不见的 layoutManager 上排版
+    func detachFromDocument() {
+        guard isViewLoaded, let layoutManager = textView.layoutManager,
+              document.textStorage.layoutManagers.contains(layoutManager) else { return }
+        document.textStorage.removeLayoutManager(layoutManager)
+    }
 
     // MARK: 视图搭建
 
@@ -306,6 +317,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let location = min(range.location, length)
         let target = NSRange(location: location, length: min(range.length, length - location))
         view.window?.makeFirstResponder(textView)
+        folding.reveal(target)
         textView.setSelectedRange(target)
         textView.scrollRangeToVisible(target)
         if target.length > 0 { textView.showFindIndicator(for: target) }
@@ -345,10 +357,16 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         stickyScroll.backgroundColor = theme.background
         stickyScroll.separatorColor = theme.lineNumber.withAlphaComponent(0.35)
 
+        // 整篇重设属性很贵：只在字体、文字颜色、段落样式真的变了时做（其他设置变化不必）
         let storage = document.textStorage
-        storage.beginEditing()
-        storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
-        storage.endEditing()
+        let baseAttributes = (font, theme.text, paragraph.copy() as! NSParagraphStyle)
+        if appliedBaseAttributes.map({ !($0.0.isEqual(baseAttributes.0) && $0.1.isEqual(baseAttributes.1) && $0.2.isEqual(baseAttributes.2)) }) ?? true
+            || storage.length > 0 && !(storage.attribute(.font, at: 0, effectiveRange: nil) as? NSFont == font) {
+            appliedBaseAttributes = baseAttributes
+            storage.beginEditing()
+            storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+            storage.endEditing()
+        }
 
         lineNumberView.font = .monospacedDigitSystemFont(ofSize: max(8, font.pointSize - 1.5), weight: .regular)
         lineNumberView.textColor = theme.lineNumber
@@ -458,6 +476,13 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         guard document.textStorage.editedMask.contains(.editedCharacters) else { return }
         // 行索引按编辑范围增量更新，大文件不必每次整篇重扫
         let storage = document.textStorage
+        // 编辑来自同一文档的另一个窗格（或不经文本视图的替换）：自己的折叠也要跟着平移
+        if !textView.hasPendingChanges {
+            let edited = storage.editedRange
+            folding.adjust(for: [RangeTracking.Change(range: NSRange(location: edited.location, length: edited.length - storage.changeInLength),
+                                                      newLength: edited.length)])
+        }
+        lineNumberView.releaseLineIndex()
         lineIndex.update(editedRange: storage.editedRange, changeInLength: storage.changeInLength, in: storage.string as NSString)
         lineNumberView.lineIndex = lineIndex
         highlighter.textDidChange(editedRange: storage.editedRange, changeInLength: storage.changeInLength)
@@ -550,7 +575,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let location = min(selection.location, text.length)
         let line = lineIndex.line(at: location)
         let lineStart = lineIndex.start(ofLine: line)
-        let column = text.substring(with: NSRange(location: lineStart, length: location - lineStart)).count + 1
+        let column = column(at: location, lineStart: lineStart, in: text)
 
         var status = String(localized: "Line \(line + 1)  Column \(column)")
         if let cursors = textView.multiSelections {
@@ -567,6 +592,24 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         status += String(localized: "  ·  \(lineIndex.count) lines")
         statusBar.positionLabel.stringValue = status
         statusBar.update(lineEnding: document.lineEnding, encoding: document.fileEncoding)
+    }
+
+    /// 列号（按字素数，从 1 起）。很长的行（如压缩过的单行文件）每次都从行首数太慢：
+    /// 文本没变、还在同一行时只数上次位置和这次位置之间的部分
+    private func column(at location: Int, lineStart: Int, in text: NSString) -> Int {
+        let generation = document.textGeneration
+        let column: Int
+        if let cache = columnCache, cache.generation == generation, cache.lineStart == lineStart {
+            if location >= cache.location {
+                column = cache.column + text.substring(with: NSRange(location: cache.location, length: location - cache.location)).count
+            } else {
+                column = cache.column - text.substring(with: NSRange(location: location, length: cache.location - location)).count
+            }
+        } else {
+            column = text.substring(with: NSRange(location: lineStart, length: location - lineStart)).count + 1
+        }
+        columnCache = (generation, lineStart, location, column)
+        return column
     }
 
     // MARK: 大纲
@@ -893,7 +936,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     /// 选中下一处 / 上一处匹配；wraps 为 false 时到头就停，返回是否找到
     @discardableResult
     private func selectMatch(forward: Bool, wraps: Bool) -> Bool {
-        let candidates = findMatches.map(\.range).filter { $0.length > 0 }
+        // 零宽匹配（^、$、前瞻）也能跳到：光标落在那里
+        let candidates = findMatches.map(\.range)
         guard !candidates.isEmpty else { return false }
         let selection = textView.selectedRange()
         let found = forward
@@ -946,7 +990,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let selectFirst: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             let selection = self.textView.selectedRange()
-            let ranges = self.findMatches.map(\.range).filter { $0.length > 0 }
+            let ranges = self.findMatches.map(\.range)
             if let match = ranges.first(where: { $0.location >= selection.location }) ?? (self.findState.wrapsAround ? ranges.first : nil) {
                 self.select(range: match)
             }
@@ -974,7 +1018,7 @@ extension EditorViewController {
         refreshFindMatchesIfNeeded()
         let string = document.textStorage.string
         let selection = textView.selectedRange()
-        guard let match = findMatches.first(where: { $0.range == selection && $0.range.length > 0 }) else {
+        guard let match = findMatches.first(where: { $0.range == selection }) else {
             return selectMatch(forward: true, wraps: findState.wrapsAround)
         }
         let replacement = replacementString(for: match, in: string)
@@ -990,11 +1034,13 @@ extension EditorViewController {
     /// 全部替换（一步撤销），返回替换数
     func replaceAllMatches() -> Int {
         refreshFindMatches()
-        let matches = findMatches.filter { $0.range.length > 0 }
-        guard !matches.isEmpty else { return 0 }
         let string = document.textStorage.string
-        let ranges = matches.map(\.range)
-        let replacements = matches.map { replacementString(for: $0, in: string) }
+        // 零宽匹配是在那里插入（如 ^ 给每行加前缀）；插入空串的跳过
+        let items = findMatches.map { ($0.range, replacementString(for: $0, in: string)) }
+            .filter { $0.0.length > 0 || !$0.1.isEmpty }
+        guard !items.isEmpty else { return 0 }
+        let ranges = items.map(\.0)
+        let replacements = items.map(\.1)
         textView.replace(ranges: ranges, with: replacements, actionName: String(localized: "Replace All"))
         refreshFindMatches()
         return ranges.count
@@ -1003,7 +1049,7 @@ extension EditorViewController {
     /// 用多光标选中全部匹配
     func selectAllMatches() -> Bool {
         refreshFindMatches()
-        let ranges = findMatches.map(\.range).filter { $0.length > 0 }
+        let ranges = findMatches.map(\.range)
         guard !ranges.isEmpty else { return false }
         view.window?.makeFirstResponder(textView)
         textView.setCursorSelections(ranges.map { TextSelection(range: $0) })

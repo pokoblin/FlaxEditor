@@ -141,6 +141,7 @@ final class SplitEditorViewController: NSViewController, NSSplitViewDelegate, NS
         guard let editor = secondary else { return nil }
         editor.view.removeFromSuperview()
         editor.removeFromParent()
+        editor.detachFromDocument()
         secondary = nil
         return editor.document
     }

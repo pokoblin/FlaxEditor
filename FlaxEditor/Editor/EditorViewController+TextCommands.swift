@@ -22,10 +22,13 @@ extension EditorViewController {
     /// 应用编辑结果；没有变化时提示音
     func apply(_ result: EditingResult?, actionName: String) {
         guard let result, textView.isEditable else { NSSound.beep(); return }
-        textView.replace(ranges: result.replacements.map(\.range),
-                         with: result.replacements.map(\.string),
-                         selectedRanges: result.selectedRanges,
-                         actionName: actionName)
+        guard textView.replace(ranges: result.replacements.map(\.range),
+                               with: result.replacements.map(\.string),
+                               actionName: actionName) else { return }
+        // 经 setCursorSelections 设选区：多个光标保持为多光标（直接设 selectedRanges 会把空选区合并成一个）
+        if !result.selectedRanges.isEmpty {
+            textView.setCursorSelections(result.selectedRanges.map { TextSelection(range: $0) }, scroll: false)
+        }
         if let first = result.selectedRanges.first { textView.scrollRangeToVisible(first) }
     }
 
@@ -155,12 +158,15 @@ extension EditorViewController {
 
     /// 缩进单位：按设置用空格或制表符；开了「自动判断」时按文件里已有的缩进
     var indentUnit: String {
-        if let cache = indentUnitCache, Date().timeIntervalSince(cache.date) < 2 { return cache.unit }
+        // 文本没变就一直用缓存（行号栏、缩进参考线每次绘制都会来取）；变了也最多每 2 秒重新判断一次
+        if let cache = indentUnitCache, cache.generation == document.textGeneration || Date().timeIntervalSince(cache.date) < 2 {
+            return cache.unit
+        }
         let settings = EditorSettings.shared
         let detected = settings.detectsIndentation ? Indentation.detect(text as NSString) : nil
         let usesTabs = detected.map { $0 == .tabs } ?? !settings.insertsSpaces
         let unit = usesTabs ? "\t" : String(repeating: " ", count: settings.tabWidth)
-        indentUnitCache = (unit, Date())
+        indentUnitCache = (unit, Date(), document.textGeneration)
         return unit
     }
 

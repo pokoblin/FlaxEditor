@@ -39,6 +39,7 @@ extension EditorViewController {
             target = pair.open
         }
         guard let target else { NSSound.beep(); return }
+        folding.reveal(NSRange(location: target, length: 0))
         textView.setSelectedRange(NSRange(location: target, length: 0))
         textView.scrollRangeToVisible(NSRange(location: target, length: 0))
     }
@@ -51,6 +52,7 @@ extension EditorViewController {
         guard let pair = BracketMatcher.enclosingPair(of: selection, in: text, skipping: skipping) else { NSSound.beep(); return }
         let inner = NSRange(location: pair.open + 1, length: pair.close - pair.open - 1)
         let target = inner == selection ? NSRange(location: pair.open, length: pair.close - pair.open + 1) : inner
+        folding.reveal(target)
         textView.setSelectedRange(target)
         textView.scrollRangeToVisible(target)
     }

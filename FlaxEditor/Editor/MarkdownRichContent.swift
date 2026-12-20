@@ -8,6 +8,8 @@ final class MarkdownRichContent {
     private var loaded: Set<String> = []
     private var running = false
     private var rerun = false
+    /// 渲染期间又来的最新页面：重跑时按它决定要注入哪些库
+    private var latestHTML: String?
 
     /// 页面重新载入后调用
     func reset() {
@@ -19,6 +21,7 @@ final class MarkdownRichContent {
         guard needs.mermaid || needs.math else { completion?(); return }
         if running {
             rerun = true
+            latestHTML = html
             completion?()
             return
         }
@@ -41,7 +44,9 @@ final class MarkdownRichContent {
                 self.running = false
                 if self.rerun, let webView {
                     self.rerun = false
-                    self.render(in: webView, html: html, completion: completion)
+                    let next = self.latestHTML ?? html
+                    self.latestHTML = nil
+                    self.render(in: webView, html: next, completion: completion)
                 } else {
                     completion?()
                 }

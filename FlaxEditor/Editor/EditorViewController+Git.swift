@@ -35,6 +35,7 @@ extension EditorViewController {
         }
         let target = firstLine(of: hunks[index])
         let start = lineIndex.start(ofLine: target)
+        folding.reveal(NSRange(location: start, length: 0))
         textView.setSelectedRange(NSRange(location: start, length: 0))
         textView.scrollRangeToVisible(NSRange(location: start, length: 0))
         if gitChangePopover?.isShown == true { presentGitChange(index, in: changes) }
