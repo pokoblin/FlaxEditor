@@ -61,6 +61,8 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     private var notice: String?
     /// 用户从结果中移除的文件（相对路径）和命中，替换时跳过
     private var dismissedFiles: Set<String> = []
+    /// 正在后台替换磁盘上的文件（job 此时是替换任务）
+    private var isReplacing = false
     private var dismissedMatches: [String: Set<NSRange>] = [:]
 
     private var showsReplace: Bool {
@@ -237,6 +239,8 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     }
 
     @objc private func clearResults(_ sender: Any?) {
+        // 替换进行中：✕ 只是停下替换（已改的文件保留），结果和查询不清
+        if isReplacing { job?.cancel(); return }
         searchField.stringValue = ""
         runSearch()
         focusField()
@@ -254,6 +258,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     func cancel() {
         job?.cancel()
         job = nil
+        isReplacing = false
     }
 
     // MARK: 搜索
@@ -408,39 +413,91 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
         replace(paths: [file.relativePath], regex: regex, template: template) { _ in (only, excluding) }
     }
 
-    /// 逐个文件替换：已打开的文件改编辑器里的文本（可撤销，不自动保存），其余直接写回磁盘。完成后重新搜索。
+    /// 逐个文件替换：已打开的文件在主线程改编辑器里的文本（每个文档一步撤销，不自动保存）；
+    /// 其余文件在后台读写磁盘，状态栏显示进度，点 ✕ 可中途停止。完成后重新搜索。
     private func replace(paths: [String], regex: NSRegularExpression, template: ReplacementTemplate,
                          filter: (String) -> (only: Set<NSRange>?, excluding: Set<NSRange>)) {
         guard let project else { return }
         let root = project.rootURL
         var replaced = 0, changedFiles = 0
-        var failures: [String] = []
         var applied: [String: [(range: NSRange, string: String)]] = [:]
+        var diskItems: [(path: String, only: Set<NSRange>?, excluding: Set<NSRange>)] = []
         for path in paths {
             let url = root.appendingPathComponent(path)
             let (only, excluding) = filter(path)
-            let compute = { (text: String) in
-                // 结果列表不列零宽匹配，替换也不碰它们，两边一致
-                let items = TextSearch.replacements(in: text, regex: regex, template: template, only: only, excluding: excluding)
-                    .filter { $0.range.length > 0 }
-                applied[path] = items
-                return items
-            }
             if let document = NSDocumentController.shared.document(for: url) as? Document {
-                let items = compute(document.textStorage.string)
+                let items = Self.replacements(in: document.textStorage.string, regex: regex, template: template, only: only, excluding: excluding)
+                applied[path] = items
                 document.applyReplacements(items, actionName: String(localized: "Replace All"))
                 replaced += items.count
                 if !items.isEmpty { changedFiles += 1 }
             } else {
-                do {
-                    let count = try ProjectSearch.replaceInFile(at: url, prefersGB18030: EditorSettings.shared.prefersGB18030, compute: compute)
-                    replaced += count
-                    if count > 0 { changedFiles += 1 }
-                } catch {
-                    failures.append(path)
-                }
+                diskItems.append((path, only, excluding))
             }
         }
+        guard !diskItems.isEmpty else {
+            return finishReplace(replaced: replaced, changedFiles: changedFiles, applied: applied, failures: [])
+        }
+
+        cancel()
+        let job = Job()
+        self.job = job
+        isReplacing = true
+        replaceAllButton.isEnabled = false
+        let total = diskItems.count
+        statusLabel.stringValue = String(localized: "Replacing… \(0) / \(total) files")
+        let prefersGB18030 = EditorSettings.shared.prefersGB18030
+        let work = diskItems
+        let openResult = UncheckedSendable((replaced, changedFiles, applied))
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var diskReplaced = 0, diskChanged = 0
+            var diskApplied: [String: [(range: NSRange, string: String)]] = [:]
+            var failures: [String] = []
+            var lastReport = Date.distantPast
+            for (index, item) in work.enumerated() {
+                if job.isCancelled { break }
+                do {
+                    let count = try ProjectSearch.replaceInFile(at: root.appendingPathComponent(item.path), prefersGB18030: prefersGB18030) { text in
+                        let items = Self.replacements(in: text, regex: regex, template: template, only: item.only, excluding: item.excluding)
+                        diskApplied[item.path] = items
+                        return items
+                    }
+                    diskReplaced += count
+                    if count > 0 { diskChanged += 1 }
+                } catch {
+                    failures.append(item.path)
+                }
+                // 进度最多每 0.1 秒报一次
+                if Date().timeIntervalSince(lastReport) > 0.1 {
+                    lastReport = Date()
+                    let done = index + 1
+                    DispatchQueue.main.async {
+                        guard let self, self.job === job else { return }
+                        self.statusLabel.stringValue = String(localized: "Replacing… \(done) / \(total) files")
+                    }
+                }
+            }
+            let result = UncheckedSendable((diskReplaced, diskChanged, diskApplied, failures))
+            DispatchQueue.main.async {
+                guard let self, self.job === job else { return }
+                self.job = nil
+                self.isReplacing = false
+                let (diskReplaced, diskChanged, diskApplied, failures) = result.value
+                let (replaced, changedFiles, applied) = openResult.value
+                self.finishReplace(replaced: replaced + diskReplaced, changedFiles: changedFiles + diskChanged,
+                                   applied: applied.merging(diskApplied) { $1 }, failures: failures)
+            }
+        }
+    }
+
+    /// 结果列表不列零宽匹配，替换也不碰它们，两边一致
+    nonisolated private static func replacements(in text: String, regex: NSRegularExpression, template: ReplacementTemplate,
+                                                 only: Set<NSRange>?, excluding: Set<NSRange>) -> [(range: NSRange, string: String)] {
+        TextSearch.replacements(in: text, regex: regex, template: template, only: only, excluding: excluding)
+            .filter { $0.range.length > 0 }
+    }
+
+    private func finishReplace(replaced: Int, changedFiles: Int, applied: [String: [(range: NSRange, string: String)]], failures: [String]) {
         notice = String(localized: "Replaced \(replaced) matches in \(changedFiles) files")
         // 被移除的命中在替换后位置会移动：按前面替换的长度差平移
         for (path, items) in applied where !items.isEmpty {
