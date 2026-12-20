@@ -23,8 +23,20 @@ final class MultipleReplaceTests: XCTestCase {
         XCTAssertEqual(outcome.counts, [nil, nil, 1])
     }
 
-    func testEmptyMatchesAreIgnored() {
+    func testEmptyMatchesInsert() {
         let (text, outcome) = run("abc", [ReplaceRule(find: "x*", replace: "-", usesRegex: true)])
+        XCTAssertEqual(text, "-a-b-c-")
+        XCTAssertEqual(outcome.counts, [4])
+    }
+
+    func testLineStartInsertsPrefix() {
+        let (text, outcome) = run("a\nb", [ReplaceRule(find: "^", replace: "> ", usesRegex: true)])
+        XCTAssertEqual(text, "> a\n> b")
+        XCTAssertEqual(outcome.counts, [2])
+    }
+
+    func testEmptyMatchWithEmptyReplacementIsNoChange() {
+        let (text, outcome) = run("abc", [ReplaceRule(find: "x*", replace: "", usesRegex: true)])
         XCTAssertEqual(text, "abc")
         XCTAssertEqual(outcome.counts, [0])
         XCTAssertNil(outcome.result)

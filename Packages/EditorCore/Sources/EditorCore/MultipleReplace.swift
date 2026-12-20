@@ -153,18 +153,20 @@ public enum MultipleReplace {
         return Outcome(counts: counts, errors: errors, result: result)
     }
 
-    /// 单条规则替换，返回结果和命中数（空匹配不替换、不计数）
+    /// 单条规则替换，返回结果和命中数。零宽匹配（^、$、\b 等）是在该处插入；插入内容为空的不算
     static func replace(_ string: String, regex: NSRegularExpression, rule: ReplaceRule) -> (String, Int) {
         let template = TextSearch.template(for: rule.replace, options: rule.options).bound(to: regex)
         let matches = regex.matches(in: string, range: NSRange(location: 0, length: (string as NSString).length))
-            .filter { $0.range.length > 0 }
         guard !matches.isEmpty else { return (string, 0) }
         let result = NSMutableString(string: string)
+        var count = 0
         for match in matches.reversed() {
             let replacement = template.expand(match, in: string as NSString)
+            if match.range.length == 0, replacement.isEmpty { continue }
             result.replaceCharacters(in: match.range, with: replacement)
+            count += 1
         }
-        return (result as String, matches.count)
+        return (result as String, count)
     }
 
     /// 只替换首尾不同的部分，减少对折叠、标记等的影响
