@@ -52,6 +52,11 @@ nonisolated struct FileEncoding: Equatable {
     }
 
     /// 编码为 Data；含无法表示的字符时返回 nil
+    /// 能否用这个编码无损表示（不生成数据）
+    func canEncode(_ string: String) -> Bool {
+        string.canBeConverted(to: encoding)
+    }
+
     func encode(_ string: String) -> Data? {
         guard let body = string.data(using: encoding, allowLossyConversion: false) else { return nil }
         let bom = self.bom

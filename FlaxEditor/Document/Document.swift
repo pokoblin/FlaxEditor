@@ -377,9 +377,17 @@ final class Document: NSDocument {
     /// 有改动且当前编码表示不了时的全文（nil：没有这种情况）
     var unencodableText: String? {
         guard isDocumentEdited || unsavedText != nil else { return nil }
+        // 每次记恢复状态（选区、滚动都会触发）都整篇编码一遍太贵：文本、编码、换行符没变就用上次的判断
+        let key = (textGeneration, fileEncoding, lineEnding)
+        if let cache = encodabilityCache, cache.key == key {
+            return cache.encodable ? nil : textStorage.mutableString.copy() as? String
+        }
         let text = textStorage.mutableString.copy() as? String ?? ""
-        return fileEncoding.encode(text.converting(to: lineEnding)) == nil ? text : nil
+        let encodable = fileEncoding.canEncode(text.converting(to: lineEnding))
+        encodabilityCache = (key, encodable)
+        return encodable ? nil : text
     }
+    private var encodabilityCache: (key: (Int, FileEncoding, LineEnding), encodable: Bool)?
 
     /// 还原上次没能写进文件的文本，并标记为已修改
     func restoreUnsavedText(_ text: String) {
