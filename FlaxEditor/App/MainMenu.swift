@@ -71,7 +71,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Reopen Closed Tab"), #selector(AppDelegate.reopenClosedTab(_:)), "t", [.command, .shift]))
         menu.addItem(item(String(localized: "Save"), #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item(String(localized: "Save As…"), #selector(NSDocument.saveAs(_:)), "s", [.command, .shift]))
-        menu.addItem(item(String(localized: "Save All"), #selector(NSDocumentController.saveAllDocuments(_:)), "s", [.command, .option]))
+        menu.addItem(item(String(localized: "Save All"), #selector(DocumentController.saveAllEdited(_:)), "s", [.command, .option]))
         menu.addItem(item(String(localized: "Duplicate"), #selector(NSDocument.duplicate(_:))))
         menu.addItem(item(String(localized: "Rename…"), #selector(NSDocument.rename(_:))))
         menu.addItem(item(String(localized: "Move To…"), #selector(NSDocument.move(_:))))

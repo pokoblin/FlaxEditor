@@ -91,6 +91,11 @@ final class Document: NSDocument {
 
     override func updateChangeCount(withToken changeCountToken: Any, for saveOperation: NSDocument.SaveOperationType) {
         super.updateChangeCount(withToken: changeCountToken, for: saveOperation)
+        // 保存成功才会到这里。冲突提示里选「仍要保存」时，save(to:) 收到的仍是最初的错误，不能只靠它的回调
+        if saveOperation != .autosaveElsewhereOperation, saveOperation != .saveToOperation, let writingDigest {
+            changedOnDisk = false
+            diskDigest = writingDigest
+        }
         postEditedChange()
     }
 
@@ -240,7 +245,8 @@ final class Document: NSDocument {
             fileModificationDate = date
             return
         }
-        if isDocumentEdited {
+        // 正等着格式化命令的保存：刚打的字可能还没算进 isDocumentEdited
+        if isDocumentEdited || formatting?.isSaving == true {
             changedOnDisk = true
         } else {
             reloadFromDisk()
@@ -369,7 +375,7 @@ final class Document: NSDocument {
             switch result {
             case .success(let replacements):
                 if !replacements.isEmpty {
-                    self.asOneUndoStep { self.applyFormatting(replacements) }
+                    self.asOneUndoStep { self.applyKeepingPosition(replacements, actionName: String(localized: "Formatting")) }
                 }
             case .failure(let problem):
                 self.formattingProblem = String(localized: "Couldn’t format: \(problem.reason)")
@@ -415,24 +421,52 @@ final class Document: NSDocument {
         run.finish(nil)
     }
 
-    private func applyFormatting(_ replacements: [TextReplacement]) {
+    /// 改动不是用户在光标处做的（格式化、保存前清理）：光标、滚动位置和折叠都留在原处
+    private func applyKeepingPosition(_ replacements: [TextReplacement], actionName: String) {
         let mapping = ReplacementMapping(text: (textStorage.string as NSString).copy() as! NSString, replacements: replacements)
         let restore = textStorage.layoutManagers
             .compactMap { ($0.firstTextView?.delegate as? EditorViewController)?.keepPosition(through: mapping) }
-        applyReplacements(replacements.map { ($0.range, $0.string) }, actionName: String(localized: "Formatting"))
+        applyReplacements(replacements.map { ($0.range, $0.string) }, actionName: actionName)
         restore.forEach { $0() }
+    }
+
+    /// 之后的输入另起一步撤销。每次保存都要调用：不打断的话，保存后在原处接着打的字会并进保存前的那一步，
+    /// 文档就不算改过，关标签时不会保存，文件被别的程序改动时还会被直接换掉
+    private func breakUndoCoalescing() {
+        textStorage.layoutManagers.forEach { $0.firstTextView?.breakUndoCoalescing() }
     }
 
     /// body 里的改动合成一步撤销。命令结束时不在事件处理里，系统按事件自动分的撤销组要等下一个事件才收尾，
     /// 会和之后的输入混成一步，所以自己开组
     private func asOneUndoStep(_ body: () -> Void) {
-        textStorage.layoutManagers.forEach { $0.firstTextView?.breakUndoCoalescing() }
-        guard let undoManager, undoManager.groupingLevel == 0, undoManager.groupsByEvent else { return body() }
+        breakUndoCoalescing()
+        func run() {
+            registerSelections(currentSelections, restoredByUndo: true)
+            body()
+            registerSelections(currentSelections, restoredByUndo: false)
+        }
+        guard let undoManager, undoManager.groupingLevel == 0, undoManager.groupsByEvent else { return run() }
         undoManager.groupsByEvent = false
         undoManager.beginUndoGrouping()
-        body()
+        run()
         undoManager.endUndoGrouping()
         undoManager.groupsByEvent = true
+    }
+
+    private var currentSelections: [(view: EditorTextView, selections: [TextSelection])] {
+        textStorage.layoutManagers.compactMap { $0.firstTextView as? EditorTextView }.map { ($0, $0.cursorSelections) }
+    }
+
+    /// 批量替换撤销或重做后，系统会选中从第一处到最后一处的全部文字，接着打字就把它们盖掉了：放回当时的光标。
+    /// 撤销和重做都倒着执行，改动之前登记的在撤销时最后执行，改动之后登记的在重做时最后执行
+    private func registerSelections(_ items: [(view: EditorTextView, selections: [TextSelection])], restoredByUndo: Bool) {
+        guard let undoManager, !items.isEmpty else { return }
+        undoManager.registerUndo(withTarget: self) { document in
+            if document.undoManager?.isUndoing == restoredByUndo {
+                for item in items where item.view.textStorage === document.textStorage { item.view.setCursorSelections(item.selections) }
+            }
+            document.registerSelections(items, restoredByUndo: restoredByUndo)
+        }
     }
 
     // MARK: 读写
@@ -484,6 +518,7 @@ final class Document: NSDocument {
     /// 手动保存：先格式化，再按 .editorconfig 和设置整理，然后写盘。自动保存直接写盘，不动文本
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
+        breakUndoCoalescing()
         guard saveOperation == .saveOperation || saveOperation == .saveAsOperation else {
             return performSave(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
         }
@@ -522,10 +557,10 @@ final class Document: NSDocument {
         let target = config.endOfLine.map(LineEnding.init) ?? lineEnding
         if !formatting.isEmpty || target != lineEnding || !cleanupReplacements(config, isMarkdown: markdown).isEmpty {
             asOneUndoStep {
-                if !formatting.isEmpty { applyFormatting(formatting) }
+                if !formatting.isEmpty { applyKeepingPosition(formatting, actionName: String(localized: "Formatting")) }
                 let cleanup = cleanupReplacements(config, isMarkdown: markdown)
                 if !cleanup.isEmpty {
-                    applyReplacements(cleanup.map { ($0.range, $0.string) }, actionName: String(localized: "Clean Up Before Saving"))
+                    applyKeepingPosition(cleanup, actionName: String(localized: "Clean Up Before Saving"))
                 }
                 setLineEnding(target)
                 if !formatting.isEmpty { undoManager?.setActionName(String(localized: "Formatting")) }
@@ -545,6 +580,7 @@ final class Document: NSDocument {
 
     private func performSave(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                              completionHandler: @escaping (Error?) -> Void) {
+        breakUndoCoalescing()
         // 自动保存写不了（编码无法表示）时不报错，免得退出被错误提示卡住：文本留在恢复数据里
         if saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation {
             guard let data = fileEncoding.encode(textStorage.string.converting(to: lineEnding)) else {

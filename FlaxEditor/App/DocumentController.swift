@@ -31,8 +31,9 @@ final class DocumentController: NSDocumentController {
         }
     }
 
-    /// 全部保存也算手动保存，要格式化和整理。系统的实现对支持自动保存的文档走自动保存，所以逐个执行 ⌘S 的动作
-    override func saveAllDocuments(_ sender: Any?) {
+    /// 全部保存也算手动保存，要格式化和整理。系统的 saveAllDocuments 对支持自动保存的文档走自动保存，
+    /// 用它做动作的菜单项还会被系统隐藏（快捷键也跟着失效），所以另起一个动作，逐个执行 ⌘S
+    @objc func saveAllEdited(_ sender: Any?) {
         for document in documents where document.isDocumentEdited { document.save(sender) }
     }
 

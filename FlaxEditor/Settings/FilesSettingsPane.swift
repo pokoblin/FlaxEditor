@@ -57,11 +57,13 @@ final class FilesSettingsPane: SettingsPane, NSTableViewDataSource, NSTableViewD
         let scroll = NSScrollView()
         scroll.documentView = commandTable
         scroll.hasVerticalScroller = true
+        commandTable.target = self
+        commandTable.doubleAction = #selector(editClickedCommand)
         scroll.borderType = .bezelBorder
         scroll.heightAnchor.constraint(equalToConstant: 104).isActive = true
         scroll.widthAnchor.constraint(equalToConstant: 468).isActive = true
 
-        languagePopup.widthAnchor.constraint(equalToConstant: 96).isActive = true
+        languagePopup.widthAnchor.constraint(equalToConstant: 118).isActive = true
         commandField.placeholderString = Self.example
         commandField.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         commandField.usesSingleLineMode = true
@@ -101,6 +103,11 @@ final class FilesSettingsPane: SettingsPane, NSTableViewDataSource, NSTableViewD
         guard !command.isEmpty, let language = languagePopup.titleOfSelectedItem else { return NSSound.beep() }
         settings.formatCommands[language] = command
         commandField.stringValue = ""
+    }
+
+    @objc private func editClickedCommand(_ sender: Any?) {
+        guard commands.indices.contains(commandTable.clickedRow) else { return }
+        commandTable.editColumn(1, row: commandTable.clickedRow, with: nil, select: true)
     }
 
     private func removeCommand() {
