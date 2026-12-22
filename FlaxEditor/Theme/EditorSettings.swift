@@ -18,14 +18,13 @@ enum LaunchBehavior: String, CaseIterable {
     }
 }
 
-/// 关闭有改动的未命名文档时怎么办
+/// 关闭有内容的未命名文档时怎么办（空的总是直接关）
 enum UntitledCloseBehavior: String, CaseIterable {
-    case ask, askIfNotEmpty, saveDraft
+    case ask, saveDraft
 
     var title: String {
         switch self {
-        case .ask: return String(localized: "Always ask whether to save")
-        case .askIfNotEmpty: return String(localized: "Ask only if it has text")
+        case .ask: return String(localized: "Ask whether to save")
         case .saveDraft: return String(localized: "Save to iCloud Drive Drafts")
         }
     }

@@ -95,12 +95,10 @@ final class Document: NSDocument {
     /// 从没保存过且没有内容：关闭时没什么可丢的
     var isEmptyUntitled: Bool { fileURL == nil && textStorage.length == 0 }
 
-    /// 关闭时内容为空就不问：设置为「每次询问」时除外
-    var closesWithoutAsking: Bool {
-        isEmptyUntitled && EditorSettings.shared.untitledCloseBehavior != .ask
-    }
+    /// 关闭时不用问：从没保存过、也没有内容（不管设置怎么选）
+    var closesWithoutAsking: Bool { isEmptyUntitled }
 
-    /// 关闭没保存过的新文档，按设置「关闭未命名文档时」：询问；或空的直接关；或先存进 iCloud Drive 草稿，存不了再照常询问
+    /// 关闭没保存过的新文档：空的直接关；有内容按设置「关闭未命名文档时」询问，或先存进 iCloud Drive 草稿，存不了再照常询问
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
                            contextInfo: UnsafeMutableRawPointer?) {
         if closesWithoutAsking, let shouldCloseSelector {
