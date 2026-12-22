@@ -38,6 +38,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 - Anführungszeichen oder Klammer umschließt die Auswahl; in Markdown auch * _ ~
 - Fixierter Bildlauf hält die umgebende Funktion, den Typ oder die Überschrift oben; ein Klick springt dorthin
 - Absatz neu umbrechen (⌃Q) auf eine feste Breite, mit Kommentarzeichen, Zitaten und Listeneinzug
+- Der Zeilenschalter setzt Markdown-Listen fort: Aufzählungen, Nummerierungen (folgende Nummern werden angepasst) und Aufgabenlisten; bei einem leeren Eintrag endet die Liste
 - Hebt weitere Vorkommen des ausgewählten Worts hervor
 - Wortvervollständigung aus dem Dokument, den Schlüsselwörtern der Sprache, anderen offenen Tabs und Snippets
 - Snippets mit Tabstopps und gespiegelten Platzhaltern; eigene Snippets als JSON
@@ -60,11 +61,13 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 - Standardmäßig sicher: keine Skripte in der Seite, entfernte Bilder bleiben aus, bis du sie einschaltest; lokale Bilder und Links zu anderen `.md`-Dateien funktionieren
 - Eine Symbolleiste wählt die Schriften für Text und Code und zoomt den Text
 - **Ablage › Als PDF exportieren …** paginiert auf dein Papierformat, mit Lesezeichen für Überschriften, Seitenzahlen und anklickbaren Links
+- Füge ein Bild in eine Markdown-Datei ein oder ziehe es hinein: Es wird im Ordner `assets` neben dem Dokument gesichert und mit relativem Pfad verlinkt
 
 ### Projekte und Tabs
 
 - Öffne einen Ordner und erhalte einen Dateibaum, der Änderungen auf der Festplatte folgt, eine Gliederung der aktuellen Datei und die Suche im Ordner (⇧⌘F), inklusive ungesicherter Änderungen
 - Einen Ordner auf ein Editorfenster ziehen, um ihn als Projekt zu öffnen
+- Dateien und Ordner direkt im Dateibaum anlegen, umbenennen und in den Papierkorb legen; offene Tabs folgen der Umbenennung
 - Schnell öffnen mit ⌘P findet Dateien per unscharfer Suche; außerhalb eines Projektfensters durchsucht es die offenen Tabs
 - Tabs mit Vorschaumodus, Wechsel nach zuletzt verwendet (⌃Tab) und Wiederöffnen geschlossener Tabs (⇧⌘T)
 - Jedes Projekt merkt sich seine Tabs und Cursorpositionen
@@ -98,6 +101,7 @@ FlaxEditor ist ein kleiner, schneller Editor für Code und reinen Text. Er öffn
 - Große Dateien bleiben flüssig: inkrementeller Zeilenindex, Tokenisierung im Hintergrund, Hervorhebung nur des sichtbaren Bereichs
 - ⌘Q beendet ohne Sicherungsdialog; der nächste Start stellt alle Fenster, Tabs, Cursor- und Scrollpositionen, die Seitenleiste, unbenannte Dokumente und ungesicherte Änderungen wieder her
 - **Ablage › Versionsverlauf …** vergleicht das Dokument mit früheren Versionen, die macOS aufbewahrt, und stellt eine in einem widerrufbaren Schritt wieder her; nach einem Absturz holt der nächste Start ungesicherte Änderungen zurück
+- Befehlszeilenprogramm `flax`: `flax .` öffnet einen Ordner, `flax file:42` eine Datei an einer Zeile, und `git config --global core.editor "flax --wait"` macht FlaxEditor zum Editor von Git (Installation unter **Einstellungen › Allgemein › Befehlszeilenprogramm**)
 
 ### Darstellung und Einstellungen
 

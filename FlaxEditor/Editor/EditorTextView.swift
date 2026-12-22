@@ -538,7 +538,8 @@ final class EditorTextView: NSTextView {
         guard let storage = textStorage, !hasMarkedText() else { return super.insertNewline(sender) }
         let rules = EditorSettings.shared.smartIndent ? textSource?.editingRules : nil
         let edit = SmartIndent.newline(in: storage.string as NSString, at: cursorSelections, rules: rules,
-                                       indentUnit: textSource?.indentUnit ?? "\t")
+                                       indentUnit: textSource?.indentUnit ?? "\t",
+                                       continuesLists: textSource?.isMarkdown == true && EditorSettings.shared.continuesMarkdownLists)
         perform(edit, actionName: String(localized: "Typing"))
     }
 
@@ -631,7 +632,14 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    // MARK: 拖入文件夹
+    // MARK: 拖入文件夹、图片
+
+    private func acceptsImages(_ pasteboard: NSPasteboard) -> Bool {
+        isEditable && textSource?.canInsertImages(from: pasteboard) == true
+    }
+
+    /// 从浏览器等处拖来的可能只有图片数据，没有文件
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + [.png, .tiff] }
 
     /// 单文件窗口里拖进来的文件夹；项目窗口里不接管，照常处理
     private func droppedFolders(_ info: NSDraggingInfo) -> [URL] {
@@ -642,14 +650,24 @@ final class EditorTextView: NSTextView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        droppedFolders(sender).isEmpty ? super.draggingEntered(sender) : .copy
+        // 先让原生处理，拖动时才显示插入位置
+        let operation = super.draggingEntered(sender)
+        return droppedFolders(sender).isEmpty && !acceptsImages(sender.draggingPasteboard) ? operation : .copy
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        droppedFolders(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+        let operation = super.draggingUpdated(sender)
+        return droppedFolders(sender).isEmpty && !acceptsImages(sender.draggingPasteboard) ? operation : .copy
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if acceptsImages(sender.draggingPasteboard) {
+            let location = characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil))
+            window?.makeFirstResponder(self)
+            setCursorSelections([TextSelection(caret: location)], scroll: false)
+            textSource?.insertImages(from: sender.draggingPasteboard)
+            return true
+        }
         let folders = droppedFolders(sender)
         guard !folders.isEmpty, let controller = window?.windowController as? DocumentWindowController else {
             return super.performDragOperation(sender)
@@ -770,6 +788,10 @@ final class EditorTextView: NSTextView {
 
     /// 多光标粘贴：剪贴板行数与光标数相同时一行对一个光标，否则每处粘贴全部
     override func paste(_ sender: Any?) {
+        if acceptsImages(.general) {
+            textSource?.insertImages(from: .general)
+            return
+        }
         guard let multiSelections, let pasted = NSPasteboard.general.string(forType: .string) else { return super.paste(sender) }
         let text = pasted.normalizingLineEndings()
         var lines = text.components(separatedBy: "\n")
@@ -1070,6 +1092,9 @@ final class EditorTextView: NSTextView {
         case #selector(toggleAutoCompletion(_:)):
             (item as? NSMenuItem)?.state = EditorSettings.shared.completionEnabled ? .on : .off
             return true
+        case #selector(paste(_:)):
+            // 剪贴板里只有图片时原生会禁用「粘贴」
+            return acceptsImages(.general) || super.validateUserInterfaceItem(item)
         default:
             return super.validateUserInterfaceItem(item)
         }
@@ -1080,6 +1105,11 @@ final class EditorTextView: NSTextView {
 protocol EditorTextSource: AnyObject {
     /// 当前语言的配对与缩进规则（纯文本为 EditingRules.plainText）
     var editingRules: EditingRules { get }
+    var isMarkdown: Bool { get }
+    /// 剪贴板 / 拖放内容能否作为图片插入（只有 Markdown 文档能）
+    func canInsertImages(from pasteboard: NSPasteboard) -> Bool
+    /// 把图片存到文档旁边，并在当前光标处插入链接
+    func insertImages(from pasteboard: NSPasteboard)
     /// 文档的缩进单位（制表符或若干空格）
     var indentUnit: String { get }
     /// 光标前同一行的文本以某个片段前缀结尾时返回该片段

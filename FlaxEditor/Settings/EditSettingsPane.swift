@@ -24,6 +24,7 @@ final class EditSettingsPane: SettingsPane {
                 checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
                 checkbox(String(localized: "Typing a quote or bracket wraps the selected text"), \.surroundsSelection),
                 checkbox(String(localized: "Smart indent (by language, on Return and closing brackets)"), \.smartIndent),
+                checkbox(String(localized: "Continue Markdown lists on Return"), \.continuesMarkdownLists),
             ])),
             (String(localized: "Word Completion"), column([
                 row([checkbox(String(localized: "Show while typing, after"), \.completionEnabled), minPrefix, label(String(localized: "characters typed"))], spacing: 4),

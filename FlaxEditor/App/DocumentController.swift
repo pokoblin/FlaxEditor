@@ -4,6 +4,11 @@ import AppKit
 final class DocumentController: NSDocumentController {
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        // 命令行工具 flax 递过来的请求，不是要编辑的文件
+        if CommandLineTool.handle(url) {
+            completionHandler(nil, false, CocoaError(.userCancelled))
+            return
+        }
         if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
             ProjectWindowController.open(folder: url)
             completionHandler(nil, false, CocoaError(.userCancelled))

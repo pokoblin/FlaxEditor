@@ -136,6 +136,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
             guard let current = self?.currentDocument else { return NSSound.beep() }
             DiffWindowController.show(left: .file(url), right: .document(current))
         }
+        sidebar.fileTree.onMoveFile = { try Self.moveFile(from: $0, to: $1) }
+        sidebar.fileTree.onTrashFile = { [weak self] url in self?.trashFile(url) }
         sidebar.search.project = self
 
         let center = NotificationCenter.default
@@ -198,7 +200,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         }
     }
 
-    private func tabID(of document: Document) -> String? {
+    func tabID(of document: Document) -> String? {
         tabDocuments.first { $0.value === document }?.key
     }
 
@@ -330,7 +332,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
         }
     }
 
-    private func finishClose(_ id: String, discard: Bool) {
+    /// keepsWindow：即使设置了「关掉最后一个标签时关闭窗口」也留着窗口
+    func finishClose(_ id: String, discard: Bool, keepsWindow: Bool = false) {
         guard tabs.contains(id) else { return }
         let wasCurrent = tabs.current == id
         if let location = selection(of: id) { closedSelections[id] = location }
@@ -342,7 +345,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
             reloadTabBar()
             saveSession()
         }
-        if tabs.tabs.isEmpty, EditorSettings.shared.closesWindowWithLastTab {
+        if tabs.tabs.isEmpty, !keepsWindow, EditorSettings.shared.closesWindowWithLastTab {
             window?.performClose(nil)
         }
     }
@@ -740,7 +743,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate, NSWin
 
     // MARK: 文件变化
 
-    private func filesDidChange(directories: [String], needsRescan: Bool) {
+    func filesDidChange(directories: [String], needsRescan: Bool) {
         fileListCache = nil
         fileListGeneration += 1
         sidebar.fileTree.refresh(directories: directories, needsRescan: needsRescan)

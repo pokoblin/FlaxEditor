@@ -187,6 +187,15 @@ final class Document: NSDocument {
         super.close()
     }
 
+    /// 在显示它的编辑器里把光标移到 location（刚打开时等窗口排好再移）
+    func reveal(_ location: Int) {
+        let editor = windowControllers.lazy.compactMap { ($0 as? DocumentWindowController)?.editor }.first
+            ?? ProjectWindowController.owner(of: self)?.existingEditor(for: self)
+        DispatchQueue.main.async { [self] in
+            editor?.reveal(range: NSRange(location: min(location, textStorage.length), length: 0))
+        }
+    }
+
     override func makeWindowControllers() {
         // 崩溃后重新打开的未命名标签副本：放回原来的项目标签
         if ProjectWindowController.adoptReopenedUntitled(self) { return }

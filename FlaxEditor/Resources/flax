@@ -1,0 +1,104 @@
+#!/bin/bash
+# flax: open files and folders in FlaxEditor from the command line.
+# The app finds the request in a temporary .flaxopen file (see CommandLineTool.swift):
+# NUL-terminated fields "flaxopen 1", "wait" or "", then path, line, column for every file.
+
+usage() {
+    cat <<'EOF'
+Usage: flax [--wait] [path[:line[:column]] ...]
+
+Opens files and folders in FlaxEditor. A file that does not exist is created.
+
+  -w, --wait     return only after the files are closed
+  -v, --version  show the version
+  -h, --help     show this help
+
+Examples:
+  flax .
+  flax src/main.swift:42
+  git config --global core.editor "flax --wait"
+EOF
+}
+
+script=$(readlink -f "${BASH_SOURCE[0]}") || exit 1
+app=${script%/Contents/Resources/*}
+if [[ $app != *.app ]]; then
+    echo "flax: FlaxEditor.app not found" >&2
+    exit 1
+fi
+
+wait=
+options=1
+paths=()
+for arg in "$@"; do
+    if [[ -n $options ]]; then
+        case $arg in
+            --) options=; continue ;;
+            -w | --wait) wait=wait; continue ;;
+            -h | --help) usage; exit 0 ;;
+            -v | --version)
+                echo "FlaxEditor $(/usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+                exit 0 ;;
+            -*) echo "flax: unknown option $arg" >&2; usage >&2; exit 2 ;;
+        esac
+    fi
+    paths+=("$arg")
+done
+
+if (( ${#paths[@]} == 0 )); then
+    exec /usr/bin/open -a "$app"
+fi
+
+fields=("flaxopen 1" "$wait")
+for path in "${paths[@]}"; do
+    line=
+    column=
+    # A name that really ends in :42 wins over the line number
+    if [[ ! -e $path && $path =~ ^(.+):([0-9]+):([0-9]+):?$ ]]; then
+        path=${BASH_REMATCH[1]} line=${BASH_REMATCH[2]} column=${BASH_REMATCH[3]}
+    elif [[ ! -e $path && $path =~ ^(.+):([0-9]+):?$ ]]; then
+        path=${BASH_REMATCH[1]} line=${BASH_REMATCH[2]}
+    fi
+    if [[ -d $path ]]; then
+        absolute=$(cd -- "$path" && pwd) || exit 1
+    else
+        directory=$(dirname -- "$path")
+        name=$(basename -- "$path")
+        if [[ $path == */ || ! -d $directory ]]; then
+            echo "flax: no such file or folder: $path" >&2
+            exit 1
+        fi
+        if [[ ! -e $path ]]; then
+            : > "$path" || exit 1
+        fi
+        directory=$(cd -- "$directory" && pwd) || exit 1
+        absolute=${directory%/}/$name
+    fi
+    fields+=("$absolute" "$line" "$column")
+done
+
+directory=$(mktemp -d "${TMPDIR:-/tmp}/flax.XXXXXX") || exit 1
+request=$directory/request.flaxopen
+printf '%s\0' "${fields[@]}" > "$request"
+if ! /usr/bin/open -a "$app" "$request"; then
+    rm -rf "$directory"
+    exit 1
+fi
+
+# The app deletes the request once it has read it, or with --wait once the files are closed.
+# With --wait it also leaves its process id, so quitting the app ends the wait too.
+trap 'rm -rf "$directory"' EXIT
+trap 'exit 130' INT TERM
+pid=
+tries=0
+while [[ -e $request ]]; do
+    if [[ -n $pid ]]; then
+        kill -0 "$pid" 2>/dev/null || break
+    elif [[ -s $request.pid ]]; then
+        pid=$(< "$request.pid")
+    elif (( ++tries > 600 )); then
+        echo "flax: FlaxEditor did not respond" >&2
+        exit 1
+    fi
+    sleep 0.1
+done

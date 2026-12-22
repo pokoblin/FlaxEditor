@@ -87,6 +87,7 @@ final class EditorSettings {
             Key.selectionInstanceDelay: 0.25,
             Key.selectionInstanceCaseSensitive: true,
             Key.smartIndent: true,
+            Key.continuesMarkdownLists: true,
             Key.trimsTrailingWhitespace: false,
             Key.ensuresFinalNewline: false,
             Key.followsSystemAppearance: false,
@@ -138,6 +139,7 @@ final class EditorSettings {
         static let selectionInstanceDelay = "selectionInstanceDelay"
         static let selectionInstanceCaseSensitive = "selectionInstanceCaseSensitive"
         static let smartIndent = "smartIndent"
+        static let continuesMarkdownLists = "continuesMarkdownLists"
         static let autoPairBrackets = "autoPairBrackets"
         static let surroundSelection = "surroundSelection"
         static let trimsTrailingWhitespace = "trimsTrailingWhitespaceOnSave"
@@ -423,6 +425,12 @@ final class EditorSettings {
     var smartIndent: Bool {
         get { defaults.bool(forKey: Key.smartIndent) }
         set { defaults.set(newValue, forKey: Key.smartIndent); notify() }
+    }
+
+    /// Markdown 列表项里回车自动续上下一项
+    var continuesMarkdownLists: Bool {
+        get { defaults.bool(forKey: Key.continuesMarkdownLists) }
+        set { defaults.set(newValue, forKey: Key.continuesMarkdownLists); notify() }
     }
 
     var autoPairsBrackets: Bool {

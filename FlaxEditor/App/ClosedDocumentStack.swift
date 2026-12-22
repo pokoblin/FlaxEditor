@@ -80,8 +80,6 @@ final class ClosedDocumentStack {
 
     private static func reveal(_ location: Int, in document: Document) {
         guard location > 0 else { return }
-        let editor = document.windowControllers.lazy.compactMap { ($0 as? DocumentWindowController)?.editor }.first
-            ?? ProjectWindowController.owner(of: document)?.existingEditor(for: document)
-        DispatchQueue.main.async { editor?.reveal(range: NSRange(location: min(location, document.textStorage.length), length: 0)) }
+        document.reveal(location)
     }
 }

@@ -211,9 +211,17 @@ public enum TypingAssist {
 public enum SmartIndent {
     /// 回车：沿用当前行缩进；光标前匹配 increaseIndent（如以 { 或 : 结尾）时多缩进一级；
     /// 光标在一对空括号中间时展开成三行，光标落在中间缩进好的那一行。
-    public static func newline(in string: NSString, at selections: [TextSelection], rules: EditingRules?, indentUnit: String) -> MultiCursor.Edit {
+    /// continuesLists：Markdown 列表项里回车续上下一项（见 MarkdownList）
+    public static func newline(in string: NSString, at selections: [TextSelection], rules: EditingRules?, indentUnit: String,
+                               continuesLists: Bool = false) -> MultiCursor.Edit {
+        var following: [Replacement] = []
         let pieces = selections.map { selection -> MultiCursor.Piece in
             var range = selection.range
+            if continuesLists, let list = MarkdownList.newline(in: string, at: range) {
+                // 后面的序号只在单光标时跟着改，多光标时各处的改动会互相重叠
+                if selections.count == 1 { following = list.following }
+                return list.piece
+            }
             let lineStart = string.lineRange(for: NSRange(location: range.location, length: 0)).location
             let contentEnd = MultiCursor.lineContentEnd(string, containing: range.location)
             let before = string.substring(with: NSRange(location: lineStart, length: range.location - lineStart))
@@ -240,7 +248,9 @@ public enum SmartIndent {
             let text = "\n" + indent + (increase ? indentUnit : "")
             return MultiCursor.Piece(range: range, string: text, selection: NSRange(location: (text as NSString).length, length: 0))
         }
-        return MultiCursor.makeEdit(pieces: pieces) ?? MultiCursor.insertNewline(string, at: selections)
+        guard var edit = MultiCursor.makeEdit(pieces: pieces) else { return MultiCursor.insertNewline(string, at: selections) }
+        edit.replacements += following
+        return edit
     }
 }
 

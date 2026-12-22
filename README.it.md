@@ -38,6 +38,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - Digitare una virgoletta o una parentesi racchiude la selezione; in Markdown anche * _ ~
 - Lo scorrimento fisso tiene in alto la funzione, il tipo o il titolo corrente; un clic ci porta lì
 - Riformatta paragrafo (⌃Q) a una larghezza fissa, mantenendo simboli di commento, citazioni e rientro degli elenchi
+- Invio continua gli elenchi Markdown: puntati, numerati (rinumerando i successivi) e di attività; su un elemento vuoto termina l’elenco
 - Evidenzia le altre occorrenze della parola selezionata
 - Completamento delle parole dal documento, dalle parole chiave del linguaggio, dalle altre schede aperte e dagli snippet
 - Snippet con punti di tabulazione e segnaposto collegati; aggiungi i tuoi in JSON
@@ -60,11 +61,13 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - Sicura per impostazione predefinita: nessuno script nella pagina, e le immagini remote restano disattivate finché non le attivi; le immagini locali e i link ad altri file `.md` funzionano
 - Una barra degli strumenti sceglie i font del testo e del codice e ingrandisce il testo
 - **File › Esporta come PDF…** impagina secondo il formato carta, con segnalibri per i titoli, numeri di pagina e link cliccabili
+- Incolla o trascina un’immagine in un file Markdown: viene salvata in una cartella `assets` accanto al documento e collegata con un percorso relativo
 
 ### Progetti e schede
 
 - Apri una cartella per avere un albero dei file che segue le modifiche sul disco, la struttura del file corrente e la ricerca nella cartella (⇧⌘F), comprese le modifiche non salvate
 - Trascina una cartella su una finestra dell’editor per aprirla come progetto
+- Crea, rinomina e sposta nel Cestino file e cartelle direttamente nell’albero dei file; le schede aperte seguono il cambio di nome
 - L’apertura rapida con ⌘P trova i file per corrispondenza approssimativa; fuori da una finestra di progetto cerca tra le schede aperte
 - Schede con modalità anteprima, passaggio alla scheda usata di recente (⌃Tab) e riapertura delle schede chiuse (⇧⌘T)
 - Ogni progetto ricorda le sue schede e le posizioni del cursore
@@ -98,6 +101,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - I file grandi restano fluidi: indice delle righe incrementale, analisi lessicale in background, evidenziazione solo della parte visibile
 - ⌘Q esce senza chiedere di salvare; l’avvio successivo ripristina ogni finestra, scheda, posizione del cursore e dello scorrimento, la barra laterale, i documenti senza titolo e le modifiche non salvate
 - **File › Cronologia versioni…** confronta il documento con le versioni precedenti conservate da macOS e ne ripristina una in un solo passaggio annullabile; dopo un arresto anomalo, l’avvio successivo recupera le modifiche non salvate
+- Strumento da riga di comando `flax`: `flax .` apre una cartella, `flax file:42` un file a una riga, e `git config --global core.editor "flax --wait"` rende FlaxEditor l’editor di Git (si installa in **Impostazioni › Generali › Strumento da riga di comando**)
 
 ### Aspetto e impostazioni
 

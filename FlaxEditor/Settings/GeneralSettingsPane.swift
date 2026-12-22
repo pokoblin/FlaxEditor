@@ -80,6 +80,15 @@ final class GeneralSettingsPane: SettingsPane {
             }
         }
 
+        let toolButton = button("") { [weak self] in
+            CommandLineTool.toggleInstallation(in: self?.view.window)
+            self?.refresh()
+        }
+        onRefresh {
+            toolButton.title = CommandLineTool.isInstalled ? String(localized: "Uninstall") : String(localized: "Install “flax”…")
+        }
+        let toolNote = label(String(localized: "In Terminal, “flax .” opens a folder and “flax file:42” opens a file at a line. As Git’s editor, use “flax --wait”."), secondary: true)
+
         let grid = form([
             (String(localized: "Language"), row([language, languageNote], spacing: 8)),
             (String(localized: "On Launch"), launch),
@@ -87,6 +96,7 @@ final class GeneralSettingsPane: SettingsPane {
             (String(localized: "Closing Untitled Documents"), column([untitledClose, untitledCloseNote], spacing: 3)),
             ("iCloud Drive", column([syncSettings, syncStatus], spacing: 3)),
             (String(localized: "Updates"), column([autoCheck, autoInstall, row([lastCheck, checkNow], spacing: 6)], spacing: 3)),
+            (String(localized: "Command Line Tool"), column([toolButton, toolNote], spacing: 3)),
             (String(localized: "Settings"), column([
                 row([
                     button(String(localized: "Export Settings…")) { [weak self] in SettingsTransfer.export(from: self?.view.window) },

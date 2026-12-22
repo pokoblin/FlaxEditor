@@ -6,10 +6,13 @@ final class FileNode {
     let url: URL
     let name: String
     let isDirectory: Bool
+    /// 正在新建、还没有写到磁盘的行
+    let isDraft: Bool
     weak var parent: FileNode?
     var children: [FileNode]?
 
-    init(url: URL, name: String, isDirectory: Bool, parent: FileNode?) {
+    init(url: URL, name: String, isDirectory: Bool, isDraft: Bool = false, parent: FileNode?) {
+        self.isDraft = isDraft
         self.url = url
         self.name = name
         self.isDirectory = isDirectory
@@ -28,11 +31,19 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     /// 右键「与当前文件对比」
     var onCompareFile: ((URL) -> Void)?
     var onOpenInSplit: ((URL) -> Void)?
+    /// 改名（打开着的文档要跟到新位置）、移到废纸篓（要先关掉打开着的文档），由项目窗口处理
+    var onMoveFile: ((_ old: URL, _ new: URL) throws -> Void)?
+    var onTrashFile: ((URL) -> Void)?
 
-    private let root: FileNode
+    /// 正在行内输入名称（新建或改名），见 FileTreeViewController+Editing
+    var nameEdit: NameEdit?
+    /// 输入名称期间磁盘有变化：等输完再刷新，免得正在编辑的行被重建
+    var deferredRefresh: (directories: Set<String>, needsRescan: Bool)?
+
+    let root: FileNode
     /// 已加载子项的目录：路径 → 节点（文件变化时按路径定位）
     private var loadedDirectories: [String: FileNode] = [:]
-    private let outlineView = NSOutlineView()
+    let outlineView = FileOutlineView()
     private var isRevealing = false
     /// Git 状态：绝对路径 → 状态（文件和汇总后的目录）；未跟踪的目录里的东西都算未跟踪
     private var gitStatus: [String: GitFileStatus] = [:]
@@ -73,6 +84,9 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         outlineView.doubleAction = #selector(rowDoubleClicked(_:))
         outlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
 
+        outlineView.onRename = { [weak self] in self?.renameSelected() }
+        outlineView.onTrash = { [weak self] in self?.trashSelected() }
+
         let menu = NSMenu()
         menu.delegate = self
         outlineView.menu = menu
@@ -93,13 +107,14 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
 
     // MARK: 加载
 
-    private func loadChildren(of node: FileNode) {
+    func loadChildren(of node: FileNode) {
         let entries = ProjectFiles.contents(of: node.url)
         let existing = Dictionary((node.children ?? []).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let children = entries.map { entry -> FileNode in
+        var children = entries.map { entry -> FileNode in
             if let old = existing[entry.name], old.isDirectory == entry.isDirectory { return old }
             return FileNode(url: entry.url, name: entry.name, isDirectory: entry.isDirectory, parent: node)
         }
+        if let draft = nameEdit?.node, draft.isDraft, draft.parent === node { children.insert(draft, at: 0) }
         let kept = Set(children.map { ObjectIdentifier($0) })
         for old in node.children ?? [] where !kept.contains(ObjectIdentifier(old)) { forget(old) }
         node.children = children
@@ -111,12 +126,17 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         node.children?.forEach(forget)
     }
 
-    private func item(for node: FileNode) -> Any? { node === root ? nil : node }
+    func item(for node: FileNode) -> Any? { node === root ? nil : node }
 
     // MARK: 文件变化
 
     func refresh(directories: [String], needsRescan: Bool) {
         scheduleGitStatus(delay: 0.5)
+        if nameEdit != nil {
+            let pending = deferredRefresh ?? ([], false)
+            deferredRefresh = (pending.directories.union(directories), pending.needsRescan || needsRescan)
+            return
+        }
         let selected = selectedNode?.path
         let expanded = expandedPaths()
 
@@ -136,7 +156,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         }
     }
 
-    private func expandedPaths() -> Set<String> {
+    func expandedPaths() -> Set<String> {
         var result = Set<String>()
         for row in 0..<outlineView.numberOfRows {
             if let node = outlineView.item(atRow: row) as? FileNode, outlineView.isItemExpanded(node) {
@@ -146,7 +166,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         return result
     }
 
-    private func restoreExpanded(_ paths: Set<String>) {
+    func restoreExpanded(_ paths: Set<String>) {
         for path in paths.sorted(by: { $0.count < $1.count }) {
             if let node = findLoadedNode(path: path), !outlineView.isItemExpanded(node) {
                 outlineView.expandItem(node)
@@ -155,7 +175,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
     }
 
     /// 在已加载的节点中按路径查找
-    private func findLoadedNode(path: String) -> FileNode? {
+    func findLoadedNode(path: String) -> FileNode? {
         let parentPath = (path as NSString).deletingLastPathComponent
         return loadedDirectories[parentPath]?.children?.first { $0.path == path }
     }
@@ -180,7 +200,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         select(node)
     }
 
-    private func select(_ node: FileNode) {
+    func select(_ node: FileNode) {
         let row = outlineView.row(forItem: node)
         guard row >= 0 else { return }
         isRevealing = true
@@ -189,7 +209,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         isRevealing = false
     }
 
-    private var selectedNode: FileNode? {
+    var selectedNode: FileNode? {
         outlineView.item(atRow: outlineView.selectedRow) as? FileNode
     }
 
@@ -218,7 +238,13 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        menu.addItem(withTitle: String(localized: "New File"), action: #selector(newFile(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "New Folder"), action: #selector(newFolder(_:)), keyEquivalent: "").target = self
         guard outlineView.clickedRow >= 0 else { return }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Rename"), action: #selector(renameClicked(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Move to Trash"), action: #selector(trashClicked(_:)), keyEquivalent: "").target = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Show in Finder"), action: #selector(revealInFinder(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: String(localized: "Copy Path"), action: #selector(copyPath(_:)), keyEquivalent: "").target = self
         if let node = clickedNode, !node.isDirectory, onOpenInSplit != nil {
@@ -241,7 +267,7 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         onCompareFile?(node.url)
     }
 
-    private var clickedNode: FileNode? {
+    var clickedNode: FileNode? {
         outlineView.item(atRow: outlineView.clickedRow) as? FileNode
     }
 
@@ -279,6 +305,8 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         let identifier = NSUserInterfaceItemIdentifier("FileCell")
         let cell = outlineView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView ?? makeCell(identifier)
         cell.textField?.stringValue = node.name
+        cell.textField?.isEditable = false
+        cell.textField?.drawsBackground = false
         cell.imageView?.image = node.isDirectory ? Self.folderImage : Self.fileImage
         let chrome = ChromeColors.current
         cell.imageView?.contentTintColor = node.isDirectory ? chrome.accent : chrome.secondaryText
@@ -372,15 +400,15 @@ final class FileTreeViewController: NSViewController, NSOutlineViewDataSource, N
         }
     }
 
-    private func reloadVisibleRows() {
-        guard isViewLoaded, outlineView.numberOfRows > 0 else { return }
+    func reloadVisibleRows() {
+        guard isViewLoaded, nameEdit == nil, outlineView.numberOfRows > 0 else { return }
         outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
     }
 
     /// 换主题：重新配置可见行的颜色（不动展开状态）
     @objc private func settingsDidChange(_ notification: Notification) {
         if EditorSettings.shared.showsGitStatus != gitStatusEnabled { scheduleGitStatus(delay: 0) }
-        guard outlineView.numberOfRows > 0 else { return }
+        guard outlineView.numberOfRows > 0, nameEdit == nil else { return }
         outlineView.reloadData(forRowIndexes: IndexSet(integersIn: 0..<outlineView.numberOfRows), columnIndexes: [0])
         outlineView.enumerateAvailableRowViews { rowView, _ in rowView.needsDisplay = true }
     }

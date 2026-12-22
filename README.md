@@ -38,6 +38,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Typing a quote or bracket wraps the selection; in Markdown also * _ ~
 - Sticky scroll keeps the enclosing function, type or heading at the top; click it to jump there
 - Reflow Paragraph (⌃Q) rewraps to a set width, keeping comment markers, quotes and list indentation
+- Return continues Markdown lists: bullets, numbers (renumbering what follows) and task boxes; on an empty item it ends the list
 - Highlights other instances of the selected word
 - Word completion from the document, language keywords, other open tabs and snippets
 - Snippets with tab stops and mirrored placeholders; add your own as JSON
@@ -60,10 +61,12 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Safe by default: no page scripts, and remote images stay off until you turn them on; local images and links to other `.md` files work
 - A toolbar picks the body and code fonts and zooms the text
 - **File › Export as PDF…** paginates to your paper size with heading bookmarks, page numbers and clickable links
+- Paste or drop an image into a Markdown file: it is saved in an `assets` folder next to the document and linked with a relative path
 
 ### Projects and tabs
 
 - Open a folder, or drop one onto an editor window, to get a file tree that follows changes on disk, an outline of the current file and search across the folder (⇧⌘F), including unsaved edits
+- Create, rename and move files and folders to the Trash right in the file tree; open tabs follow a rename
 - ⌘P Quick Open finds files by fuzzy match; outside a project window it searches the open tabs
 - Tabs with preview mode, most-recently-used switching (⌃Tab) and reopening closed tabs (⇧⌘T)
 - Each project remembers its tabs and cursor positions
@@ -97,6 +100,7 @@ FlaxEditor is a small, fast editor for code and plain text. It opens single file
 - Large files stay responsive: incremental line index, background tokenizing, highlighting only what is visible
 - ⌘Q quits without save prompts; the next launch restores every window, tab, cursor and scroll position, the sidebar, untitled documents and unsaved changes
 - **File › Version History…** compares the document with earlier versions macOS kept and restores one in a single undoable step; after a crash the next launch brings back unsaved edits
+- `flax` command line tool: `flax .` opens a folder, `flax file:42` a file at a line, and `git config --global core.editor "flax --wait"` makes FlaxEditor Git's editor (install it in **Settings › General › Command Line Tool**)
 
 ### Look and settings
 

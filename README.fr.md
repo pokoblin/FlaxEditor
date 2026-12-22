@@ -38,6 +38,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - Taper un guillemet ou une parenthèse entoure la sélection ; en Markdown aussi * _ ~
 - Le défilement épinglé garde en haut la fonction, le type ou le titre englobant ; un clic y mène
 - Reformater le paragraphe (⌃Q) à une largeur donnée, en gardant marques de commentaire, citations et retrait des listes
+- Retour poursuit les listes Markdown : puces, numéros (la suite est renumérotée) et cases à cocher ; sur un élément vide, il termine la liste
 - Mise en évidence des autres occurrences du mot sélectionné
 - Complétion de mots à partir du document, des mots-clés du langage, des autres onglets ouverts et des extraits
 - Extraits avec points d’arrêt de tabulation et champs liés ; ajoutez les vôtres en JSON
@@ -60,11 +61,13 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - Sûr par défaut : aucun script dans la page, et les images distantes restent désactivées tant que vous ne les activez pas ; les images locales et les liens vers d’autres fichiers `.md` fonctionnent
 - Une barre d’outils choisit les polices du texte et du code et zoome le texte
 - **Fichier › Exporter au format PDF…** pagine selon votre format de papier, avec signets pour les titres, numéros de page et liens cliquables
+- Collez ou déposez une image dans un fichier Markdown : elle est enregistrée dans un dossier `assets` à côté du document et liée par un chemin relatif
 
 ### Projets et onglets
 
 - Ouvrez un dossier pour obtenir une arborescence qui suit les changements sur le disque, la structure du fichier courant et la recherche dans le dossier (⇧⌘F), modifications non enregistrées comprises
 - Déposez un dossier sur une fenêtre d’édition pour l’ouvrir comme projet
+- Créez, renommez ou placez dans la corbeille fichiers et dossiers directement dans l’arborescence ; les onglets ouverts suivent le changement de nom
 - L’ouverture rapide ⌘P trouve les fichiers par correspondance approximative ; hors d’une fenêtre de projet, elle cherche parmi les onglets ouverts
 - Onglets avec mode aperçu, passage à l’onglet récemment utilisé (⌃Tab) et réouverture des onglets fermés (⇧⌘T)
 - Chaque projet retient ses onglets et la position des curseurs
@@ -98,6 +101,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - Les gros fichiers restent fluides : index des lignes incrémental, analyse lexicale en arrière-plan, coloration de la seule partie visible
 - ⌘Q quitte sans demander d’enregistrer ; au lancement suivant, chaque fenêtre, onglet, position du curseur et du défilement, la barre latérale, les documents sans titre et les modifications non enregistrées sont restaurés
 - **Fichier › Historique des versions…** compare le document aux versions antérieures conservées par macOS et en restaure une en une seule étape annulable ; après un plantage, le lancement suivant récupère les modifications non enregistrées
+- Outil en ligne de commande `flax` : `flax .` ouvre un dossier, `flax file:42` un fichier à une ligne donnée, et `git config --global core.editor "flax --wait"` fait de FlaxEditor l’éditeur de Git (à installer dans **Réglages › Général › Outil en ligne de commande**)
 
 ### Apparence et réglages
 
