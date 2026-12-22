@@ -49,8 +49,6 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     var stickyBlocks: [StickyScroll.Block] = []
     /// 智能扩选的历史（收缩用）
     var selectionExpansion = SelectionExpansionHistory()
-    /// 缩进单位的缓存（判断要扫全文，两秒内复用）
-    var indentUnitCache: (unit: String, date: Date, generation: Int)?
     /// 上次整篇设到 textStorage 上的字体、文字颜色、段落样式
     private var appliedBaseAttributes: (NSFont, NSColor, NSParagraphStyle)?
     private var columnCache: (generation: Int, lineStart: Int, location: Int, column: Int)?
@@ -226,6 +224,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         highlighter = SyntaxHighlighter(textView: textView, storage: document.textStorage)
         highlighter.colors = settings.theme.syntaxColors
+        highlighter.tabWidth = tabWidth
         highlighter.onOutlineChange = { [weak self] items in
             guard let self, items != self.outline else { return }
             self.outline = items
@@ -247,10 +246,15 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         gitGutter.onBranchChange = { [weak self] branch in self?.statusBar.setBranch(branch) }
         lineNumberView.onGitMarkClick = { [weak self] line in self?.showGitChange(atLine: line) }
         center.addObserver(self, selector: #selector(documentFileURLDidChange(_:)), name: .documentFileURLDidChange, object: document)
+        center.addObserver(self, selector: #selector(documentConventionsDidChange(_:)), name: .documentConventionsDidChange, object: document)
+        center.addObserver(self, selector: #selector(documentFormattingProblemDidChange(_:)), name: .documentFormattingProblemDidChange, object: document)
+        statusBar.editorConfigButton.target = self
+        statusBar.editorConfigButton.action = #selector(openEditorConfig(_:))
 
         rebuildLineIndex()
         applySettings()
         gitGutter.reload()
+        statusBar.setEditorConfig(document.editorConfig.sources)
         updateStatus()
         scheduleStatistics()
         updateMarkdownPreview()
@@ -338,7 +342,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
         let paragraph = NSMutableParagraphStyle()
         paragraph.tabStops = []
-        paragraph.defaultTabInterval = CGFloat(settings.tabWidth) * (" " as NSString).size(withAttributes: [.font: font]).width
+        paragraph.defaultTabInterval = CGFloat(tabWidth) * (" " as NSString).size(withAttributes: [.font: font]).width
 
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
@@ -386,10 +390,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         }
         folding.hiddenCharacterWidth = max(4, (font.pointSize * 0.5).rounded())
         folding.marksHiddenCharacters = settings.marksHiddenCharacters
-        indentUnitCache = nil
 
         setWrapsLines(settings.wrapsLines)
         highlighter?.colors = theme.syntaxColors
+        highlighter?.tabWidth = tabWidth
         if isFindActive { scheduleFindRefresh() }
     }
 
@@ -445,6 +449,64 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc private func documentFileURLDidChange(_ notification: Notification) {
         gitGutter.settingsOrFileDidChange()
+    }
+
+    /// 生效的 .editorconfig 变了
+    @objc private func documentConventionsDidChange(_ notification: Notification) {
+        applySettings()
+        textView.needsDisplay = true
+        statusBar.setEditorConfig(document.editorConfig.sources)
+        updateNotice()
+    }
+
+    @objc private func documentFormattingProblemDidChange(_ notification: Notification) {
+        updateNotice()
+    }
+
+    /// 状态栏里点 .editorconfig：打开离文档最近的那份
+    @objc private func openEditorConfig(_ sender: Any?) {
+        guard let directory = document.editorConfig.sources.first else { return }
+        let url = URL(fileURLWithPath: directory).appendingPathComponent(EditorConfigStore.fileName)
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
+        }
+    }
+
+    /// 格式化会改动很多行：替换之后把光标放回原来的字旁边，折叠和屏幕上看到的内容也保持原样。
+    /// 替换前调用，返回的闭包在替换后执行
+    func keepPosition(through mapping: ReplacementMapping) -> () -> Void {
+        guard isViewLoaded, let layoutManager = textView.layoutManager, let container = textView.textContainer else { return {} }
+        let selections = textView.cursorSelections.map {
+            TextSelection(anchor: mapping.map($0.anchor), head: mapping.map($0.head))
+        }
+        let folds = folding.folded
+        let clip = scrollView.contentView
+        let origin = clip.bounds.origin
+        let inset = textView.textContainerOrigin.y
+        // 可见区最上面一行的行首字符，和它离可见区上沿的距离
+        var anchor: (location: Int, offset: CGFloat)?
+        if origin.y > 0, layoutManager.numberOfGlyphs > 0 {
+            let glyph = layoutManager.glyphIndex(for: NSPoint(x: 0, y: origin.y - inset), in: container)
+            let fragment = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            anchor = (mapping.map(layoutManager.characterIndexForGlyph(at: glyph)), origin.y - fragment.minY)
+        }
+        return { [weak self] in
+            guard let self else { return }
+            // 格式化改到折叠里面时那一块会展开，折回去
+            let string = self.document.textStorage.string as NSString
+            self.folding.restore(folds.compactMap { mapping.map($0, in: string) })
+            self.textView.setCursorSelections(selections, scroll: false)
+            var target = origin
+            let length = self.document.textStorage.length
+            if let anchor, length > 0 {
+                let range = NSRange(location: min(anchor.location, length - 1), length: 1)
+                layoutManager.ensureLayout(forCharacterRange: range)
+                let glyph = layoutManager.glyphIndexForCharacter(at: range.location)
+                target.y = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + anchor.offset
+            }
+            clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin)
+            self.scrollView.reflectScrolledClipView(clip)
+        }
     }
 
     @objc private func documentWillReloadFromDisk(_ notification: Notification) {

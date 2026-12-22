@@ -50,9 +50,10 @@ final class NoticeBarView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func show(_ message: String, style: Style, actions views: [NSView]) {
+    func show(_ message: String, style: Style, actions views: [NSView], toolTip: String? = nil) {
         self.style = style
         label.stringValue = message
+        label.toolTip = toolTip
         let symbol = style == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill"
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         icon.contentTintColor = style == .warning ? .systemOrange : .secondaryLabelColor

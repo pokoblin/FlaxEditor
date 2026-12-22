@@ -17,20 +17,34 @@ public struct SettingsArchive: Equatable {
         case bool(Bool), integer(Int), number(Double), string(String), stringMap([String: String])
     }
 
+    /// 保存时格式化的设置。命令会在导入的 Mac 上执行，所以单独放：不进 iCloud 同步，导入前要用户确认
+    public struct Formatting: Equatable {
+        public var onSave: Bool
+        /// 语言名 → 命令
+        public var commands: [String: String]
+
+        public init(onSave: Bool, commands: [String: String]) {
+            self.onSave = onSave
+            self.commands = commands
+        }
+    }
+
     public var preferences: [String: Value]
     public var shortcuts: [String: String]
     public var theme: String?
     /// 附带的文件：相对路径（如 Themes/My.json）→ 内容
     public var files: [String: String]
     public var appVersion: String?
+    public var formatting: Formatting?
 
     public init(preferences: [String: Value] = [:], shortcuts: [String: String] = [:], theme: String? = nil,
-                files: [String: String] = [:], appVersion: String? = nil) {
+                files: [String: String] = [:], appVersion: String? = nil, formatting: Formatting? = nil) {
         self.preferences = preferences
         self.shortcuts = shortcuts
         self.theme = theme
         self.files = files
         self.appVersion = appVersion
+        self.formatting = formatting
     }
 
     public enum ImportError: Error, Equatable, CustomStringConvertible {
@@ -71,6 +85,7 @@ public struct SettingsArchive: Equatable {
         if let theme { root["theme"] = theme }
         if let appVersion { root["appVersion"] = appVersion }
         if !files.isEmpty { root["files"] = files }
+        if let formatting { root["formatting"] = ["onSave": formatting.onSave, "commands": formatting.commands] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }
 
@@ -112,6 +127,15 @@ public struct SettingsArchive: Equatable {
                 continue
             }
             archive.files[path] = content
+        }
+        if let raw = root["formatting"] {
+            if let map = raw as? [String: Any], case .stringMap(let commands)? = convert(map["commands"] ?? [String: Any](), to: .stringMap) {
+                var onSave = false
+                if let value = map["onSave"], case .bool(let flag)? = convert(value, to: .bool) { onSave = flag }
+                archive.formatting = Formatting(onSave: onSave, commands: commands)
+            } else {
+                skipped.append("formatting")
+            }
         }
         let exportedAt = (root["exportedAt"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
         return ImportResult(archive: archive, skipped: skipped.sorted(), exportedAt: exportedAt)

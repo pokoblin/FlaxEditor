@@ -20,6 +20,7 @@ final class EditSettingsPane: SettingsPane {
         let grid = form([
             (String(localized: "Tab Width"), tabWidth),
             (String(localized: "Indent Using"), row([indentKind, detect], spacing: 12)),
+            (".editorconfig", checkbox(String(localized: "Follow the project’s .editorconfig files"), \.usesEditorConfig)),
             (String(localized: "Typing"), column([
                 checkbox(String(localized: "Auto-close brackets and quotes"), \.autoPairsBrackets),
                 checkbox(String(localized: "Typing a quote or bracket wraps the selected text"), \.surroundsSelection),

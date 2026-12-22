@@ -44,6 +44,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 - Snippet con punti di tabulazione e segnaposto collegati; aggiungi i tuoi in JSON
 - Spostare, duplicare, eliminare e unire righe, attivare o disattivare i commenti, muoversi per sottoparole
 - Filtrare la selezione con qualsiasi comando shell (⌥⌘|)
+- Formattare con un proprio comando per ogni linguaggio (come `prettier --stdin-filepath {file}`), al salvataggio con ⌘S o con **Testo › Formatta ora**: vengono sostituite solo le righe che cambiano, quindi cursori e ripiegamenti restano al loro posto (**Impostazioni › File**)
 
 ### Evidenziazione della sintassi
 
@@ -98,6 +99,7 @@ FlaxEditor è un editor piccolo e veloce per codice e testo semplice. Apre singo
 ### File e sessioni
 
 - Rileva codifiche e fine riga (UTF-8, UTF-16, GB18030, Big5, Shift_JIS, EUC-KR…) e li converte dalla barra di stato
+- Segue `.editorconfig`: rientri, fine riga, codifica dei nuovi file, spazi a fine riga e a capo finale, file per file; la barra di stato mostra da quale file provengono le regole
 - I file grandi restano fluidi: indice delle righe incrementale, analisi lessicale in background, evidenziazione solo della parte visibile
 - ⌘Q esce senza chiedere di salvare; l’avvio successivo ripristina ogni finestra, scheda, posizione del cursore e dello scorrimento, la barra laterale, i documenti senza titolo e le modifiche non salvate
 - **File › Cronologia versioni…** confronta il documento con le versioni precedenti conservate da macOS e ne ripristina una in un solo passaggio annullabile; dopo un arresto anomalo, l’avvio successivo recupera le modifiche non salvate

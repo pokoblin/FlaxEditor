@@ -9,6 +9,9 @@ final class StatusBarView: ChromeView {
     /// 字数统计（点击切换字符 / 单词 / 行 / 字节）
     let statisticsButton = NSButton(title: "", target: nil, action: nil)
     private var statisticsSeparator: NSView!
+    /// 当前规则来自哪份 .editorconfig（点击打开；没有时隐藏）
+    let editorConfigButton = NSButton(title: "", target: nil, action: nil)
+    private var editorConfigSeparator: NSView!
     let syntaxPopup = StatusBarView.popup()
     let lineEndingPopup = StatusBarView.popup()
     let encodingPopup = StatusBarView.popup()
@@ -61,6 +64,14 @@ final class StatusBarView: ChromeView {
         statisticsSeparator = separator()
         statisticsSeparator.isHidden = true
 
+        editorConfigButton.isBordered = false
+        editorConfigButton.font = font
+        (editorConfigButton.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingMiddle
+        editorConfigButton.setContentCompressionResistancePriority(.init(400), for: .horizontal)
+        editorConfigButton.isHidden = true
+        editorConfigSeparator = separator()
+        editorConfigSeparator.isHidden = true
+
         let symbols = ["text.alignleft", "rectangle.split.2x1", "eye"]
         previewModeControl.segmentCount = MarkdownPreviewMode.allCases.count
         for (index, mode) in MarkdownPreviewMode.allCases.enumerated() {
@@ -87,7 +98,7 @@ final class StatusBarView: ChromeView {
         branchSeparator.isHidden = true
         applyColors()
 
-        let stack = NSStackView(views: [positionLabel, spacer, branchView, branchSeparator, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        let stack = NSStackView(views: [positionLabel, spacer, branchView, branchSeparator, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, editorConfigButton, editorConfigSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.detachesHiddenViews = true
         stack.orientation = .horizontal
         stack.spacing = 6
@@ -130,6 +141,7 @@ final class StatusBarView: ChromeView {
         branchIcon.contentTintColor = chrome.secondaryText
         statisticsButton.contentTintColor = chrome.secondaryText
         if !statisticsButton.attributedTitle.string.isEmpty { setStatistics(statisticsButton.attributedTitle.string) }
+        if !editorConfigButton.attributedTitle.string.isEmpty { setTitle(editorConfigButton.attributedTitle.string, of: editorConfigButton) }
         previewModeControl.selectedSegmentBezelColor = chrome.accent.withAlphaComponent(0.35)
         for popup in [syntaxPopup, lineEndingPopup, encodingPopup] {
             popup.contentTintColor = chrome.secondaryText
@@ -171,6 +183,22 @@ final class StatusBarView: ChromeView {
                 .foregroundColor: ChromeColors.current.secondaryText,
             ])
         }
+    }
+
+    /// 显示规则来自哪个目录的 .editorconfig（近的在前）；为空时隐藏
+    func setEditorConfig(_ directories: [String]) {
+        editorConfigButton.isHidden = directories.isEmpty
+        editorConfigSeparator.isHidden = directories.isEmpty
+        guard let nearest = directories.first else { return }
+        setTitle((nearest as NSString).lastPathComponent.appending("/\(EditorConfigStore.fileName)").replacingOccurrences(of: "//", with: "/"), of: editorConfigButton)
+        let paths = directories.map { ((($0 as NSString).appendingPathComponent(EditorConfigStore.fileName)) as NSString).abbreviatingWithTildeInPath }
+        editorConfigButton.toolTip = String(localized: "Settings for this file come from:") + "\n" + paths.joined(separator: "\n")
+    }
+
+    private func setTitle(_ text: String, of button: NSButton) {
+        button.attributedTitle = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: ChromeColors.current.secondaryText,
+        ])
     }
 
     /// 显示 Git 分支；nil 时隐藏

@@ -7,10 +7,10 @@ enum SettingsTransfer {
     private typealias Key = EditorSettings.Key
 
     /// 参与导出导入（也是 iCloud 同步）的偏好字段及类型（窗口状态、查找选项、历史记录不算设置，不导出；
-    /// 更新设置 SU* 由每台 Mac 自己决定，也不在这里）
+    /// 更新设置 SU* 由每台 Mac 自己决定，也不在这里；格式化命令会被执行，单独处理，见 SettingsArchive.Formatting）
     static let schema: [String: Kind] = [
         Key.theme: .string, Key.fontName: .string, Key.fontSize: .number, Key.fontWeight: .integer,
-        Key.lineHeight: .number, Key.tabWidth: .integer, Key.insertsSpaces: .bool, Key.detectsIndentation: .bool,
+        Key.lineHeight: .number, Key.tabWidth: .integer, Key.insertsSpaces: .bool, Key.detectsIndentation: .bool, Key.usesEditorConfig: .bool,
         Key.wrapsLines: .bool, Key.showsLineNumbers: .bool, Key.showsGitChanges: .bool, Key.showsGitStatus: .bool, Key.highlightsCurrentLine: .bool,
         Key.showsInvisibles: .bool, Key.marksHiddenCharacters: .bool, Key.showsIndentGuides: .bool, Key.showsStickyScroll: .bool, Key.reflowWidth: .integer, Key.showsStatistics: .bool, Key.statisticsMetric: .string, Key.smartIndent: .bool, Key.continuesMarkdownLists: .bool, Key.autoPairBrackets: .bool, Key.surroundSelection: .bool,
         Key.trimsTrailingWhitespace: .bool, Key.ensuresFinalNewline: .bool,
@@ -34,7 +34,8 @@ enum SettingsTransfer {
 
     // MARK: 导出
 
-    static func makeArchive(includingFiles: Bool) -> SettingsArchive {
+    /// includingFormatting：带上格式化命令（只有导出文件时；同步不带）
+    static func makeArchive(includingFiles: Bool, includingFormatting: Bool = false) -> SettingsArchive {
         let defaults = UserDefaults.standard
         var preferences: [String: SettingsArchive.Value] = [:]
         // 跟随系统外观时当前主题是按亮暗派生的：不放进归档，否则一亮一暗两台 Mac 的同步会来回覆盖
@@ -61,9 +62,13 @@ enum SettingsTransfer {
                 }
             }
         }
+        let settings = EditorSettings.shared
+        let formatting = includingFormatting && (settings.formatsOnSave || !settings.formatCommands.isEmpty)
+            ? SettingsArchive.Formatting(onSave: settings.formatsOnSave, commands: settings.formatCommands) : nil
         return SettingsArchive(preferences: preferences, shortcuts: ShortcutManager.shared.overrides.storage,
                                theme: followsSystem ? nil : EditorSettings.shared.theme.name, files: files,
-                               appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+                               appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                               formatting: formatting)
     }
 
     static func export(from window: NSWindow?) {
@@ -81,7 +86,7 @@ enum SettingsTransfer {
         let completion: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
             do {
-                let data = try makeArchive(includingFiles: include.state == .on).encoded()
+                let data = try makeArchive(includingFiles: include.state == .on, includingFormatting: true).encoded()
                 try data.write(to: url, options: .atomic)
             } catch {
                 showAlert(String(localized: "Couldn’t Export"), error.localizedDescription, in: window)
@@ -107,20 +112,65 @@ enum SettingsTransfer {
 
     static func importFile(_ url: URL, window: NSWindow?) {
         do {
-            let summary = try apply(Data(contentsOf: url))
-            showAlert(String(localized: "Settings Imported"), summary, in: window)
-        } catch let error as SettingsArchive.ImportError {
-            showAlert(String(localized: "Couldn’t Import"), error.description, in: window)
+            let data = try Data(contentsOf: url)
+            let formatting = try SettingsArchive.decode(data, schema: schema).archive.formatting
+            confirmFormatting(formatting, in: window) { importsFormatting in
+                importData(data, importsFormatting: importsFormatting, window: window)
+            }
         } catch {
-            showAlert(String(localized: "Couldn’t Import"), error.localizedDescription, in: window)
+            showImportError(error, in: window)
         }
+    }
+
+    /// 文件里有本机没有的格式化命令时先列出来让用户确认；不确认就不导入这部分
+    private static func confirmFormatting(_ formatting: SettingsArchive.Formatting?, in window: NSWindow?, completion: @escaping (Bool) -> Void) {
+        guard let formatting else { return completion(false) }
+        let current = EditorSettings.shared.formatCommands
+        let new = formatting.commands.filter { current[$0.key] != $0.value }.sorted { $0.key < $1.key }
+        // 没有新命令，也不会让已有的命令开始自动运行：不用问
+        guard !new.isEmpty || (formatting.onSave && !EditorSettings.shared.formatsOnSave && !current.isEmpty) else { return completion(true) }
+
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Import format commands too?")
+        alert.informativeText = String(localized: "These commands will run on this Mac when you format or save a file. Import them only if you trust where the settings file came from.")
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 110))
+        text.isEditable = false
+        text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        text.string = (new.isEmpty ? current.sorted { $0.key < $1.key } : new).map { "\($0.key): \($0.value)" }.joined(separator: "\n")
+        text.autoresizingMask = [.width]
+        let scroll = NSScrollView(frame: text.frame)
+        scroll.borderType = .bezelBorder
+        scroll.hasVerticalScroller = true
+        scroll.documentView = text
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: String(localized: "Don’t Import Commands"))
+        alert.addButton(withTitle: String(localized: "Import Commands"))
+        let handler: (NSApplication.ModalResponse) -> Void = { response in
+            // 等这个面板收起再继续，后面还要弹结果
+            DispatchQueue.main.async { completion(response == .alertSecondButtonReturn) }
+        }
+        if let window { alert.beginSheetModal(for: window, completionHandler: handler) } else { handler(alert.runModal()) }
+    }
+
+    private static func importData(_ data: Data, importsFormatting: Bool, window: NSWindow?) {
+        do {
+            let summary = try apply(data, importsFormatting: importsFormatting)
+            showAlert(String(localized: "Settings Imported"), summary, in: window)
+        } catch {
+            showImportError(error, in: window)
+        }
+    }
+
+    private static func showImportError(_ error: Error, in window: NSWindow?) {
+        showAlert(String(localized: "Couldn’t Import"), (error as? SettingsArchive.ImportError)?.description ?? error.localizedDescription, in: window)
     }
 
     /// 应用导入的设置，返回给用户看的摘要。
     /// mirroring：同步时让本机与之一致，文件里没有的偏好恢复默认（文件只增不删）。
+    /// importsFormatting：用户确认过，连格式化命令一起导入（同步时总是不导入）。
     /// removingFiles：上次同步时还有、这份归档里已没有的文件（别的 Mac 删了），本机也删掉
     @discardableResult
-    static func apply(_ data: Data, mirroring: Bool = false, removingFiles: Set<String> = []) throws -> String {
+    static func apply(_ data: Data, mirroring: Bool = false, importsFormatting: Bool = false, removingFiles: Set<String> = []) throws -> String {
         let result = try SettingsArchive.decode(data, schema: schema)
         let archive = result.archive
         let defaults = UserDefaults.standard
@@ -166,6 +216,11 @@ enum SettingsTransfer {
         if archive.preferences[EditorSettings.Key.theme] == nil, let theme = archive.theme {
             defaults.set(theme, forKey: EditorSettings.Key.theme)
         }
+        if importsFormatting, let formatting = archive.formatting {
+            let commands = (defaults.dictionary(forKey: Key.formatCommands) as? [String: String] ?? [:]).merging(formatting.commands) { $1 }
+            defaults.set(commands, forKey: Key.formatCommands)
+            defaults.set(formatting.onSave, forKey: Key.formatsOnSave)
+        }
         if archive.preferences[EditorSettings.Key.extensionOverrides] != nil { SyntaxStore.shared.reload() }
         ShortcutManager.shared.replace(with: archive.shortcuts)
         EditorSettings.shared.reloadFromDefaults()
@@ -201,7 +256,7 @@ enum SettingsTransfer {
 
     static func resetToDefaults() {
         let defaults = UserDefaults.standard
-        for key in schema.keys { defaults.removeObject(forKey: key) }
+        for key in Array(schema.keys) + [Key.formatsOnSave, Key.formatCommands] { defaults.removeObject(forKey: key) }
         SyntaxStore.shared.reload()
         ShortcutManager.shared.resetAll()
         EditorSettings.shared.reloadFromDefaults()

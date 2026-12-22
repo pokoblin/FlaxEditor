@@ -4,7 +4,7 @@ import Foundation
 ///
 /// - 用 `/bin/zsh -lc` 执行（登录 shell，能拿到 Homebrew 等 PATH）；
 /// - 命令在自己的进程组里运行，超时或取消时结束整个进程组（包括后台进程）；
-/// - 退出码非 0 或 stderr 有内容都算失败（不替换文本）。
+/// - 退出码非 0 或 stderr 有内容都算失败（不替换文本）；failsOnStandardError 为 false 时只看退出码。
 public final class ShellCommand: @unchecked Sendable {
     public enum Failure: Error, Equatable, CustomStringConvertible {
         case launch(String)
@@ -31,6 +31,10 @@ public final class ShellCommand: @unchecked Sendable {
     public let directory: URL?
     public let shell: String
     public let timeout: TimeInterval
+    /// 额外的环境变量
+    public let environment: [String: String]
+    /// 退出码为 0 但 stderr 有内容时算失败
+    public let failsOnStandardError: Bool
 
     private let lock = NSLock()
     private var finished = false
@@ -42,12 +46,15 @@ public final class ShellCommand: @unchecked Sendable {
     /// 命令退出后再等输出管道关闭的时间：后台进程（如 `sleep 300 &`）可能一直占着管道
     static let drainGracePeriod: TimeInterval = 0.5
 
-    public init(command: String, input: String, directory: URL? = nil, shell: String = "/bin/zsh", timeout: TimeInterval = 10) {
+    public init(command: String, input: String, directory: URL? = nil, shell: String = "/bin/zsh", timeout: TimeInterval = 10,
+                environment: [String: String] = [:], failsOnStandardError: Bool = true) {
         self.command = command
         self.input = input
         self.directory = directory
         self.shell = shell
         self.timeout = timeout
+        self.environment = environment
+        self.failsOnStandardError = failsOnStandardError
     }
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -74,7 +81,7 @@ public final class ShellCommand: @unchecked Sendable {
             return finish(.failure(.launch(String(cString: strerror(errno)))), completion)
         }
 
-        var environment = ProcessInfo.processInfo.environment
+        var environment = ProcessInfo.processInfo.environment.merging(self.environment) { $1 }
         if environment["LANG"] == nil { environment["LANG"] = "en_US.UTF-8" }
         let spawned = Self.spawn(
             arguments: [shell, "-lc", command],
@@ -162,7 +169,7 @@ public final class ShellCommand: @unchecked Sendable {
             }
             let errorText = String(decoding: Data(state.errors), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if state.status != 0 { return self.finish(.failure(.exit(status: state.status, stderr: errorText)), completion) }
-            if !errorText.isEmpty { return self.finish(.failure(.stderr(errorText)), completion) }
+            if self.failsOnStandardError, !errorText.isEmpty { return self.finish(.failure(.stderr(errorText)), completion) }
             guard let text = String(data: Data(state.output), encoding: .utf8) else {
                 return self.finish(.failure(.invalidOutput), completion)
             }

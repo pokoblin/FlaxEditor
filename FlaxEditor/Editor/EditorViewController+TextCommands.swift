@@ -106,7 +106,7 @@ extension EditorViewController {
     @objc func reflowParagraph(_ sender: Any?) {
         let syntax = document.syntax
         let prose = syntax == nil || ["Markdown", "LaTeX"].contains(syntax?.name ?? "")
-        let options = Reflow.Options(width: EditorSettings.shared.reflowWidth, tabWidth: EditorSettings.shared.tabWidth,
+        let options = Reflow.Options(width: EditorSettings.shared.reflowWidth, tabWidth: tabWidth,
                                      lineComment: syntax?.lineComment, hasBlockComment: syntax?.blockComment != nil,
                                      markdown: syntax?.name == "Markdown", commentsOnly: !prose)
         apply(Reflow.reflow(text, selectedRanges: selections, options: options), actionName: String(localized: "Reflow Paragraph"))
@@ -153,21 +153,17 @@ extension EditorViewController {
     }
 
     @objc func outdentLines(_ sender: Any?) {
-        apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: EditorSettings.shared.tabWidth), actionName: String(localized: "Outdent"))
+        apply(CodeEditing.outdent(text, selectedRanges: selections, tabWidth: document.indent.indentWidth), actionName: String(localized: "Outdent"))
     }
 
-    /// 缩进单位：按设置用空格或制表符；开了「自动判断」时按文件里已有的缩进
-    var indentUnit: String {
-        // 文本没变就一直用缓存（行号栏、缩进参考线每次绘制都会来取）；变了也最多每 2 秒重新判断一次
-        if let cache = indentUnitCache, cache.generation == document.textGeneration || Date().timeIntervalSince(cache.date) < 2 {
-            return cache.unit
-        }
-        let settings = EditorSettings.shared
-        let detected = settings.detectsIndentation ? Indentation.detect(text as NSString) : nil
-        let usesTabs = detected.map { $0 == .tabs } ?? !settings.insertsSpaces
-        let unit = usesTabs ? "\t" : String(repeating: " ", count: settings.tabWidth)
-        indentUnitCache = (unit, Date(), document.textGeneration)
-        return unit
+    var indentUnit: String { document.indent.unit }
+    var tabWidth: Int { document.indent.tabWidth }
+
+    // MARK: 格式化
+
+    /// 用设置里给这种语言配的命令格式化全文
+    @objc func formatNow(_ sender: Any?) {
+        document.formatNow()
     }
 
     // MARK: Shell 过滤
@@ -218,6 +214,8 @@ extension EditorViewController {
             menuItem.state = sortOptions.ignoresCase ? .on : .off
         case #selector(toggleSortNumeric(_:)):
             menuItem.state = sortOptions.numeric ? .on : .off
+        case #selector(formatNow(_:)):
+            return textView.isEditable && document.canFormat
         case #selector(toggleComment(_:)):
             return textView.isEditable && (document.syntax?.lineComment != nil || document.syntax?.blockComment != nil)
         default:

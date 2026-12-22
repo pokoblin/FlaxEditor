@@ -72,6 +72,8 @@ final class EditorSettings {
             Key.lineHeight: 1.0,
             Key.insertsSpaces: true,
             Key.detectsIndentation: true,
+            Key.usesEditorConfig: true,
+            Key.formatsOnSave: false,
             Key.highlightsCurrentLine: true,
             Key.showsInvisibles: false,
             Key.marksHiddenCharacters: true,
@@ -124,6 +126,9 @@ final class EditorSettings {
         static let lineHeight = "lineHeight"
         static let insertsSpaces = "insertsSpaces"
         static let detectsIndentation = "detectsIndentation"
+        static let usesEditorConfig = "usesEditorConfig"
+        static let formatsOnSave = "formatsOnSave"
+        static let formatCommands = "formatCommands"
         static let highlightsCurrentLine = "highlightsCurrentLine"
         static let showsInvisibles = "showsInvisibles"
         static let marksHiddenCharacters = "marksHiddenCharacters"
@@ -342,6 +347,12 @@ final class EditorSettings {
         set { defaults.set(newValue, forKey: Key.detectsIndentation); notify() }
     }
 
+    /// 按项目里的 .editorconfig 决定缩进、换行符和保存时的处理
+    var usesEditorConfig: Bool {
+        get { defaults.bool(forKey: Key.usesEditorConfig) }
+        set { defaults.set(newValue, forKey: Key.usesEditorConfig); notify() }
+    }
+
     var highlightsCurrentLine: Bool {
         get { defaults.bool(forKey: Key.highlightsCurrentLine) }
         set { defaults.set(newValue, forKey: Key.highlightsCurrentLine); notify() }
@@ -452,6 +463,18 @@ final class EditorSettings {
     var ensuresFinalNewlineOnSave: Bool {
         get { defaults.bool(forKey: Key.ensuresFinalNewline) }
         set { defaults.set(newValue, forKey: Key.ensuresFinalNewline); notify() }
+    }
+
+    /// 手动保存时先用该语言的命令格式化
+    var formatsOnSave: Bool {
+        get { defaults.bool(forKey: Key.formatsOnSave) }
+        set { defaults.set(newValue, forKey: Key.formatsOnSave); notify() }
+    }
+
+    /// 语言名 → 格式化命令。只来自用户自己的设置：不读项目里的文件，也不经 iCloud 同步
+    var formatCommands: [String: String] {
+        get { defaults.dictionary(forKey: Key.formatCommands) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.formatCommands); notify() }
     }
 
     // MARK: 通用

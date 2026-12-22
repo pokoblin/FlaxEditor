@@ -1,3 +1,4 @@
+import EditorCore
 import Foundation
 
 /// 换行符类型。编辑器内部统一使用 LF，读写文件时再转换。
@@ -28,6 +29,14 @@ nonisolated enum LineEnding: String, CaseIterable {
     init?(tag: Int) {
         guard LineEnding.allCases.indices.contains(tag) else { return nil }
         self = LineEnding.allCases[tag]
+    }
+
+    init(_ endOfLine: EditorConfigProperties.EndOfLine) {
+        switch endOfLine {
+        case .lf: self = .lf
+        case .crlf: self = .crlf
+        case .cr: self = .cr
+        }
     }
 
     /// 统计出现次数最多的换行符；没有换行时返回 nil

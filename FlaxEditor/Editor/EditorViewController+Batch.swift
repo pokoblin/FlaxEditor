@@ -82,12 +82,12 @@ extension EditorViewController {
     // MARK: 行变换
 
     @objc func convertIndentationToSpaces(_ sender: Any?) {
-        apply(TextTransforms.convertIndentation(currentText, selectedRanges: currentSelections, toSpaces: true, tabWidth: EditorSettings.shared.tabWidth),
+        apply(TextTransforms.convertIndentation(currentText, selectedRanges: currentSelections, toSpaces: true, tabWidth: tabWidth),
               actionName: String(localized: "Convert Indentation to Spaces"))
     }
 
     @objc func convertIndentationToTabs(_ sender: Any?) {
-        apply(TextTransforms.convertIndentation(currentText, selectedRanges: currentSelections, toSpaces: false, tabWidth: EditorSettings.shared.tabWidth),
+        apply(TextTransforms.convertIndentation(currentText, selectedRanges: currentSelections, toSpaces: false, tabWidth: tabWidth),
               actionName: String(localized: "Convert Indentation to Tabs"))
     }
 

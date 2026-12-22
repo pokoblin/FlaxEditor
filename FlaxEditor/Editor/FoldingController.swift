@@ -147,6 +147,11 @@ final class FoldingController: NSObject, NSLayoutManagerDelegate {
         }
     }
 
+    /// 重新折叠因为内部被改动而展开的块（格式化之后）
+    func restore(_ folds: [FoldRegion]) {
+        for region in folds where !isFolded(headerStart: region.headerStart) { fold(region) }
+    }
+
     /// 文本被整体替换
     func reset() {
         folded = []

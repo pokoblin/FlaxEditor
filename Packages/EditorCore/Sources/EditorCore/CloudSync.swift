@@ -7,10 +7,11 @@ public enum SettingsSync {
         case none, upload, download
     }
 
-    /// 设置内容的摘要：不含导出时间和版本号，同样的设置在不同 Mac 上得到同样的值
+    /// 设置内容的摘要：不含导出时间、版本号和不同步的格式化命令，同样的设置在不同 Mac 上得到同样的值
     public static func digest(of archive: SettingsArchive) -> String {
         var archive = archive
         archive.appVersion = nil
+        archive.formatting = nil
         let data = (try? archive.encoded(exportedAt: Date(timeIntervalSince1970: 0))) ?? Data()
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }

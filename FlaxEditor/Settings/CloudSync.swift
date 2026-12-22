@@ -348,6 +348,7 @@ enum DraftStore {
         let ext = document.syntax?.extensions.min { ($0.count, $0) < ($1.count, $1) } ?? "txt"
         let url = folder.appendingPathComponent(DraftNaming.uniqueFileName(base: base, extension: ext, existing: existing))
         let type = document.fileType ?? NSDocumentController.shared.defaultType ?? "public.plain-text"
+        document.skipFormattingOnNextSave()
         document.save(to: url, ofType: type, for: .saveAsOperation) { error in
             completion(error == nil)
         }

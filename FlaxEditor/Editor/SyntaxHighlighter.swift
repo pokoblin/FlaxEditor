@@ -80,6 +80,20 @@ final class SyntaxHighlighter {
         didSet { applyVisible() }
     }
 
+    /// 制表符的列数（按缩进算大纲层级和折叠块）
+    var tabWidth = EditorSettings.shared.tabWidth {
+        didSet {
+            guard tabWidth != oldValue, leader == nil else { return }
+            if definition == nil {
+                parseFoldsOnly()
+            } else if storage.length > Self.fullParseLimit {
+                schedule(delay: 0)
+            } else {
+                scheduleStructure(delay: 0)
+            }
+        }
+    }
+
     /// 文本版本：每次编辑加一，后台结果回来时版本变了就丢弃
     private let version = AtomicCounter()
     private var tokens: [SyntaxToken] = []
@@ -351,7 +365,7 @@ final class SyntaxHighlighter {
         let tokens = self.tokens
         let current = version.value
         let counter = version
-        let tabWidth = EditorSettings.shared.tabWidth
+        let tabWidth = self.tabWidth
         let queue = self.queue
         let finish: @Sendable (TreeSitterStructure?) -> Void = { [weak self] treeSitter in
             queue.async {
@@ -412,7 +426,7 @@ final class SyntaxHighlighter {
         let text = (storage.string as NSString).copy() as! NSString as String
         let current = version.value
         let counter = version
-        let tabWidth = EditorSettings.shared.tabWidth
+        let tabWidth = self.tabWidth
         let protectedOnly = treeSitterWillColor
         queue.async { [weak self] in
             let cancelled = { counter.value != current }
@@ -441,7 +455,7 @@ final class SyntaxHighlighter {
         let text = (storage.string as NSString).copy() as! NSString as String
         let current = version.value
         let counter = version
-        let tabWidth = EditorSettings.shared.tabWidth
+        let tabWidth = self.tabWidth
         queue.async { [weak self] in
             let folds = Folding.regions(in: text as NSString, tabWidth: tabWidth, isCancelled: { counter.value != current })
             DispatchQueue.main.async {

@@ -40,6 +40,32 @@ final class SettingsArchiveTests: XCTestCase {
         XCTAssertEqual(result.skipped.filter { $0.hasPrefix("files.") }.count, 5)
     }
 
+    func testFormattingRoundTrip() throws {
+        let formatting = SettingsArchive.Formatting(onSave: true, commands: ["CSS": "prettier --stdin-filepath {file}"])
+        let archive = SettingsArchive(preferences: ["tabWidth": .integer(2)], formatting: formatting)
+        let result = try SettingsArchive.decode(archive.encoded(), schema: ["tabWidth": .integer])
+        XCTAssertEqual(result.archive, archive)
+        XCTAssertEqual(result.skipped, [])
+    }
+
+    func testInvalidFormattingIsSkipped() throws {
+        for value in [#""rm""#, #"{"commands": {"CSS": 1}}"#, #"{"commands": "x"}"#] {
+            let base = String(decoding: try SettingsArchive().encoded(), as: UTF8.self)
+            let text = base.replacingOccurrences(of: "{", with: "{\"formatting\": \(value),", options: [], range: base.startIndex..<base.index(after: base.startIndex))
+            let result = try SettingsArchive.decode(Data(text.utf8), schema: [:])
+            XCTAssertNil(result.archive.formatting, value)
+            XCTAssertEqual(result.skipped, ["formatting"], value)
+        }
+    }
+
+    /// 命令不进 iCloud：只有命令不同的两份设置算相同
+    func testSyncDigestIgnoresFormatting() {
+        let plain = SettingsArchive(preferences: ["tabWidth": .integer(2)])
+        var withCommands = plain
+        withCommands.formatting = .init(onSave: true, commands: ["CSS": "x"])
+        XCTAssertEqual(SettingsSync.digest(of: plain), SettingsSync.digest(of: withCommands))
+    }
+
     func testRejectsOtherFiles() {
         XCTAssertThrowsError(try SettingsArchive.decode(Data("nope".utf8), schema: schema)) {
             XCTAssertEqual($0 as? SettingsArchive.ImportError, .notJSON)

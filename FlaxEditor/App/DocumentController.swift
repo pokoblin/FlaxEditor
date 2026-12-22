@@ -31,6 +31,23 @@ final class DocumentController: NSDocumentController {
         }
     }
 
+    /// 全部保存也算手动保存，要格式化和整理。系统的实现对支持自动保存的文档走自动保存，所以逐个执行 ⌘S 的动作
+    override func saveAllDocuments(_ sender: Any?) {
+        for document in documents where document.isDocumentEdited { document.save(sender) }
+    }
+
+    /// 退出前逐个询问：不再等格式化命令，正等着的保存马上完成
+    override func reviewUnsavedDocuments(withAlertTitle title: String?, cancellable: Bool, delegate: Any?,
+                                         didReviewAllSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        flushFormatting()
+        super.reviewUnsavedDocuments(withAlertTitle: title, cancellable: cancellable, delegate: delegate,
+                                     didReviewAllSelector: didReviewAllSelector, contextInfo: contextInfo)
+    }
+
+    func flushFormatting() {
+        for case let document as Document in documents { document.flushFormatting() }
+    }
+
     @objc func openFolder(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true

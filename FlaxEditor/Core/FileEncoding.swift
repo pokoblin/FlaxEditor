@@ -8,6 +8,22 @@ nonisolated struct FileEncoding: Equatable {
 
     static let utf8 = FileEncoding(encoding: .utf8)
 
+    init(encoding: String.Encoding, withBOM: Bool = false) {
+        self.encoding = encoding
+        self.withBOM = withBOM
+    }
+
+    /// .editorconfig 的 charset。UTF-16 带 BOM，别的程序才认得出
+    init(_ charset: EditorConfigProperties.Charset) {
+        switch charset {
+        case .latin1: self.init(encoding: .isoLatin1)
+        case .utf8: self.init(encoding: .utf8)
+        case .utf8BOM: self.init(encoding: .utf8, withBOM: true)
+        case .utf16BE: self.init(encoding: .utf16BigEndian, withBOM: true)
+        case .utf16LE: self.init(encoding: .utf16LittleEndian, withBOM: true)
+        }
+    }
+
     /// 菜单中提供的常用编码
     static let presets: [FileEncoding] = [
         FileEncoding(encoding: .utf8),

@@ -194,6 +194,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Delete Blank Lines"), #selector(vc.removeBlankLines(_:))))
         menu.addItem(item(String(localized: "Filter Lines…"), #selector(vc.filterLines(_:))))
         menu.addItem(item(String(localized: "Filter Through Shell Command…"), #selector(vc.filterThroughShell(_:)), "|", [.command, .option]))
+        menu.addItem(item(String(localized: "Format Now"), #selector(vc.formatNow(_:))))
         menu.addItem(.separator())
 
         let snippets = NSMenu(title: String(localized: "Insert Snippet"))

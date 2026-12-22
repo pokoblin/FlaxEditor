@@ -15,6 +15,10 @@ extension Notification.Name {
     static let documentFileURLDidChange = Notification.Name("FlaxDocumentFileURLDidChange")
     /// 磁盘上的文件被别的程序改了，而文档有未保存的改动（或这种状态解除了）
     static let documentChangedOnDiskDidChange = Notification.Name("FlaxDocumentChangedOnDiskDidChange")
+    /// 对文档生效的 .editorconfig 设置改变
+    static let documentConventionsDidChange = Notification.Name("FlaxDocumentConventionsDidChange")
+    /// 格式化没成功的说明出现或消失
+    static let documentFormattingProblemDidChange = Notification.Name("FlaxDocumentFormattingProblemDidChange")
     /// 即将从磁盘重新读入（编辑器先记下选区和滚动位置）
     static let documentWillReloadFromDisk = Notification.Name("FlaxDocumentWillReloadFromDisk")
     /// 文档即将关闭（分屏里显示它的编辑器跟着收起）
@@ -48,6 +52,7 @@ final class Document: NSDocument {
         // 新文档用设置里的默认编码和换行符；打开的文件随后按内容识别
         fileEncoding = EditorSettings.shared.newDocumentEncoding
         lineEnding = EditorSettings.shared.newDocumentLineEnding
+        undeterminedEncoding = textGeneration
         NotificationCenter.default.addObserver(self, selector: #selector(syntaxDefinitionsDidChange(_:)),
                                                name: .syntaxDefinitionsDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(storageDidChangeCharacters(_:)),
@@ -73,6 +78,7 @@ final class Document: NSDocument {
     private func fileURLDidChange(from oldValue: URL?, to fileURL: URL?) {
         if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
         if fileURL != oldValue {
+            refreshConventions()
             NotificationCenter.default.post(name: .documentFileURLDidChange, object: self,
                                             userInfo: oldValue.map { ["old": $0] } ?? [:])
         }
@@ -101,6 +107,8 @@ final class Document: NSDocument {
     /// 关闭没保存过的新文档：空的直接关；有内容按设置「关闭未命名文档时」询问，或先存进 iCloud Drive 草稿，存不了再照常询问
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
                            contextInfo: UnsafeMutableRawPointer?) {
+        flushFormatting()
+        formatsNextSave = false
         if closesWithoutAsking, let shouldCloseSelector {
             if isDocumentEdited { updateChangeCount(.changeCleared) }
             return replyShouldClose(delegate, shouldCloseSelector, contextInfo)
@@ -183,6 +191,7 @@ final class Document: NSDocument {
     }
 
     override func close() {
+        flushFormatting()
         NotificationCenter.default.post(name: .documentWillClose, object: self)
         super.close()
     }
@@ -250,6 +259,182 @@ final class Document: NSDocument {
         }
     }
 
+    // MARK: 项目约定（.editorconfig）
+
+    /// 对本文档生效的 .editorconfig 设置（没有或关掉时为空）
+    private(set) var editorConfig = EditorConfigProperties()
+    /// 查找 .editorconfig 时经过的目录，这些目录里的变化会影响本文档
+    private(set) var editorConfigDirectories: [String] = []
+
+    /// 文件里还看不出用什么换行符 / 编码（新文档、空文件、只有一行）时，记下当时的文本版本：
+    /// 没有编辑过就可以直接按 .editorconfig 定，不算改动文件
+    private var undeterminedLineEnding: Int?
+    private var undeterminedEncoding: Int?
+    /// 空文件在 .editorconfig 没写 charset 时用的编码
+    private var emptyFileEncoding = EditorSettings.shared.newDocumentEncoding
+
+    /// 本文档的缩进：.editorconfig > 按内容识别 > 全局设置
+    var indent: IndentSettings {
+        let settings = EditorSettings.shared
+        let detected = settings.detectsIndentation && editorConfig.indentStyle == nil ? detectedIndentStyle : nil
+        return IndentSettings(config: editorConfig, detected: detected, tabWidth: settings.tabWidth, insertsSpaces: settings.insertsSpaces)
+    }
+
+    /// 识别要扫全文，而缩进参考线每次绘制都会来取：文本没变就用缓存，变了也最多每 2 秒重新识别一次
+    private var detectedIndentStyle: IndentStyle? {
+        if let cache = indentStyleCache, cache.generation == textGeneration || Date().timeIntervalSince(cache.date) < 2 {
+            return cache.style
+        }
+        let style = Indentation.detect(textStorage.string as NSString)
+        indentStyleCache = (style, Date(), textGeneration)
+        return style
+    }
+    private var indentStyleCache: (style: IndentStyle?, date: Date, generation: Int)?
+
+    /// 重新查 .editorconfig（打开、改名、另存，或某一级的 .editorconfig 有变化时）
+    func refreshConventions() {
+        let resolved = fileURL.map(EditorConfigStore.shared.resolve) ?? (properties: EditorConfigProperties(), directories: [])
+        if resolved.directories != editorConfigDirectories {
+            editorConfigDirectories = resolved.directories
+            EditorConfigStore.shared.setNeedsWatchUpdate()
+        }
+        let changed = resolved.properties != editorConfig
+        editorConfig = resolved.properties
+        adoptFormatForNewFile()
+        if changed { NotificationCenter.default.post(name: .documentConventionsDidChange, object: self) }
+    }
+
+    private func adoptFormatForNewFile() {
+        guard fileURL != nil, !isDocumentEdited else { return }
+        let old = (lineEnding, fileEncoding)
+        if undeterminedLineEnding == textGeneration { lineEnding = editorConfig.endOfLine.map(LineEnding.init) ?? .lf }
+        if undeterminedEncoding == textGeneration { fileEncoding = editorConfig.charset.map(FileEncoding.init) ?? emptyFileEncoding }
+        if old != (lineEnding, fileEncoding) { NotificationCenter.default.post(name: .documentFormatDidChange, object: self) }
+    }
+
+    /// 手动保存时会写出的换行符
+    var lineEndingOnSave: LineEnding { editorConfig.endOfLine.map(LineEnding.init) ?? lineEnding }
+
+    // MARK: 格式化
+
+    /// 正在运行的格式化命令。finish 只会执行一次：命令结束时带着结果，或被提前收尾时为 nil
+    private final class Formatting {
+        let command: ShellCommand
+        let isSaving: Bool
+        let finish: (Result<[TextReplacement], FormatProblem>?) -> Void
+
+        init(command: ShellCommand, isSaving: Bool, finish: @escaping (Result<[TextReplacement], FormatProblem>?) -> Void) {
+            self.command = command
+            self.isSaving = isSaving
+            self.finish = finish
+        }
+    }
+
+    private struct FormatProblem: Error { let reason: String }
+
+    private var formatting: Formatting?
+    /// 下一次保存是用户要求的（⌘S、另存为、全部保存），要先格式化
+    private var formatsNextSave = false
+    static let formattingTimeout: TimeInterval = 3
+
+    /// 上次格式化没成功的说明（编辑器用提示条显示）
+    var formattingProblem: String? {
+        didSet {
+            if formattingProblem != oldValue { NotificationCenter.default.post(name: .documentFormattingProblemDidChange, object: self) }
+        }
+    }
+
+    /// 存到 url 时按什么语言处理：未命名文档还没有文件名，另存为也可能换了扩展名
+    private func syntax(savingTo url: URL) -> SyntaxDefinition? {
+        guard !syntaxIsManual, url.lastPathComponent != fileURL?.lastPathComponent else { return syntax }
+        let text = textStorage.string as NSString
+        let firstLine = text.substring(to: min(text.length, 256)).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init)
+        return SyntaxDefinitions.detect(fileName: url.lastPathComponent, firstLine: firstLine)
+    }
+
+    private func formatCommand(for syntax: SyntaxDefinition?) -> String? {
+        guard let command = syntax.flatMap({ EditorSettings.shared.formatCommands[$0.name] }),
+              !command.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return command
+    }
+
+    var canFormat: Bool { fileURL != nil && formatCommand(for: syntax) != nil }
+
+    /// 文本 › 立即格式化
+    func formatNow() {
+        guard formatting == nil, let url = fileURL, let command = formatCommand(for: syntax) else { return NSSound.beep() }
+        formattingProblem = nil
+        runFormatter(command, file: url, isSaving: false) { [weak self] result in
+            guard let self, let result else { return }
+            switch result {
+            case .success(let replacements):
+                if !replacements.isEmpty {
+                    self.asOneUndoStep { self.applyFormatting(replacements) }
+                }
+            case .failure(let problem):
+                self.formattingProblem = String(localized: "Couldn’t format: \(problem.reason)")
+            }
+        }
+    }
+
+    /// 在后台运行命令并算出要替换的部分，回到主线程交给 finish。
+    /// 保存时处在 NSDocument 的保存过程中，主线程可能正等着它结束：要用 continueAsynchronousWorkOnMainThread 才回得来
+    private func runFormatter(_ command: String, file: URL, isSaving: Bool, finish: @escaping (Result<[TextReplacement], FormatProblem>?) -> Void) {
+        let text = (textStorage.string as NSString).copy() as! NSString as String
+        let generation = textGeneration
+        let shell = FormatCommand.shell(template: command, text: text, file: file, timeout: Self.formattingTimeout)
+        let run = Formatting(command: shell, isSaving: isSaving, finish: finish)
+        formatting = run
+        let context = UncheckedSendable((document: self, run: run))
+        shell.run { result in
+            let replacements = FormatCommand.replacements(for: result, original: text)
+            let (document, run) = context.value
+            document.continueAsynchronousWorkOnMainThread {
+                MainActor.assumeIsolated { document.formatterDidFinish(run, replacements, generation: generation) }
+            }
+        }
+    }
+
+    private func formatterDidFinish(_ run: Formatting, _ result: Result<[TextReplacement], FormatCommand.Failure>, generation: Int) {
+        // 已经提前收尾的不再理会
+        guard formatting === run else { return }
+        formatting = nil
+        let isComposing = textStorage.layoutManagers.contains { $0.firstTextView?.hasMarkedText() == true }
+        if generation != textGeneration || isComposing {
+            run.finish(.failure(FormatProblem(reason: String(localized: "The text changed while the command was running"))))
+        } else {
+            run.finish(result.mapError { FormatProblem(reason: $0.description) })
+        }
+    }
+
+    /// 要关闭、退出或自动保存了：不再等格式化命令，等着它的保存马上用当前文本完成
+    func flushFormatting() {
+        guard let run = formatting else { return }
+        formatting = nil
+        run.command.cancel()
+        run.finish(nil)
+    }
+
+    private func applyFormatting(_ replacements: [TextReplacement]) {
+        let mapping = ReplacementMapping(text: (textStorage.string as NSString).copy() as! NSString, replacements: replacements)
+        let restore = textStorage.layoutManagers
+            .compactMap { ($0.firstTextView?.delegate as? EditorViewController)?.keepPosition(through: mapping) }
+        applyReplacements(replacements.map { ($0.range, $0.string) }, actionName: String(localized: "Formatting"))
+        restore.forEach { $0() }
+    }
+
+    /// body 里的改动合成一步撤销。命令结束时不在事件处理里，系统按事件自动分的撤销组要等下一个事件才收尾，
+    /// 会和之后的输入混成一步，所以自己开组
+    private func asOneUndoStep(_ body: () -> Void) {
+        textStorage.layoutManagers.forEach { $0.firstTextView?.breakUndoCoalescing() }
+        guard let undoManager, undoManager.groupingLevel == 0, undoManager.groupsByEvent else { return body() }
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        body()
+        undoManager.endUndoGrouping()
+        undoManager.groupsByEvent = true
+    }
+
     // MARK: 读写
 
     nonisolated override func read(from data: Data, ofType typeName: String) throws {
@@ -268,12 +453,98 @@ final class Document: NSDocument {
     /// data(ofType:) 刚生成、正要写出的内容的摘要；写到 fileURL 成功后才算数
     private var writingDigest: SHA256.Digest?
 
-    /// 手动保存（不含自动保存）前按设置删除行尾空白、补文末换行
+    @IBAction override func save(_ sender: Any?) {
+        // 上一次 ⌘S 还在等格式化命令：它结束时存的就是最新文本，不用再排一次
+        if formatting?.isSaving == true { return }
+        flushFormatting()
+        formatsNextSave = true
+        super.save(sender)
+    }
+
+    @IBAction override func saveAs(_ sender: Any?) {
+        flushFormatting()
+        formatsNextSave = true
+        super.saveAs(sender)
+    }
+
+    /// 接下来由程序发起的保存（存成草稿等）不格式化
+    func skipFormattingOnNextSave() {
+        formatsNextSave = false
+    }
+
+    override func autosave(withImplicitCancellability autosavingIsImplicitlyCancellable: Bool, completionHandler: @escaping (Error?) -> Void) {
+        if formatting?.isSaving == true {
+            // 定时的自动保存可以不做：正在进行的保存会把最新文本写出去
+            if autosavingIsImplicitlyCancellable { return completionHandler(CocoaError(.userCancelled)) }
+            flushFormatting()
+        }
+        super.autosave(withImplicitCancellability: autosavingIsImplicitlyCancellable, completionHandler: completionHandler)
+    }
+
+    /// 手动保存：先格式化，再按 .editorconfig 和设置整理，然后写盘。自动保存直接写盘，不动文本
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
-        if saveOperation == .saveOperation || saveOperation == .saveAsOperation {
-            applySaveCleanup()
+        guard saveOperation == .saveOperation || saveOperation == .saveAsOperation else {
+            return performSave(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
         }
+        flushFormatting()
+        let formats = formatsNextSave && EditorSettings.shared.formatsOnSave
+        formatsNextSave = false
+        formattingProblem = nil
+
+        let finish: (Result<[TextReplacement], FormatProblem>?) -> Void = { [self] result in
+            let restoreFormat = prepareForSaving(to: url, formatting: (try? result?.get()) ?? [])
+            performSave(to: url, ofType: typeName, for: saveOperation) { [self] error in
+                if error != nil {
+                    restoreFormat()
+                } else if case .failure(let problem)? = result {
+                    formattingProblem = String(localized: "Saved without formatting: \(problem.reason)")
+                }
+                // 在 FlaxEditor 里改的 .editorconfig 马上生效，不等文件监视
+                if error == nil, url.lastPathComponent == EditorConfigStore.fileName { EditorConfigStore.shared.checkForChanges() }
+                completionHandler(error)
+            }
+        }
+        guard formats, textStorage.length > 0, let command = formatCommand(for: syntax(savingTo: url)) else { return finish(nil) }
+        runFormatter(command, file: url, isSaving: true, finish: finish)
+    }
+
+    /// 保存前对文本的全部处理，合成一步撤销。返回写盘失败时要做的还原
+    private func prepareForSaving(to url: URL, formatting: [TextReplacement]) -> () -> Void {
+        let config: EditorConfigProperties
+        if url == fileURL {
+            refreshConventions()
+            config = editorConfig
+        } else {
+            config = EditorConfigStore.shared.resolve(url).properties
+        }
+        let markdown = syntax(savingTo: url)?.name == "Markdown"
+        let target = config.endOfLine.map(LineEnding.init) ?? lineEnding
+        if !formatting.isEmpty || target != lineEnding || !cleanupReplacements(config, isMarkdown: markdown).isEmpty {
+            asOneUndoStep {
+                if !formatting.isEmpty { applyFormatting(formatting) }
+                let cleanup = cleanupReplacements(config, isMarkdown: markdown)
+                if !cleanup.isEmpty {
+                    applyReplacements(cleanup.map { ($0.range, $0.string) }, actionName: String(localized: "Clean Up Before Saving"))
+                }
+                setLineEnding(target)
+                if !formatting.isEmpty { undoManager?.setActionName(String(localized: "Formatting")) }
+            }
+        }
+        // 编码只替新文件定，已有内容的文件不转换；选过编码、或内容表示不了时也不换
+        guard fileURL == nil, undeterminedEncoding != nil, let charset = config.charset.map(FileEncoding.init), charset != fileEncoding,
+              charset.canEncode(textStorage.string) else { return {} }
+        let old = fileEncoding
+        fileEncoding = charset
+        NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+        return { [self] in
+            fileEncoding = old
+            NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
+        }
+    }
+
+    private func performSave(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                             completionHandler: @escaping (Error?) -> Void) {
         // 自动保存写不了（编码无法表示）时不报错，免得退出被错误提示卡住：文本留在恢复数据里
         if saveOperation == .autosaveInPlaceOperation || saveOperation == .autosaveElsewhereOperation {
             guard let data = fileEncoding.encode(textStorage.string.converting(to: lineEnding)) else {
@@ -328,7 +599,7 @@ final class Document: NSDocument {
         view.textContainer?.widthTracksTextView = true
         let paragraph = NSMutableParagraphStyle()
         paragraph.tabStops = []
-        paragraph.defaultTabInterval = CGFloat(EditorSettings.shared.tabWidth) * (" " as NSString).size(withAttributes: [.font: EditorSettings.shared.font]).width
+        paragraph.defaultTabInterval = CGFloat(indent.tabWidth) * (" " as NSString).size(withAttributes: [.font: EditorSettings.shared.font]).width
         view.textStorage?.setAttributedString(NSAttributedString(string: textStorage.string, attributes: [
             .font: EditorSettings.shared.font, .foregroundColor: NSColor.black, .paragraphStyle: paragraph,
         ]))
@@ -434,24 +705,13 @@ final class Document: NSDocument {
         }
     }
 
-    private func applySaveCleanup() {
+    /// 删除行尾空白、补文末换行：.editorconfig 写了的以它为准，没写的按设置
+    private func cleanupReplacements(_ config: EditorConfigProperties, isMarkdown: Bool) -> [TextReplacement] {
         let settings = EditorSettings.shared
-        guard settings.trimsTrailingWhitespaceOnSave || settings.ensuresFinalNewlineOnSave else { return }
-        let replacements = SaveCleanup.replacements(in: textStorage.string as NSString,
-                                                    trimTrailingWhitespace: settings.trimsTrailingWhitespaceOnSave,
-                                                    ensureFinalNewline: settings.ensuresFinalNewlineOnSave,
-                                                    preserveMarkdownHardBreaks: syntax?.name == "Markdown")
-        guard !replacements.isEmpty else { return }
-        // 通过编辑器修改：可撤销，多光标、折叠等跟着调整
-        if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
-            textView.replace(ranges: replacements.map(\.range), with: replacements.map(\.string), actionName: String(localized: "Clean Up Before Saving"))
-        } else {
-            textStorage.beginEditing()
-            for replacement in replacements.reversed() {
-                textStorage.replaceCharacters(in: replacement.range, with: replacement.string)
-            }
-            textStorage.endEditing()
-        }
+        return SaveCleanup.replacements(in: textStorage.string as NSString,
+                                        trimTrailingWhitespace: config.trimTrailingWhitespace ?? settings.trimsTrailingWhitespaceOnSave,
+                                        ensureFinalNewline: config.insertFinalNewline ?? settings.ensuresFinalNewlineOnSave,
+                                        preserveMarkdownHardBreaks: isMarkdown)
     }
 
     override func data(ofType typeName: String) throws -> Data {
@@ -492,7 +752,12 @@ final class Document: NSDocument {
         mixedLineEndings = LineEnding.mixedCounts(in: string)
         let normalized = string.normalizingLineEndings()
         textStorage.replaceCharacters(in: NSRange(location: 0, length: textStorage.length), with: normalized)
+        undeterminedLineEnding = LineEnding.detect(in: string) == nil ? textGeneration : nil
+        undeterminedEncoding = string.isEmpty && encoding == .utf8 ? textGeneration : nil
+        emptyFileEncoding = encoding
+        indentStyleCache = nil
         detectSyntax()
+        refreshConventions()
         NotificationCenter.default.post(name: .documentDidReloadText, object: self)
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
     }
@@ -537,6 +802,7 @@ final class Document: NSDocument {
         undoManager?.registerUndo(withTarget: self) { $0.setLineEnding(old) }
         undoManager?.setActionName(String(localized: "Change Line Endings"))
         lineEnding = newValue
+        undeterminedLineEnding = nil
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
     }
 
@@ -547,6 +813,7 @@ final class Document: NSDocument {
         undoManager?.registerUndo(withTarget: self) { $0.setFileEncoding(old) }
         undoManager?.setActionName(String(localized: "Change Encoding"))
         fileEncoding = newValue
+        undeterminedEncoding = nil
         NotificationCenter.default.post(name: .documentFormatDidChange, object: self)
     }
 

@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        (NSDocumentController.shared as? DocumentController)?.flushFormatting()
         ProjectWindowController.saveAllSessions()
         SettingsSyncController.shared.syncBeforeTerminate()
     }

@@ -9,6 +9,10 @@ extension EditorViewController {
             let reload = NSButton(title: String(localized: "Discard Changes and Reload"), target: self, action: #selector(reloadFromDiskFromNotice(_:)))
             noticeBar.show(message, style: .warning, actions: [reload])
             noticeBar.onClose = { [weak self] in self?.dismissNotice(.changedOnDisk) }
+        } else if let problem = document.formattingProblem {
+            // 命令的报错可能有很多行：提示条里放第一行，其余在工具提示里
+            noticeBar.show(problem.split(whereSeparator: \.isNewline).first.map(String.init) ?? problem, style: .warning, actions: [], toolTip: problem)
+            noticeBar.onClose = { [weak self] in self?.document.formattingProblem = nil }
         } else if document.fileURL != nil, document.encodingConfidence != .certain, !dismissedNotices.contains(.encoding) {
             let name = document.fileEncoding.name
             let doubtful = document.encodingConfidence == .doubtful
@@ -23,7 +27,7 @@ extension EditorViewController {
             noticeBar.onClose = { [weak self] in self?.dismissNotice(.encoding) }
         } else if let mixed = document.mixedLineEndings, !dismissedNotices.contains(.lineEndings) {
             let counts = LineEnding.allCases.compactMap { ending in mixed[ending].map { "\(ending.label) \($0)" } }.joined(separator: ", ")
-            let target = document.lineEnding.label
+            let target = document.lineEndingOnSave.label
             let message = String(localized: "Mixed line endings (\(counts)). Saving uses \(target) throughout.")
             let button = NSButton(title: String(localized: "Unify to \(target) and Save"), target: self, action: #selector(unifyLineEndingsFromNotice(_:)))
             noticeBar.show(message, style: .info, actions: [button])

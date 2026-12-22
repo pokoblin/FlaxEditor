@@ -38,7 +38,7 @@ final class EditorTextView: NSTextView {
     /// 单词补全
     weak var completion: CompletionController?
 
-    var tabWidth: Int { EditorSettings.shared.tabWidth }
+    var tabWidth: Int { textSource?.tabWidth ?? EditorSettings.shared.tabWidth }
 
     /// 代码折叠（由编辑器控制器创建，同时是 layoutManager 的代理）
     var folding: FoldingController?
@@ -709,7 +709,7 @@ final class EditorTextView: NSTextView {
             for index in lineStart..<caret {
                 column = text.character(at: index) == 0x09 ? (column / tabWidth + 1) * tabWidth : column + 1
             }
-            insertText(String(repeating: " ", count: tabWidth - column % tabWidth), replacementRange: selectedRange())
+            insertText(String(repeating: " ", count: unit.count - column % unit.count), replacementRange: selectedRange())
             return
         }
         super.insertTab(sender)
@@ -1112,6 +1112,8 @@ protocol EditorTextSource: AnyObject {
     func insertImages(from pasteboard: NSPasteboard)
     /// 文档的缩进单位（制表符或若干空格）
     var indentUnit: String { get }
+    /// 制表符显示的列数
+    var tabWidth: Int { get }
     /// 光标前同一行的文本以某个片段前缀结尾时返回该片段
     func snippet(matchingTextBefore text: String) -> Snippet?
     /// 片段变量（不含 SELECTION）
