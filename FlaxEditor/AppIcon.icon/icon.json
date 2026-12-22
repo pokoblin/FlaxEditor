@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.22745,0.23922,0.27451,1.00000",
-          "srgb:0.07059,0.07451,0.09412,1.00000"
+          "srgb:0.24706,0.86667,0.65098,1.00000",
+          "srgb:0.05490,0.60392,0.45490,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.16471,0.17255,0.20000,1.00000",
-          "srgb:0.04314,0.04706,0.05882,1.00000"
+          "srgb:0.12157,0.62353,0.47059,1.00000",
+          "srgb:0.02745,0.35294,0.26667,1.00000"
         ],
         "orientation": {
           "start": {
@@ -42,27 +42,9 @@
     {
       "layers": [
         {
-          "glass": true,
-          "image-name": "braces.png",
-          "name": "braces",
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.76471,0.78431,0.82353,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ],
-          "opacity-specializations": [
-            {
-              "value": 0.6
-            }
-          ]
+          "glass": false,
+          "image-name": "pencil.png",
+          "name": "pencil"
         }
       ],
       "shadow": {
@@ -70,38 +52,30 @@
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.6
+        "enabled": false,
+        "value": 0.5
       }
     },
     {
       "layers": [
         {
-          "glass": true,
-          "image-name": "caret.png",
-          "name": "caret",
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.17255,0.79608,0.56471,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "extended-gray:1.00000,1.00000"
-              }
-            }
-          ]
+          "glass": false,
+          "image-name": "current-line.png",
+          "name": "current-line"
+        },
+        {
+          "glass": false,
+          "image-name": "lines.png",
+          "name": "lines"
         }
       ],
       "shadow": {
-        "kind": "layer-color",
+        "kind": "none",
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.2
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
