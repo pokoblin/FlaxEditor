@@ -24,7 +24,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 - **Fenêtre Rechercher et remplacer** : expressions régulières avec groupes nommés et changement de casse, dans tous les documents ouverts, résultats regroupés par fichier.
 - **Outils de traitement par lot** : Remplacement multiple, opérations sur les lignes et transformations de texte.
 - **Quittez à tout moment.** ⌘Q ne demande jamais d’enregistrer ; au lancement suivant, chaque fenêtre, onglet et modification non enregistrée est restauré.
-- **16 thèmes**, thèmes JSON personnalisés et une interface en 11 langues.
+- **20 thèmes**, thèmes JSON personnalisés et une interface en 11 langues.
 
 ## Fonctionnalités
 
@@ -107,7 +107,7 @@ FlaxEditor est un éditeur petit et rapide pour le code et le texte brut. Il ouv
 
 ### Apparence et réglages
 
-- 16 thèmes intégrés (One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), thèmes JSON personnalisés, et des thèmes clair et sombre distincts qui suivent le système
+- 20 thèmes intégrés (Flax Graphite, Flax Bloom, One Dark, Dracula, Monokai, Nord, Tokyo Night, Gruvbox, Catppuccin, Solarized, GitHub…), thèmes JSON personnalisés, et des thèmes clair et sombre distincts qui suivent le système
 - Numéros de ligne avec marqueurs optionnels des modifications Git (lignes ajoutées, modifiées et supprimées depuis le dernier commit), mise en évidence de la ligne courante, caractères invisibles, guides d’indentation, graisse de la police et hauteur de ligne réglables
 - Chaque changement dans les Réglages s’applique immédiatement ; réassignez n’importe quelle commande de menu ; exportez, importez ou réinitialisez tous les réglages
 - Synchronisation facultative via iCloud Drive : réglages, raccourcis et thèmes, syntaxes et extraits personnalisés vous suivent sur vos autres Mac, et les nouveaux documents fermés sans enregistrer vont dans **iCloud Drive › FlaxEditor › Drafts** au lieu d’être perdus (**Réglages › Général › iCloud Drive**)

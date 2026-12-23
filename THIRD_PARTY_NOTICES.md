@@ -58,6 +58,7 @@ Copyright of each palette belongs to its original authors.
 | Catppuccin Mocha / Latte | Catppuccin | MIT |
 | Solarized Dark / Light | Solarized by Ethan Schoonover | MIT |
 | GitHub Dark / Light | GitHub Primer Primitives, github-vscode-theme | MIT |
+| Flax Graphite Dark / Light, Flax Bloom Dark / Light | FlaxEditor's own values | — |
 | Classic Light | FlaxEditor's own values (in the style of classic IDE light themes) | — |
 
 The MIT and BSD 3-Clause licenses permit use, copying, modification and distribution provided the copyright and permission notices

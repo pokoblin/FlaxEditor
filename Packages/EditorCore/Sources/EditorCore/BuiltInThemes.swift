@@ -4,7 +4,9 @@ import Foundation
 public enum BuiltInThemes {
     /// 显示顺序：深色在前，浅色在后；文件名即主题标识
     public static let order = [
+        "flax-graphite-dark", "flax-bloom-dark",
         "one-dark", "dracula", "monokai", "nord", "tokyo-night", "gruvbox-dark", "catppuccin-mocha", "solarized-dark", "github-dark",
+        "flax-graphite-light", "flax-bloom-light",
         "github-light", "solarized-light", "one-light", "catppuccin-latte", "classic-light",
     ]
 

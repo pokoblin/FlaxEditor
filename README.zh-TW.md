@@ -24,7 +24,7 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 - **尋找與取代視窗**：正規表示式支援具名群組和大小寫轉換，可在所有開啟的文件中尋找，結果依檔案分組。
 - **批次文字工具**：多重取代、行操作和文字轉換。
 - **隨時結束。** ⌘Q 從不詢問是否儲存，下次啟動時還原所有視窗、標籤頁和未儲存的變更。
-- **16 套主題**，支援自訂 JSON 主題，介面支援 11 種語言。
+- **20 套主題**，支援自訂 JSON 主題，介面支援 11 種語言。
 
 ## 功能
 
@@ -107,7 +107,7 @@ FlaxEditor 是一款小巧、快速的程式碼與純文字編輯器。它可以
 
 ### 外觀與設定
 
-- 16 套內建主題（One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox、Catppuccin、Solarized、GitHub⋯）、自訂 JSON 主題，可分別指定跟隨系統的淺色和深色主題
+- 20 套內建主題（Flax Graphite、Flax Bloom、One Dark、Dracula、Monokai、Nord、Tokyo Night、Gruvbox、Catppuccin、Solarized、GitHub⋯）、自訂 JSON 主題，可分別指定跟隨系統的淺色和深色主題
 - 行號（可選顯示 Git 變更標記：上次提交以來新增、修改、刪除的行）、突顯目前行、隱藏字元、縮排參考線、可調整字重和行高
 - 設定中的變更立即生效；任何選單指令都能改快速鍵；可匯出、匯入或重置全部設定
 - 可選的 iCloud 雲碟同步：設定、快速鍵和自訂主題、語法、片段在你的多台 Mac 間同步；沒儲存過的新文件關閉時存進 **iCloud 雲碟 › FlaxEditor › Drafts**，不會遺失（**設定 › 一般 › iCloud Drive**）
