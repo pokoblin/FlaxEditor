@@ -216,6 +216,10 @@ enum SettingsTransfer {
         if archive.preferences[EditorSettings.Key.theme] == nil, let theme = archive.theme {
             defaults.set(theme, forKey: EditorSettings.Key.theme)
         }
+        // 旧归档只写了主题、没写是否跟随系统：照它的主题显示，不被「跟随系统」的默认值盖住
+        if archive.preferences[Key.theme] != nil || archive.theme != nil, archive.preferences[Key.followsSystemAppearance] == nil {
+            defaults.set(false, forKey: Key.followsSystemAppearance)
+        }
         if importsFormatting, let formatting = archive.formatting {
             let commands = (defaults.dictionary(forKey: Key.formatCommands) as? [String: String] ?? [:]).merging(formatting.commands) { $1 }
             defaults.set(commands, forKey: Key.formatCommands)
@@ -257,6 +261,7 @@ enum SettingsTransfer {
     static func resetToDefaults() {
         let defaults = UserDefaults.standard
         for key in Array(schema.keys) + [Key.formatsOnSave, Key.formatCommands] { defaults.removeObject(forKey: key) }
+        EditorSettings.shared.useThemeDefaults(.flaxBloom)
         SyntaxStore.shared.reload()
         ShortcutManager.shared.resetAll()
         EditorSettings.shared.reloadFromDefaults()

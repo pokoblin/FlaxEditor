@@ -61,6 +61,16 @@ final class ThemesAndFontsTests: XCTestCase {
         }
     }
 
+    func testThemeDefaults() throws {
+        XCTAssertEqual(ThemeDefaults.resolve(stored: nil, hasPreviousUse: false), .flaxBloom, "第一次使用")
+        XCTAssertEqual(ThemeDefaults.resolve(stored: nil, hasPreviousUse: true), .classic, "从旧版本升级")
+        XCTAssertEqual(ThemeDefaults.resolve(stored: "flaxBloom", hasPreviousUse: true), .flaxBloom, "第二次启动不变")
+        XCTAssertEqual(ThemeDefaults.resolve(stored: "classic", hasPreviousUse: true), .classic)
+        let themes = Dictionary(uniqueKeysWithValues: BuiltInThemes.load().map { ($0.id, $0.file) })
+        XCTAssertEqual(try XCTUnwrap(themes[ThemeDefaults.flaxBloom.lightTheme]).appearance, "light")
+        XCTAssertEqual(try XCTUnwrap(themes[ThemeDefaults.flaxBloom.darkTheme]).appearance, "dark")
+    }
+
     func testFontWeight() {
         XCTAssertEqual(FontWeight.values, [100, 200, 300, 400, 500, 600, 700, 800, 900])
         XCTAssertEqual(FontWeight.name(of: 400), "Regular")

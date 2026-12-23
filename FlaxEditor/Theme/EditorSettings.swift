@@ -92,9 +92,6 @@ final class EditorSettings {
             Key.continuesMarkdownLists: true,
             Key.trimsTrailingWhitespace: false,
             Key.ensuresFinalNewline: false,
-            Key.followsSystemAppearance: false,
-            Key.lightTheme: Theme.paper.name,
-            Key.darkTheme: Theme.night.name,
             Key.launchBehavior: LaunchBehavior.restoreWindows.rawValue,
             Key.closesWindowWithLastTab: false,
             Key.untitledCloseBehavior: UntitledCloseBehavior.ask.rawValue,
@@ -107,10 +104,25 @@ final class EditorSettings {
             Key.completionInStringsAndComments: false,
             Key.markdownLoadsRemoteImages: false,
         ])
+        // 要在写入任何偏好之前判断是不是第一次使用
+        let domain = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
+        useThemeDefaults(.resolve(stored: defaults.string(forKey: Key.themeDefaults), hasPreviousUse: !domain.isEmpty))
+    }
+
+    /// 记下并注册没选过主题时的主题设置
+    func useThemeDefaults(_ themeDefaults: ThemeDefaults) {
+        defaults.set(themeDefaults.rawValue, forKey: Key.themeDefaults)
+        defaults.register(defaults: [
+            Key.followsSystemAppearance: themeDefaults.followsSystemAppearance,
+            Key.lightTheme: themeDefaults.lightTheme,
+            Key.darkTheme: themeDefaults.darkTheme,
+        ])
     }
 
     enum Key {
         static let theme = "theme"
+        /// 用哪一套默认主题（ThemeDefaults），每台 Mac 自己记，不导出也不同步
+        static let themeDefaults = "themeDefaults"
         static let fontName = "fontName"
         static let fontSize = "fontSize"
         static let fontWeight = "fontWeight"
