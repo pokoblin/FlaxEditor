@@ -13,7 +13,7 @@ CASES="small.swift text-10mb.txt" benchmarks/run.sh
 
 A full run takes about 40 minutes, most of it CotEditor opening the 50 MB code file. Results are printed and saved to `benchmarks/results-<date>.txt`.
 
-`benchmarks/chart.py` draws the charts in the main README from the newest results file into `docs/benchmarks/` (light and dark versions).
+`benchmarks/chart.py` draws charts from the newest results file into `docs/benchmarks/` (light and dark versions).
 
 ## What it measures
 
