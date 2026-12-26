@@ -6,7 +6,7 @@
 
 <p align="center">
   小巧、快速的 macOS 原生文本编辑器。<br>
-  笔记、Markdown、纯文本和代码，每个命令都触手可及。
+  专为笔记、Markdown 和纯文本打造，每个命令都触手可及。
 </p>
 
 <p align="center">

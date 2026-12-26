@@ -6,7 +6,7 @@
 
 <p align="center">
   Ein kleiner, schneller, nativer Texteditor für macOS.<br>
-  Notizen, Markdown, reiner Text und Code, und jeder Befehl nur einen Tastendruck entfernt.
+  Gemacht für Notizen, Markdown und reinen Text, und jeder Befehl nur einen Tastendruck entfernt.
 </p>
 
 <p align="center">

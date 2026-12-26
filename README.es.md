@@ -6,7 +6,7 @@
 
 <p align="center">
   Un editor de texto nativo para macOS, pequeño y rápido.<br>
-  Notas, Markdown, texto sin formato y código, con cada comando a una tecla de distancia.
+  Hecho para notas, Markdown y texto sin formato, con cada comando a una tecla de distancia.
 </p>
 
 <p align="center">

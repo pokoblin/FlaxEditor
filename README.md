@@ -6,7 +6,7 @@
 
 <p align="center">
   A small, fast, native text editor for macOS.<br>
-  Notes, Markdown, plain text and code, with every command a keystroke away.
+  Made for notes, Markdown and plain text, with every command a keystroke away.
 </p>
 
 <p align="center">

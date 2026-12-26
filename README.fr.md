@@ -6,7 +6,7 @@
 
 <p align="center">
   Un éditeur de texte natif pour macOS, petit et rapide.<br>
-  Notes, Markdown, texte brut et code, avec chaque commande à portée de clavier.
+  Conçu pour les notes, le Markdown et le texte brut, avec chaque commande à portée de clavier.
 </p>
 
 <p align="center">
