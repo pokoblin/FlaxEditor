@@ -94,6 +94,7 @@ final class GitChangeViewController: NSViewController {
         }
         if kind != .added { append(base, sign: "−", color: theme.gitDeleted) }
         if kind != .deleted { append(current, sign: "+", color: theme.gitAdded) }
+        WideGlyphFontFixer.fix(text, in: NSRange(location: 0, length: text.length), font: font)
         textView.backgroundColor = theme.background
         textView.textStorage?.setAttributedString(text)
         textView.sizeToFit()

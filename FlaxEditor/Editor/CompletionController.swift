@@ -428,7 +428,9 @@ final class CompletionPopup: NSObject, NSTableViewDataSource, NSTableViewDelegat
 
         // 宽度按最长的一项估算
         let longest = matches.prefix(40).map { match -> CGFloat in
-            let text = (match.candidate.text as NSString).size(withAttributes: [.font: boldFont]).width
+            let title = NSMutableAttributedString(string: match.candidate.text, attributes: [.font: boldFont])
+            WideGlyphFontFixer.fix(title, in: NSRange(location: 0, length: title.length), font: self.font)
+            let text = title.size().width
             let detail = (match.candidate.detail ?? "").isEmpty ? 0 : ((match.candidate.detail ?? "") as NSString)
                 .size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)]).width + 16
             return text + min(detail, 160)
@@ -579,6 +581,7 @@ final class CompletionRowView: NSView {
             text.addAttributes([.font: boldFont, .foregroundColor: theme.keyword],
                                range: NSRange(location: utf16Offsets[index], length: characters[index].utf16.count))
         }
+        WideGlyphFontFixer.fix(text, in: NSRange(location: 0, length: text.length), font: font)
         label.attributedStringValue = text
         detail.stringValue = match.candidate.detail ?? ""
         detail.textColor = theme.comment
