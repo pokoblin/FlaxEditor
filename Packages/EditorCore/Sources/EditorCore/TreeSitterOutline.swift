@@ -39,7 +39,7 @@ extension TreeSitterGrammars {
         defer { outlineLock.unlock() }
         if let cached = outlineQueries[name] { return cached }
         var query: Query?
-        if let pointer = language(name),
+        if let pointer = languages?(name),
            let url = Bundle.module.url(forResource: "outline", withExtension: "scm", subdirectory: "TreeSitter/\(name)") {
             do {
                 query = try Query(language: Language(language: pointer), data: Data(contentsOf: url))

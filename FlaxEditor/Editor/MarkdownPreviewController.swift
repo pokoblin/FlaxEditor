@@ -12,6 +12,8 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
     var onScroll: ((_ line: Double, _ atTop: Bool, _ atBottom: Bool) -> Void)?
     /// 点击指向其他 Markdown 文件的链接
     var onOpenMarkdown: ((URL) -> Void)?
+    /// 点击 [[文件名]] 链接
+    var onOpenWikiLink: ((_ target: String, _ heading: String?) -> Void)?
     /// 内容更新完（可以同步滚动位置了）
     var onContentUpdate: (() -> Void)?
     /// 预览里的“导出为 PDF…”（右上角按钮、右键菜单）
@@ -263,6 +265,8 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
             } else {
                 Self.openLinkedFile(file)
             }
+        case WikiLink.scheme:
+            if let link = WikiLink.parse(url) { onOpenWikiLink?(link.target, link.heading) }
         case "http", "https", "mailto":
             NSWorkspace.shared.open(url)
         default:
@@ -272,7 +276,7 @@ final class MarkdownPreviewController: NSViewController, WKNavigationDelegate, W
 
     /// 预览里链接到的本地文件：文本（含脚本）在编辑器里打开，图片、PDF、音视频交给系统查看，
     /// 其余（App、.command、可执行文件等）只在 Finder 中显示。克隆来的仓库没有隔离标记，直接打开等于点一下就运行
-    private static func openLinkedFile(_ file: URL) {
+    static func openLinkedFile(_ file: URL) {
         let type = (try? file.resourceValues(forKeys: [.contentTypeKey]))?.contentType
         let viewable: [UTType] = [.image, .pdf, .audiovisualContent]
         if let type, type.conforms(to: .text) {

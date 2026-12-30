@@ -2,6 +2,7 @@
 """检查界面文字的翻译是否完整。
 
 - 源码（FlaxEditor/ 与 EditorCore）里的 String(localized:) 和 L(...) 键都在 Localizable.xcstrings 里
+- 快捷指令动作（AppIntents）的标题、说明、摘要和错误也一样，Siri 短语在 AppShortcuts/*.lproj 里
 - 每个键都有 LANGUAGES 里各语言的译文（英文为空的键译文也可以为空），且格式占位符（%@、%lld …）的个数和种类与英文一致
 - Swift 字符串字面量里不再有直接写死的中日韩文（注释不算）
 
@@ -14,6 +15,7 @@ CATALOG = os.path.join(ROOT, "FlaxEditor", "Localizable.xcstrings")
 LANGUAGES = ["ja", "zh-Hans", "zh-Hant", "ko", "fr", "de", "es", "it", "pt-BR", "ru"]
 SPEC = re.compile(r"%(?:(\d+)\$)?(lld|ld|d|@|lf|f|llu|lu|u)")
 CJK = re.compile(r"[぀-ヿ一-鿿가-힯]")
+INTENT_TEXT = r'(?:\btitle: LocalizedStringResource = |\btypeDisplayRepresentation: TypeDisplayRepresentation = |\bIntentDescription\(|@Parameter\(title: |\bSummary\(|\bshortTitle: |: return )"'
 # 语言选单里各语言用自己的写法，不翻译
 NATIVE_NAMES = {'"日本語"', '"简体中文"', '"繁體中文"', '"한국어"'}
 # 这些文件里的中日韩文是数据（如常用字表），不是界面文字
@@ -58,6 +60,7 @@ def literals(src):
 
 def key_pattern(body):
     """字面量内容 → 匹配字符串表键的正则（插值处可以是任意格式占位符）"""
+    body = re.sub(r"\\\(\\\.\$(\w+)\)", r"${\1}", body)  # 快捷指令摘要里的参数
     out, i, n = "", 0, len(body)
     while i < n:
         if body.startswith("\\(", i):
@@ -108,7 +111,10 @@ def main():
                 for lit in ([] if rel in DATA_FILES else literals(src)):
                     if CJK.search(lit) and lit not in NATIVE_NAMES:
                         problems.append(f"{rel}：写死的中日文 {lit[:60]}")
-                for match in re.finditer(r'(?:String\(localized:\s*|\bL\(\s*)"', src):
+                uses = list(re.finditer(r'(?:String\(localized:\s*|\bL\(\s*)"', src))
+                if "import AppIntents" in src:  # 快捷指令动作的文字（LocalizedStringResource 字面量）
+                    uses += re.finditer(INTENT_TEXT, src)
+                for match in uses:
                     start = match.end() - 1
                     lit = next((l for l in literals(src[start:start + 2000])), None)
                     if not lit or lit.startswith('"""'): continue
@@ -118,6 +124,16 @@ def main():
                     pattern = re.compile(key_pattern(body))
                     if not any(pattern.fullmatch(k) for k in strings):
                         problems.append(f"{rel}：字符串表里没有 {body!r}")
+
+    # Siri 短语：AppShortcuts.strings（部署目标低于 macOS 14，不能用字符串目录）
+    intents = open(os.path.join(ROOT, "FlaxEditor", "App", "ShortcutsIntents.swift"), encoding="utf-8").read()
+    phrases = {p.replace("\\(.applicationName)", "${applicationName}") for p in re.findall(r'phrases: \["([^"]*)"\]', intents)}
+    for lang in ["en"] + LANGUAGES:
+        path = os.path.join(ROOT, "FlaxEditor", "AppShortcuts", f"{lang}.lproj", "AppShortcuts.strings")
+        table = dict(re.findall(r'"([^"]*)" = "([^"]*)";', open(path, encoding="utf-8").read())) if os.path.exists(path) else {}
+        for phrase in phrases | set(table):
+            if phrase not in phrases or "${applicationName}" not in table.get(phrase, ""):
+                problems.append(f"{lang} 的 Siri 短语缺少、多余或没有应用名称：{phrase!r}")
 
     for p in problems: print(p)
     print(f"{len(strings)} 个键，{len(LANGUAGES)} 种翻译，{'发现 %d 个问题' % len(problems) if problems else '没有缺失'}")

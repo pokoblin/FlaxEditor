@@ -8,6 +8,8 @@ enum DiffSource {
     case savedVersion(Document)
     /// 系统为文档保存的旧版本（「版本历史」）
     case version(NSFileVersion, Document)
+    /// 每日快照（「版本历史」）
+    case snapshot(DailySnapshots.Snapshot, Document)
     /// 文档在 Git 上次提交里的内容
     case gitHead(String, Document)
 
@@ -19,6 +21,8 @@ enum DiffSource {
             return String(localized: "\(document.displayName ?? "") (Saved)")
         case .version(let version, _):
             return Self.versionDateFormatter.string(from: version.modificationDate ?? .distantPast)
+        case .snapshot(let snapshot, _):
+            return String(localized: "\(Self.versionDateFormatter.string(from: snapshot.modified)) (Daily Snapshot)")
         case .gitHead(_, let document):
             return String(localized: "\(document.displayName ?? "") (Last Commit)")
         }
@@ -35,7 +39,7 @@ enum DiffSource {
     var path: String? {
         switch self {
         case .file(let url): return url.path
-        case .document(let document), .savedVersion(let document), .version(_, let document), .gitHead(_, let document):
+        case .document(let document), .savedVersion(let document), .version(_, let document), .snapshot(_, let document), .gitHead(_, let document):
             return document.fileURL?.path
         }
     }
@@ -53,6 +57,8 @@ enum DiffSource {
             return Self.decode(url, as: document)
         case .version(let version, let document):
             return Self.decode(version.url, as: document)
+        case .snapshot(let snapshot, _):
+            return try? String(contentsOf: snapshot.url, encoding: .utf8)
         case .gitHead(let text, _):
             return text
         }
@@ -66,10 +72,19 @@ enum DiffSource {
         return decoded.normalizingLineEndings()
     }
 
+    /// 版本历史里一项旧版本的文件和时间（不是旧版本时为 nil）
+    var stored: (url: URL, date: Date)? {
+        switch self {
+        case .version(let version, _): return (version.url, version.modificationDate ?? .distantPast)
+        case .snapshot(let snapshot, _): return (snapshot.url, snapshot.modified)
+        default: return nil
+        }
+    }
+
     var document: Document? {
         switch self {
         case .file: return nil
-        case .document(let document), .savedVersion(let document), .version(_, let document), .gitHead(_, let document):
+        case .document(let document), .savedVersion(let document), .version(_, let document), .snapshot(_, let document), .gitHead(_, let document):
             return document
         }
     }
@@ -289,7 +304,7 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
         }
         previousButton.isEnabled = !hunks.isEmpty
         nextButton.isEnabled = !hunks.isEmpty
-        restoreButton.isEnabled = !hunks.isEmpty
+        restoreButton.isEnabled = !hunks.isEmpty && !EditorSettings.shared.isReadOnly
     }
 
     /// 编辑中的文档改动或保存后自动刷新
@@ -301,9 +316,14 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
                                                    name: .documentEditedDidChange, object: document)
         }
         if isHistory, let document = right.document {
+            NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)), name: .editorSettingsDidChange, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(documentSaved(_:)),
                                                    name: .documentEditedDidChange, object: document)
         }
+    }
+
+    @objc private func settingsDidChange(_ notification: Notification) {
+        restoreButton.isEnabled = !hunks.isEmpty && !EditorSettings.shared.isReadOnly
     }
 
     @objc private func documentSaved(_ notification: Notification) {
@@ -335,9 +355,11 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
             guard let currentDate, let date = version.modificationDate else { return true }
             return date < currentDate
         }
-        let sorted = others.sorted { ($0.modificationDate ?? .distantPast) > ($1.modificationDate ?? .distantPast) }
-        let selectedURL: URL? = { if case .version(let version, _) = left { return version.url }; return nil }()
-        versions = [.savedVersion(document)] + sorted.map { .version($0, document) }
+        let snapshots = url.map { SnapshotStore.shared.snapshots(of: $0) } ?? []
+        let sorted = (others.map { DiffSource.version($0, document) } + snapshots.map { DiffSource.snapshot($0, document) })
+            .sorted { ($0.stored?.date ?? .distantPast) > ($1.stored?.date ?? .distantPast) }
+        let selectedURL = left.stored?.url
+        versions = [.savedVersion(document)] + sorted
 
         // 用 NSMenuItem 添加：addItem(withTitle:) 会去掉同名的项（同一分钟里的两个版本）
         versionPopup.removeAllItems()
@@ -352,10 +374,7 @@ final class DiffWindowController: NSWindowController, NSWindowDelegate {
             none.isEnabled = false
             versionPopup.menu?.addItem(none)
         }
-        let index = versions.firstIndex { source in
-            if case .version(let version, _) = source { return version.url == selectedURL }
-            return selectedURL == nil
-        } ?? 0
+        let index = versions.firstIndex { $0.stored?.url == selectedURL } ?? 0
         versionPopup.selectItem(at: index)
         left = versions[index]
     }

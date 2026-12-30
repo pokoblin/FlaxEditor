@@ -150,6 +150,8 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Complete Word"), #selector(NSTextView.complete(_:)), "\u{1b}", [.option]))
         menu.addItem(item(String(localized: "Show Completions While Typing"), #selector(tv.toggleAutoCompletion(_:))))
+        menu.addItem(.separator())
+        menu.addItem(item(String(localized: "Read-Only"), #selector(AppDelegate.toggleReadOnly(_:)), "r", [.command, .shift]))
         return menu
     }
 
@@ -313,7 +315,31 @@ enum MainMenu {
         DynamicMenus.shared.menuNeedsUpdate(syntaxes)
         menu.addItem(submenuItem(syntaxes))
         menu.addItem(.separator())
+        menu.addItem(submenuItem(markdownFormatMenu(title: "Markdown", showsShortcuts: true)))
         menu.addItem(item(String(localized: "Format Markdown Tables"), #selector(EditorViewController.formatMarkdownTables(_:)), "t", [.command, .option]))
+        return menu
+    }
+
+    /// Markdown 格式命令：「格式 › Markdown」和右键菜单的「格式」共用（右键菜单里不显示快捷键）
+    static func markdownFormatMenu(title: String, showsShortcuts: Bool) -> NSMenu {
+        let vc = EditorViewController.self
+        let menu = NSMenu(title: title)
+        let inline = [(String(localized: "Bold"), "b"), (String(localized: "Italic"), "i"), (String(localized: "Strikethrough"), ""), (String(localized: "Inline Code"), "")]
+        for (tag, (name, key)) in inline.enumerated() {
+            let menuItem = item(name, #selector(vc.toggleMarkdownStyle(_:)), showsShortcuts ? key : "")
+            menuItem.tag = tag
+            menu.addItem(menuItem)
+        }
+        menu.addItem(item(String(localized: "Link"), #selector(vc.insertMarkdownLink(_:)), showsShortcuts ? "k" : ""))
+        menu.addItem(.separator())
+        let blocks = [String(localized: "Heading 1"), String(localized: "Heading 2"), String(localized: "Heading 3"), String(localized: "Body"),
+                      String(localized: "Bulleted List"), String(localized: "Numbered List"), String(localized: "Task List"), String(localized: "Block Quote")]
+        for (tag, name) in blocks.enumerated() {
+            if tag == 4 { menu.addItem(.separator()) }
+            let menuItem = item(name, #selector(vc.applyMarkdownBlockStyle(_:)))
+            menuItem.tag = tag
+            menu.addItem(menuItem)
+        }
         return menu
     }
 
@@ -373,6 +399,12 @@ enum MainMenu {
         DynamicMenus.shared.menuNeedsUpdate(themes)
         menu.addItem(submenuItem(themes))
         menu.addItem(.separator())
+        let writing = NSMenu(title: String(localized: "Focused Writing"))
+        writing.addItem(item(String(localized: "Write in Full Screen"), #selector(EditorViewController.toggleWritingMode(_:)), "f", [.command, .control, .shift]))
+        writing.addItem(.separator())
+        writing.addItem(item(String(localized: "Typewriter Scrolling"), #selector(AppDelegate.toggleTypewriterScrolling(_:))))
+        writing.addItem(item(String(localized: "Dim Other Paragraphs"), #selector(AppDelegate.toggleDimsOtherParagraphs(_:))))
+        menu.addItem(submenuItem(writing))
         menu.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         return menu
     }

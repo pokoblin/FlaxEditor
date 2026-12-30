@@ -213,12 +213,15 @@ final class OutlineViewController: NSViewController, NSTableViewDataSource, NSTa
     }
 }
 
-private final class OutlineCellView: NSTableCellView {
+final class OutlineCellView: NSTableCellView {
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
     private var indent: NSLayoutConstraint!
+    private let baseIndent: CGFloat
 
-    init(identifier: NSUserInterfaceItemIdentifier) {
+    init(identifier: NSUserInterfaceItemIdentifier, showsIcon: Bool = true) {
+        // 不显示图标时，文字要让开选中行圆角底色的边
+        baseIndent = showsIcon ? 4 : 16
         super.init(frame: .zero)
         self.identifier = identifier
         title.font = .systemFont(ofSize: 12)
@@ -228,12 +231,12 @@ private final class OutlineCellView: NSTableCellView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        indent = icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
+        indent = icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: baseIndent)
         NSLayoutConstraint.activate([
             indent,
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 14),
-            title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 4),
+            icon.widthAnchor.constraint(equalToConstant: showsIcon ? 14 : 0),
+            title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: showsIcon ? 4 : 0),
             title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -243,7 +246,7 @@ private final class OutlineCellView: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(_ item: OutlineItem, theme: Theme) {
-        indent.constant = 4 + CGFloat(min(item.level, 8)) * 12
+        indent.constant = baseIndent + CGFloat(min(item.level, 8)) * 12
         icon.image = OutlineStyle.image(for: item.kind)
         icon.contentTintColor = OutlineStyle.color(for: item.kind, theme: theme)
         title.stringValue = item.title

@@ -1,0 +1,4 @@
+"New document in ${applicationName}" = "Nuevo documento en ${applicationName}";
+"Open a file in ${applicationName}" = "Abrir un archivo en ${applicationName}";
+"Append text with ${applicationName}" = "Añadir texto con ${applicationName}";
+"Get text from ${applicationName}" = "Obtener texto de ${applicationName}";

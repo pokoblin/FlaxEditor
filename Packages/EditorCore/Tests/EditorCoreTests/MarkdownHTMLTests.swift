@@ -1,7 +1,10 @@
 import XCTest
 @testable import EditorCore
+import EditorGrammars
 
 final class MarkdownHTMLTests: XCTestCase {
+    override class func setUp() { EditorGrammars.enable() }
+
     private func render(_ source: String, highlighter: MarkdownHTMLRenderer.CodeHighlighter? = nil) -> MarkdownPreviewContent {
         MarkdownHTMLRenderer(highlighter: highlighter).render(source)
     }

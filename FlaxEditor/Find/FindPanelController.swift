@@ -665,13 +665,13 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     @objc private func replaceAndFindClicked(_ sender: Any?) { replace(thenFind: true) }
 
     private func replace(thenFind: Bool) {
-        guard let editor = targetEditor, !state.query.isEmpty else { return NSSound.beep() }
+        guard let editor = targetEditor, !state.query.isEmpty, !EditorSettings.shared.isReadOnly else { return NSSound.beep() }
         state.recordReplacement()
         if !editor.replaceCurrentMatch(thenFind: thenFind) { NSSound.beep() }
     }
 
     @objc private func replaceAllClicked(_ sender: Any?) {
-        guard !state.query.isEmpty else { return NSSound.beep() }
+        guard !EditorSettings.shared.isReadOnly, !state.query.isEmpty else { return NSSound.beep() }
         state.recordReplacement()
         if state.scope == .allDocuments {
             guard let regex = currentRegex() else { return NSSound.beep() }
@@ -798,7 +798,7 @@ final class FindPanelController: NSWindowController, NSWindowDelegate, NSTextVie
     private func replaceSelectedResult() {
         let row = outline.selectedRow
         guard let item = outline.item(atRow: row) as? ResultItem, let document = item.group.document,
-              let regex = currentRegex() else { return NSSound.beep() }
+              let regex = currentRegex(), !EditorSettings.shared.isReadOnly else { return NSSound.beep() }
         let text = document.textStorage.string as NSString
         let range = item.result.range
         guard NSMaxRange(range) <= text.length,

@@ -103,6 +103,10 @@ final class EditorSettings {
             Key.completionAcceptsReturn: true,
             Key.completionInStringsAndComments: false,
             Key.markdownLoadsRemoteImages: false,
+            Key.isReadOnly: false,
+            Key.typewriterScrolling: true,
+            Key.dimsOtherParagraphs: false,
+            Key.keepsDailySnapshots: false,
         ])
         // 要在写入任何偏好之前判断是不是第一次使用
         let domain = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
@@ -145,6 +149,11 @@ final class EditorSettings {
         static let showsInvisibles = "showsInvisibles"
         static let marksHiddenCharacters = "marksHiddenCharacters"
         static let showsIndentGuides = "showsIndentGuides"
+        /// 只读锁定：每台 Mac 自己的状态，不导出也不同步
+        static let isReadOnly = "isReadOnly"
+        static let typewriterScrolling = "typewriterScrolling"
+        static let dimsOtherParagraphs = "dimsOtherParagraphs"
+        static let keepsDailySnapshots = "keepsDailySnapshots"
         static let showsStickyScroll = "showsStickyScroll"
         static let reflowWidth = "reflowWidth"
         static let showsStatistics = "showsStatistics"
@@ -395,6 +404,30 @@ final class EditorSettings {
     }
 
     /// 滚动时在顶部固定当前所在的函数、类型、标题
+    /// 只读锁定：所有文档都不能编辑，退出后保留
+    var isReadOnly: Bool {
+        get { defaults.bool(forKey: Key.isReadOnly) }
+        set { defaults.set(newValue, forKey: Key.isReadOnly); notify() }
+    }
+
+    /// 专注写作：光标所在的行保持在屏幕中间
+    var typewriterScrolling: Bool {
+        get { defaults.bool(forKey: Key.typewriterScrolling) }
+        set { defaults.set(newValue, forKey: Key.typewriterScrolling); notify() }
+    }
+
+    /// 专注写作：淡化光标所在段落以外的文字
+    var dimsOtherParagraphs: Bool {
+        get { defaults.bool(forKey: Key.dimsOtherParagraphs) }
+        set { defaults.set(newValue, forKey: Key.dimsOtherParagraphs); notify() }
+    }
+
+    /// 每天留一份保存过的内容（只存本机）
+    var keepsDailySnapshots: Bool {
+        get { defaults.bool(forKey: Key.keepsDailySnapshots) }
+        set { defaults.set(newValue, forKey: Key.keepsDailySnapshots); notify() }
+    }
+
     var showsStickyScroll: Bool {
         get { defaults.bool(forKey: Key.showsStickyScroll) }
         set { defaults.set(newValue, forKey: Key.showsStickyScroll); notify() }

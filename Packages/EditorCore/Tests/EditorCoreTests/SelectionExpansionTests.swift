@@ -1,7 +1,10 @@
 import XCTest
 @testable import EditorCore
+import EditorGrammars
 
 final class SelectionExpansionTests: XCTestCase {
+    override class func setUp() { EditorGrammars.enable() }
+
     private func steps(_ text: String, from range: NSRange, syntax: TreeSitterHighlightSession? = nil, count: Int) -> [String] {
         let string = text as NSString
         var current = range

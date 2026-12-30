@@ -80,7 +80,7 @@ final class MarkdownPDFExporter: NSObject, WKNavigationDelegate {
             }
             var content = renderer.render(text)
             content.isFlat = true
-            let html = MarkdownPDFExport.html(body: content.bodyHTML, themeCSS: themeCSS, printCSS: printCSS,
+            let html = MarkdownPDFExport.html(body: WikiLink.removingLinks(fromHTML: content.bodyHTML), themeCSS: themeCSS, printCSS: printCSS,
                                               allowsRemoteImages: remoteImages)
             DispatchQueue.main.async { self?.load(html) }
         }

@@ -211,12 +211,17 @@ public enum TypingAssist {
 public enum SmartIndent {
     /// 回车：沿用当前行缩进；光标前匹配 increaseIndent（如以 { 或 : 结尾）时多缩进一级；
     /// 光标在一对空括号中间时展开成三行，光标落在中间缩进好的那一行。
-    /// continuesLists：Markdown 列表项里回车续上下一项（见 MarkdownList）
+    /// continuesLists：Markdown 列表项里回车续上下一项（见 MarkdownList）；breaksTableCells：表格单元格里回车插入 <br>
     public static func newline(in string: NSString, at selections: [TextSelection], rules: EditingRules?, indentUnit: String,
-                               continuesLists: Bool = false) -> MultiCursor.Edit {
+                               continuesLists: Bool = false, breaksTableCells: Bool = false) -> MultiCursor.Edit {
         var following: [Replacement] = []
         let pieces = selections.map { selection -> MultiCursor.Piece in
             var range = selection.range
+            if breaksTableCells, MarkdownTable.isInsideCell(string, at: range.location),
+               NSMaxRange(range) <= MultiCursor.lineContentEnd(string, containing: range.location) {
+                let text = MarkdownTable.cellLineBreak
+                return MultiCursor.Piece(range: range, string: text, selection: NSRange(location: (text as NSString).length, length: 0))
+            }
             if continuesLists, let list = MarkdownList.newline(in: string, at: range) {
                 // 后面的序号只在单光标时跟着改，多光标时各处的改动会互相重叠
                 if selections.count == 1 { following = list.following }

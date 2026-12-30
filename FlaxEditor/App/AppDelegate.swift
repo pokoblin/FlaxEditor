@@ -99,6 +99,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.showsStickyScroll.toggle()
     }
 
+    @objc func toggleReadOnly(_ sender: Any?) {
+        settings.isReadOnly.toggle()
+    }
+
+    @objc func toggleTypewriterScrolling(_ sender: Any?) {
+        settings.typewriterScrolling.toggle()
+    }
+
+    @objc func toggleDimsOtherParagraphs(_ sender: Any?) {
+        settings.dimsOtherParagraphs.toggle()
+    }
+
     @objc func toggleStatistics(_ sender: Any?) {
         settings.showsStatistics.toggle()
     }
@@ -284,6 +296,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             menuItem.state = settings.showsIndentGuides ? .on : .off
         case #selector(toggleStickyScroll(_:)):
             menuItem.state = settings.showsStickyScroll ? .on : .off
+        case #selector(toggleReadOnly(_:)):
+            menuItem.state = settings.isReadOnly ? .on : .off
+        case #selector(toggleTypewriterScrolling(_:)):
+            menuItem.state = settings.typewriterScrolling ? .on : .off
+        case #selector(toggleDimsOtherParagraphs(_:)):
+            menuItem.state = settings.dimsOtherParagraphs ? .on : .off
         case #selector(toggleStatistics(_:)):
             menuItem.state = settings.showsStatistics ? .on : .off
         case #selector(toggleSelectionInstances(_:)):

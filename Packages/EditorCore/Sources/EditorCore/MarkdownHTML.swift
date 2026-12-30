@@ -373,7 +373,7 @@ private struct HTMLWriter {
     private mutating func inline(_ markup: Markup) {
         switch markup {
         case let text as Markdown.Text:
-            out += linkDepth > 0 ? HTMLEscaping.text(text.string) : Self.autolinked(text.string)
+            out += linkDepth > 0 ? HTMLEscaping.text(text.string) : Self.linked(text.string)
         case let emphasis as Emphasis:
             out += "<em>"; inlines(emphasis); out += "</em>"
         case let strong as Strong:
@@ -407,6 +407,20 @@ private struct HTMLWriter {
         default:
             inlines(markup)
         }
+    }
+
+    /// [[文件名]] 链接，其余部分识别裸链接
+    static func linked(_ string: String) -> String {
+        guard string.contains("[[") else { return autolinked(string) }
+        let text = string as NSString
+        var out = "", position = 0
+        for match in WikiLink.pattern.matches(in: string, range: NSRange(location: 0, length: text.length)) {
+            guard let link = WikiLink(match, in: text) else { continue }
+            out += autolinked(text.substring(with: NSRange(location: position, length: match.range.location - position)))
+            out += "<a href=\"\(HTMLEscaping.attribute(link.url))\">\(HTMLEscaping.text(link.title))</a>"
+            position = NSMaxRange(match.range)
+        }
+        return out + autolinked(text.substring(from: position))
     }
 
     private static let autolinkPattern = try! NSRegularExpression(
@@ -453,6 +467,12 @@ public enum CodeBlockHighlighting {
             }
         }
         return definition?.tokenize(code)
+    }
+
+    /// 只用正则语法定义上色（快速查看扩展用，它不带 tree-sitter 语法）
+    public static func regexTokens(code: String, language: String) -> [SyntaxToken]? {
+        let name = language.trimmingCharacters(in: .whitespaces).lowercased()
+        return name.isEmpty ? nil : definition(for: name)?.tokenize(code)
     }
 
     /// 语言标记 → 语法定义：名称 → 扩展名 → tree-sitter 别名（js → JavaScript）

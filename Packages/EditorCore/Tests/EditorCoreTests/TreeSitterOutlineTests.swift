@@ -1,7 +1,10 @@
 import XCTest
 @testable import EditorCore
+import EditorGrammars
 
 final class TreeSitterOutlineTests: XCTestCase {
+    override class func setUp() { EditorGrammars.enable() }
+
     private func structure(_ grammar: String, _ source: String) -> TreeSitterStructure {
         let session = TreeSitterHighlightSession(grammar: grammar)!
         session.replace(with: source as NSString)

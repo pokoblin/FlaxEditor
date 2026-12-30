@@ -5,6 +5,10 @@ import EditorCore
 final class StatusBarView: ChromeView {
     static let height: CGFloat = 22
 
+    /// 只读锁定时出现，点击解锁
+    let readOnlyButton = NSButton()
+    /// 大纲环（没有标题的文档隐藏）
+    let outlineRing = OutlineRingView()
     let positionLabel = NSTextField(labelWithString: "")
     /// 字数统计（点击切换字符 / 单词 / 行 / 字节）
     let statisticsButton = NSButton(title: "", target: nil, action: nil)
@@ -98,7 +102,14 @@ final class StatusBarView: ChromeView {
         branchSeparator.isHidden = true
         applyColors()
 
-        let stack = NSStackView(views: [positionLabel, spacer, branchView, branchSeparator, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, editorConfigButton, editorConfigSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
+        readOnlyButton.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: String(localized: "Read-Only"))?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        readOnlyButton.isBordered = false
+        readOnlyButton.toolTip = String(localized: "Read-Only: click to allow editing")
+        readOnlyButton.setContentHuggingPriority(.required, for: .horizontal)
+        readOnlyButton.isHidden = true
+
+        let stack = NSStackView(views: [readOnlyButton, outlineRing, positionLabel, spacer, branchView, branchSeparator, statisticsButton, statisticsSeparator, previewModeControl, previewModeSeparator, editorConfigButton, editorConfigSeparator, syntaxPopup, separator(), lineEndingPopup, separator(), encodingPopup])
         stack.detachesHiddenViews = true
         stack.orientation = .horizontal
         stack.spacing = 6
@@ -140,6 +151,7 @@ final class StatusBarView: ChromeView {
         branchLabel.textColor = chrome.secondaryText
         branchIcon.contentTintColor = chrome.secondaryText
         statisticsButton.contentTintColor = chrome.secondaryText
+        readOnlyButton.contentTintColor = chrome.accent
         if !statisticsButton.attributedTitle.string.isEmpty { setStatistics(statisticsButton.attributedTitle.string) }
         if !editorConfigButton.attributedTitle.string.isEmpty { setTitle(editorConfigButton.attributedTitle.string, of: editorConfigButton) }
         previewModeControl.selectedSegmentBezelColor = chrome.accent.withAlphaComponent(0.35)

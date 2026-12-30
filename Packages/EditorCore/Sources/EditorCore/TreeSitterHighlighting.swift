@@ -1,23 +1,6 @@
 import Foundation
 import SwiftTreeSitter
 import SwiftTreeSitterLayer
-import TreeSitterBash
-import TreeSitterC
-import TreeSitterCPP
-import TreeSitterCSS
-import TreeSitterGo
-import TreeSitterHTML
-import TreeSitterJavaScript
-import TreeSitterJSON
-import TreeSitterMarkdown
-import TreeSitterMarkdownInline
-import TreeSitterPython
-import TreeSitterRust
-import TreeSitterScala
-import TreeSitterSwift
-import TreeSitterTSX
-import TreeSitterTypeScript
-import TreeSitterYAML
 
 /// 内置的 tree-sitter 语法与高亮查询。
 ///
@@ -36,27 +19,13 @@ public enum TreeSitterGrammars {
          "scala": "Scala"][name] ?? name
     }
 
-    static func language(_ name: String) -> OpaquePointer? {
-        switch name {
-        case "swift": return tree_sitter_swift()
-        case "python": return tree_sitter_python()
-        case "javascript": return tree_sitter_javascript()
-        case "typescript": return tree_sitter_typescript()
-        case "tsx": return tree_sitter_tsx()
-        case "json": return tree_sitter_json()
-        case "go": return tree_sitter_go()
-        case "rust": return tree_sitter_rust()
-        case "c": return tree_sitter_c()
-        case "cpp": return tree_sitter_cpp()
-        case "bash": return tree_sitter_bash()
-        case "markdown": return tree_sitter_markdown()
-        case "markdown_inline": return tree_sitter_markdown_inline()
-        case "html": return tree_sitter_html()
-        case "css": return tree_sitter_css()
-        case "yaml": return tree_sitter_yaml()
-        case "scala": return tree_sitter_scala()
-        default: return nil
-        }
+    static var languages: ((String) -> OpaquePointer?)?
+
+    /// 启用语法（EditorGrammars 提供语法表）；没启用时一律退回正则语法定义
+    public static func enable(_ languages: @escaping (String) -> OpaquePointer?) {
+        lock.lock()
+        defer { lock.unlock() }
+        self.languages = languages
     }
 
     /// 注入（如 Markdown 代码块的语言标记、HTML 的 script/style）用的名称 → 语法名
@@ -84,7 +53,7 @@ public enum TreeSitterGrammars {
         lock.lock()
         defer { lock.unlock() }
         if let cached = cache[name] { return cached }
-        guard failures[name] == nil, let pointer = language(name) else { return nil }
+        guard failures[name] == nil, let pointer = languages?(name) else { return nil }
         let language = Language(language: pointer)
         var queries: [Query.Definition: Query] = [:]
         do {

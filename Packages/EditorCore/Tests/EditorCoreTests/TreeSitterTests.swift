@@ -1,8 +1,11 @@
 import XCTest
 import SwiftTreeSitter
 @testable import EditorCore
+import EditorGrammars
 
 final class TreeSitterTests: XCTestCase {
+    override class func setUp() { EditorGrammars.enable() }
+
     // MARK: 编辑换算
 
     func testPointCountsUTF16AndNewlines() {

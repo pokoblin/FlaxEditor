@@ -1,0 +1,4 @@
+"New document in ${applicationName}" = "${applicationName}で新規書類";
+"Open a file in ${applicationName}" = "${applicationName}でファイルを開く";
+"Append text with ${applicationName}" = "${applicationName}でテキストを追加";
+"Get text from ${applicationName}" = "${applicationName}からテキストを取得";

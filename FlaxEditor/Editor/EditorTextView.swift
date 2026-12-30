@@ -58,6 +58,33 @@ final class EditorTextView: NSTextView {
 
     // MARK: - 选区
 
+    /// Esc 没有别的用处时执行（专注写作里退出）
+    var onCancel: (() -> Void)?
+
+    /// 专注写作里光标所在的段落：以外的文字盖一层背景色淡化；nil 时不淡化
+    var focusedRange: NSRange? {
+        didSet { if focusedRange != oldValue { needsDisplay = true } }
+    }
+
+    private func drawFocusDimming(in rect: NSRect) {
+        guard let focusedRange, let layoutManager, let textContainer else { return }
+        let length = (string as NSString).length
+        let range = NSIntersectionRange(focusedRange, NSRange(location: 0, length: length))
+        var focused: NSRect
+        if range.length > 0 {
+            focused = layoutManager.boundingRect(forGlyphRange: layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: textContainer)
+            focused.origin.y += textContainerOrigin.y
+        } else {
+            guard let caret = lineFragmentRect(at: min(focusedRange.location, length)) else { return }
+            focused = caret
+        }
+        backgroundColor.withAlphaComponent(0.68).setFill()
+        let above = NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: max(0, min(rect.maxY, focused.minY) - rect.minY))
+        let top = max(rect.minY, focused.maxY)
+        let below = NSRect(x: rect.minX, y: top, width: rect.width, height: max(0, rect.maxY - top))
+        for part in [above, below] where part.height > 0 { part.fill(using: .sourceOver) }
+    }
+
     /// 当前全部选区：多光标时是各光标，否则是原生选区
     var cursorSelections: [TextSelection] {
         if let multiSelections { return multiSelections }
@@ -391,6 +418,7 @@ final class EditorTextView: NSTextView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawFocusDimming(in: dirtyRect)
         guard let multiSelections, caretsVisible, window?.isKeyWindow == true, window?.firstResponder === self else { return }
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: bounds).addClip()
@@ -539,7 +567,8 @@ final class EditorTextView: NSTextView {
         let rules = EditorSettings.shared.smartIndent ? textSource?.editingRules : nil
         let edit = SmartIndent.newline(in: storage.string as NSString, at: cursorSelections, rules: rules,
                                        indentUnit: textSource?.indentUnit ?? "\t",
-                                       continuesLists: textSource?.isMarkdown == true && EditorSettings.shared.continuesMarkdownLists)
+                                       continuesLists: textSource?.isMarkdown == true && EditorSettings.shared.continuesMarkdownLists,
+                                       breaksTableCells: textSource?.isMarkdown == true)
         perform(edit, actionName: String(localized: "Typing"))
     }
 
@@ -733,6 +762,7 @@ final class EditorTextView: NSTextView {
             collapseToSingleCursor()
             return
         }
+        if let onCancel { return onCancel() }
         super.cancelOperation(sender)
     }
 
@@ -792,8 +822,17 @@ final class EditorTextView: NSTextView {
             textSource?.insertImages(from: .general)
             return
         }
-        guard let multiSelections, let pasted = NSPasteboard.general.string(forType: .string) else { return super.paste(sender) }
+        guard let pasted = NSPasteboard.general.string(forType: .string) else { return super.paste(sender) }
         let text = pasted.normalizingLineEndings()
+        guard let multiSelections else {
+            // 行里已经写好列表、标题、引用符号时，不重复粘贴内容开头的那个
+            if isEditable, !hasMarkedText(), textSource?.isMarkdown == true,
+               let piece = MarkdownPaste.piece(for: text, in: string as NSString, at: selectedRange()),
+               let edit = MultiCursor.makeEdit(pieces: [piece]) {
+                return perform(edit, actionName: String(localized: "Paste"))
+            }
+            return super.paste(sender)
+        }
         var lines = text.components(separatedBy: "\n")
         if lines.count > 1, lines.last == "" { lines.removeLast() }
         let pieces = lines.count == multiSelections.count ? lines : Array(repeating: text, count: multiSelections.count)
@@ -959,7 +998,28 @@ final class EditorTextView: NSTextView {
             return
         }
         snippetSession = nil
+        // ⌘ 点击 [[文件名]] 打开它
+        if flags.intersection([.command, .shift, .option, .control]) == .command, event.clickCount == 1,
+           textSource?.openWikiLink(at: characterIndexForInsertion(at: point)) == true { return }
         super.mouseDown(with: event)
+    }
+
+    // MARK: 右键菜单
+
+    private static let formatItemIdentifier = NSUserInterfaceItemIdentifier("FlaxMarkdownFormat")
+
+    /// Markdown 文档的右键菜单里加上「格式」
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        // 系统可能每次返回同一个菜单
+        if let menu, let old = menu.items.first(where: { $0.identifier == Self.formatItemIdentifier }) { menu.removeItem(old) }
+        guard let menu, isEditable, textSource?.isMarkdown == true else { return menu }
+        let item = NSMenuItem(title: String(localized: "Format"), action: nil, keyEquivalent: "")
+        item.identifier = Self.formatItemIdentifier
+        item.submenu = MainMenu.markdownFormatMenu(title: item.title, showsShortcuts: false)
+        let paste = menu.items.firstIndex { $0.action == #selector(paste(_:)) }
+        menu.insertItem(item, at: paste.map { $0 + 1 } ?? 0)
+        return menu
     }
 
     private func toggleCursor(at point: NSPoint) {
@@ -1106,6 +1166,8 @@ protocol EditorTextSource: AnyObject {
     /// 当前语言的配对与缩进规则（纯文本为 EditingRules.plainText）
     var editingRules: EditingRules { get }
     var isMarkdown: Bool { get }
+    /// 打开 location 处的 [[文件名]] 链接；那里不是链接时返回 false
+    func openWikiLink(at location: Int) -> Bool
     /// 剪贴板 / 拖放内容能否作为图片插入（只有 Markdown 文档能）
     func canInsertImages(from pasteboard: NSPasteboard) -> Bool
     /// 把图片存到文档旁边，并在当前光标处插入链接

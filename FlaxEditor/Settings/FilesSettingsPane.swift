@@ -30,6 +30,7 @@ final class FilesSettingsPane: SettingsPane, NSTableViewDataSource, NSTableViewD
                 checkbox(String(localized: "Ensure a final newline"), \.ensuresFinalNewlineOnSave),
                 label(String(localized: "Applied only on ⌘S and Save As; autosave doesn’t change the text"), secondary: true),
             ])),
+            (String(localized: "Version History"), checkbox(String(localized: "Keep a daily snapshot of each file on this Mac"), \.keepsDailySnapshots)),
             (String(localized: "Format Commands"), commandEditor()),
         ])
         setContent(grid, width: 588)

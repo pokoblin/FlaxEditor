@@ -1,0 +1,4 @@
+"New document in ${applicationName}" = "在${applicationName}中新建文稿";
+"Open a file in ${applicationName}" = "在${applicationName}中打开文件";
+"Append text with ${applicationName}" = "用${applicationName}追加文字";
+"Get text from ${applicationName}" = "从${applicationName}获取文字";

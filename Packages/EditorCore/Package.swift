@@ -27,6 +27,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     products: [
         .library(name: "EditorCore", targets: ["EditorCore"]),
+        .library(name: "EditorGrammars", targets: ["EditorGrammars"]),
     ],
     dependencies: [
         // 0.25.0 的提交；上游删掉了 0.25.0 这个 tag，按提交固定
@@ -40,11 +41,15 @@ let package = Package(
                 .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter"),
                 .product(name: "SwiftTreeSitterLayer", package: "SwiftTreeSitter"),
                 .product(name: "Markdown", package: "swift-markdown"),
-            ] + grammars.flatMap { grammar in
-                grammar.products.map { Target.Dependency.product(name: $0, package: packageName(grammar.url)) }
-            },
+            ],
             resources: [.copy("Syntaxes"), .copy("Snippets"), .copy("Themes"), .copy("TreeSitter")]
         ),
-        .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
+        .target(
+            name: "EditorGrammars",
+            dependencies: ["EditorCore"] + grammars.flatMap { grammar in
+                grammar.products.map { Target.Dependency.product(name: $0, package: packageName(grammar.url)) }
+            }
+        ),
+        .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore", "EditorGrammars"]),
     ]
 )

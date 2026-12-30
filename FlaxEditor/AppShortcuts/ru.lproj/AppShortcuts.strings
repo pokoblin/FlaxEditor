@@ -1,0 +1,4 @@
+"New document in ${applicationName}" = "Новый документ в ${applicationName}";
+"Open a file in ${applicationName}" = "Открыть файл в ${applicationName}";
+"Append text with ${applicationName}" = "Добавить текст с помощью ${applicationName}";
+"Get text from ${applicationName}" = "Получить текст из ${applicationName}";

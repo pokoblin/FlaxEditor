@@ -7,7 +7,7 @@ extension EditorViewController: NSSplitViewDelegate {
     var isMarkdown: Bool { document.syntax?.name == "Markdown" }
 
     /// 实际生效的模式（非 Markdown 文档总是仅编辑）
-    var effectivePreviewMode: MarkdownPreviewMode { isMarkdown ? previewMode : .editor }
+    var effectivePreviewMode: MarkdownPreviewMode { isMarkdown && !isWriting ? previewMode : .editor }
 
     // MARK: 菜单动作
 
@@ -34,12 +34,14 @@ extension EditorViewController: NSSplitViewDelegate {
     func validateMarkdownPreviewCommand(_ menuItem: NSMenuItem) -> Bool? {
         switch menuItem.action {
         case #selector(cycleMarkdownPreview(_:)):
+            return isMarkdown && !isWriting
+        case #selector(exportMarkdownPDF(_:)):
             return isMarkdown
-        case #selector(exportMarkdownPDF(_:)), #selector(formatMarkdownTables(_:)):
-            return isMarkdown
+        case #selector(formatMarkdownTables(_:)):
+            return isMarkdown && textView.isEditable
         case #selector(changeMarkdownPreviewMode(_:)):
             menuItem.state = isMarkdown && MarkdownPreviewMode.allCases.firstIndex(of: previewMode) == menuItem.tag ? .on : .off
-            return isMarkdown
+            return isMarkdown && !isWriting
         default:
             return nil
         }
@@ -102,6 +104,7 @@ extension EditorViewController: NSSplitViewDelegate {
                 markdownPreview = nil
             }
             showEditorPane(true)
+            updateOutlineRing()
             if view.window?.firstResponder !== textView { view.window?.makeFirstResponder(textView) }
             return
         }
@@ -113,7 +116,9 @@ extension EditorViewController: NSSplitViewDelegate {
             preview = MarkdownPreviewController()
             preview.documentURL = document.fileURL
             preview.onScroll = { [weak self] line, atTop, atBottom in
-                guard let self, self.effectivePreviewMode == .split else { return }
+                guard let self else { return }
+                self.previewDidScroll(line: line, atBottom: atBottom)
+                guard self.effectivePreviewMode == .split else { return }
                 self.scrollEditor(toLine: line, atTop: atTop, atBottom: atBottom)
             }
             preview.onContentUpdate = { [weak self] in
@@ -121,6 +126,7 @@ extension EditorViewController: NSSplitViewDelegate {
                 self.syncPreviewToEditor()
             }
             preview.onOpenMarkdown = { [weak self] url in self?.openLinkedDocument(url) }
+            preview.onOpenWikiLink = { [weak self] target, heading in self?.openWikiLink(target: target, heading: heading) }
             preview.onExportPDF = { [weak self] in self?.exportMarkdownPDF(nil) }
             markdownPreview = preview
             splitView.addArrangedSubview(preview.view)
@@ -129,6 +135,8 @@ extension EditorViewController: NSSplitViewDelegate {
         }
         let wasHidden = scrollView.superview == nil
         showEditorPane(mode != .preview)
+        previewPosition = nil
+        updateOutlineRing()
         if mode == .split, wasHidden { needsPreviewDividerPosition = true }
         view.needsLayout = true
         applyPreviewDividerPositionIfNeeded()
@@ -159,11 +167,13 @@ extension EditorViewController: NSSplitViewDelegate {
         splitView.setPosition((splitView.bounds.width * EditorSettings.shared.markdownPreviewSplit).rounded(), ofDividerAt: 0)
     }
 
-    private func openLinkedDocument(_ url: URL) {
-        if let project = view.window?.windowController as? ProjectWindowController {
+    /// 打开链接到的文件；reveal 在文档打开后执行
+    func openLinkedDocument(_ url: URL, then reveal: ((Document) -> Void)? = nil) {
+        if let project = view.window?.windowController as? ProjectWindowController, reveal == nil {
             project.openFile(url)
         } else {
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { document, _, error in
+                if let document = document as? Document { reveal?(document) }
                 if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
             }
         }

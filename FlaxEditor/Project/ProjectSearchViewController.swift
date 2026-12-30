@@ -418,6 +418,7 @@ final class ProjectSearchViewController: NSViewController, NSOutlineViewDataSour
     private func replace(paths: [String], regex: NSRegularExpression, template: ReplacementTemplate,
                          filter: (String) -> (only: Set<NSRange>?, excluding: Set<NSRange>)) {
         guard let project else { return }
+        guard !EditorSettings.shared.isReadOnly else { return NSSound.beep() }
         let root = project.rootURL
         var replaced = 0, changedFiles = 0
         var applied: [String: [(range: NSRange, string: String)]] = [:]

@@ -48,6 +48,7 @@ final class Document: NSDocument {
 
     override init() {
         super.init()
+        undoManager = LockableUndoManager()
         textStorage.delegate = WideGlyphFontFixer.shared
         // 新文档用设置里的默认编码和换行符；打开的文件随后按内容识别
         fileEncoding = EditorSettings.shared.newDocumentEncoding
@@ -78,6 +79,7 @@ final class Document: NSDocument {
     private func fileURLDidChange(from oldValue: URL?, to fileURL: URL?) {
         if fileURL?.lastPathComponent != oldValue?.lastPathComponent { detectSyntax() }
         if fileURL != oldValue {
+            if let oldValue, let fileURL { SnapshotStore.fileDidMove(from: oldValue, to: fileURL) }
             refreshConventions()
             NotificationCenter.default.post(name: .documentFileURLDidChange, object: self,
                                             userInfo: oldValue.map { ["old": $0] } ?? [:])
@@ -194,6 +196,9 @@ final class Document: NSDocument {
         if item.action == #selector(showInFinder(_:)) { return fileURL != nil }
         return super.validateUserInterfaceItem(item)
     }
+
+    /// 专注写作时，提示和保存面板显示在写作窗口上
+    override var windowForSheet: NSWindow? { WritingWindowController.window(for: self) ?? super.windowForSheet }
 
     override func close() {
         flushFormatting()
@@ -368,7 +373,7 @@ final class Document: NSDocument {
 
     /// 文本 › 立即格式化
     func formatNow() {
-        guard formatting == nil, let url = fileURL, let command = formatCommand(for: syntax) else { return NSSound.beep() }
+        guard !EditorSettings.shared.isReadOnly, formatting == nil, let url = fileURL, let command = formatCommand(for: syntax) else { return NSSound.beep() }
         formattingProblem = nil
         runFormatter(command, file: url, isSaving: false) { [weak self] result in
             guard let self, let result else { return }
@@ -523,7 +528,7 @@ final class Document: NSDocument {
             return performSave(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
         }
         flushFormatting()
-        let formats = formatsNextSave && EditorSettings.shared.formatsOnSave
+        let formats = formatsNextSave && !EditorSettings.shared.isReadOnly && EditorSettings.shared.formatsOnSave
         formatsNextSave = false
         formattingProblem = nil
 
@@ -554,7 +559,7 @@ final class Document: NSDocument {
             config = EditorConfigStore.shared.resolve(url).properties
         }
         let markdown = syntax(savingTo: url)?.name == "Markdown"
-        let target = config.endOfLine.map(LineEnding.init) ?? lineEnding
+        let target = EditorSettings.shared.isReadOnly ? lineEnding : config.endOfLine.map(LineEnding.init) ?? lineEnding
         if !formatting.isEmpty || target != lineEnding || !cleanupReplacements(config, isMarkdown: markdown).isEmpty {
             asOneUndoStep {
                 if !formatting.isEmpty { applyKeepingPosition(formatting, actionName: String(localized: "Formatting")) }
@@ -602,6 +607,7 @@ final class Document: NSDocument {
             if error == nil, let self, saveOperation != .autosaveElsewhereOperation {
                 self.changedOnDisk = false
                 self.diskDigest = self.writingDigest
+                if saveOperation != .saveToOperation { SnapshotStore.documentDidSave(self) }
             }
             self?.writingDigest = nil
             // 写出的文件换行符已统一，编码也按当前设置写出
@@ -715,6 +721,7 @@ final class Document: NSDocument {
     /// 批量替换文本（文件夹替换用）：有编辑器时可撤销，否则直接改并标记为已修改
     func applyReplacements(_ items: [(range: NSRange, string: String)], actionName: String) {
         guard !items.isEmpty else { return }
+        guard !EditorSettings.shared.isReadOnly else { return NSSound.beep() }
         if let textView = textStorage.layoutManagers.lazy.compactMap(\.firstTextView).first {
             textView.replace(ranges: items.map(\.range), with: items.map(\.string), actionName: actionName)
         } else {
@@ -744,6 +751,7 @@ final class Document: NSDocument {
     /// 删除行尾空白、补文末换行：.editorconfig 写了的以它为准，没写的按设置
     private func cleanupReplacements(_ config: EditorConfigProperties, isMarkdown: Bool) -> [TextReplacement] {
         let settings = EditorSettings.shared
+        guard !settings.isReadOnly else { return [] }
         return SaveCleanup.replacements(in: textStorage.string as NSString,
                                         trimTrailingWhitespace: config.trimTrailingWhitespace ?? settings.trimsTrailingWhitespaceOnSave,
                                         ensureFinalNewline: config.insertFinalNewline ?? settings.ensuresFinalNewlineOnSave,

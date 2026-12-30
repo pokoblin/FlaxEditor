@@ -14,6 +14,8 @@ final class CompletionController: NSObject {
     /// 弹出时的单词开头位置；光标离开这个单词就关闭
     private var wordStart: Int?
     private var matches: [CompletionMatch] = []
+    /// 正在补全 [[文件名]]（而不是单词）
+    private var isWikiLink = false
     private var snippetsByName: [String: Snippet] = [:]
     /// 候选（不含过滤），同一单词开头内复用
     /// 上次收集的候选（已按当时的查询粗筛过）：同一个单词里继续输入、查询只变长时直接接着用
@@ -61,6 +63,7 @@ final class CompletionController: NSObject {
             refresh(manual: false)
             return
         }
+        if settings.completionEnabled, wikiPrefix() != nil { return refresh(manual: false) }
         guard settings.completionEnabled, text.utf16.count == 1, let c = text.utf16.first,
               rule.isWordCharacter(c) else { return }
         schedule()
@@ -73,6 +76,10 @@ final class CompletionController: NSObject {
 
     /// 选区变了：离开了正在补全的单词就关闭
     func selectionDidChange() {
+        if isWikiLink {
+            if isVisible, wikiPrefix()?.location != wordStart { close() }
+            return
+        }
         guard isVisible || pending != nil, let textView, let start = wordStart ?? currentPrefix()?.location else { return }
         let caret = textView.selectedRange()
         let prefix = rule.prefixRange(before: caret.location, in: textView.text)
@@ -116,6 +123,7 @@ final class CompletionController: NSObject {
     func close() {
         cancelPending()
         wordStart = nil
+        isWikiLink = false
         matches = []
         cachedCandidates = nil
         popup.hide()
@@ -151,7 +159,49 @@ final class CompletionController: NSObject {
         return rule.prefixRange(before: caret.location, in: textView.text)
     }
 
+    // MARK: [[文件名]]
+
+    /// 光标前没写完的 [[ 后面已输入的部分
+    private func wikiPrefix() -> NSRange? {
+        guard let editor, editor.isMarkdown, let textView, textView.isEditable, textView.multiSelections == nil else { return nil }
+        let caret = textView.selectedRange()
+        guard caret.length == 0 else { return nil }
+        return WikiLink.completionRange(in: textView.text, at: caret.location)
+    }
+
+    private func refreshWikiLinks() {
+        guard let editor else { return close() }
+        editor.wikiFiles { [weak self] files, source in
+            // 列文件是异步的：回来时按当时的光标重新取
+            guard let self, let textView = self.textView, textView.window != nil, !textView.hasMarkedText(),
+                  let prefix = self.wikiPrefix() else { self?.close(); return }
+            let query = textView.text.substring(with: prefix)
+            let found = WikiLink.completions(query: query, files: files, from: source)
+            guard !found.isEmpty else { return self.close() }
+            self.matches = found
+            self.isWikiLink = true
+            self.wordStart = prefix.location
+            self.popup.show(found, theme: self.settings.theme, font: self.settings.font, for: textView, at: prefix)
+        }
+    }
+
+    /// 写入文件名，补上（或跳过已有的）右方括号
+    private func acceptWikiLink(_ index: Int) {
+        guard matches.indices.contains(index), let textView, let prefix = wikiPrefix() else { return close() }
+        let name = matches[index].candidate.text
+        close()
+        let text = textView.text
+        var end = NSMaxRange(prefix)
+        while end < text.length, end < NSMaxRange(prefix) + 2, text.character(at: end) == 0x5D { end += 1 }
+        let range = NSRange(location: prefix.location, length: end - prefix.location)
+        let piece = MultiCursor.Piece(range: range, string: name + "]]", selection: NSRange(location: (name as NSString).length + 2, length: 0))
+        guard let edit = MultiCursor.makeEdit(pieces: [piece]) else { return }
+        textView.applyEdit(edit, actionName: String(localized: "Completion"))
+    }
+
     private func refresh(manual: Bool) {
+        if wikiPrefix() != nil { return refreshWikiLinks() }
+        if isWikiLink { return close() }
         let refreshStart = CFAbsoluteTimeGetCurrent()
         guard let editor, let textView, textView.window != nil, !textView.hasMarkedText() else { return close() }
         let selections = textView.cursorSelections
@@ -276,6 +326,7 @@ final class CompletionController: NSObject {
     // MARK: 确认
 
     private func accept(_ index: Int) {
+        if isWikiLink { return acceptWikiLink(index) }
         guard matches.indices.contains(index), let textView, let prefix = currentPrefix() else { return close() }
         let candidate = matches[index].candidate
         Self.usage.record(candidate.text)
@@ -543,7 +594,7 @@ final class CompletionRowView: NSView {
     }
 }
 
-private extension NSTextView {
+extension NSTextView {
     /// 直接读文本存储里的字符串，不经 `string`（大文件时每次都会复制一份）
     var text: NSString { textStorage?.mutableString ?? (string as NSString) }
 }

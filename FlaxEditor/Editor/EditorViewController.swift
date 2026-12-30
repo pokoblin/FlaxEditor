@@ -78,8 +78,15 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     var statisticsWork: DispatchWorkItem?
     let statisticsCounter = AtomicCounter()
 
-    init(document: Document) {
+    /// 专注写作窗口里的编辑器：只有正文，没有状态栏、行号和预览
+    let isWriting: Bool
+    /// 仅预览时读到的位置（字符）
+    var previewPosition: Int?
+    private(set) lazy var outlineCard = OutlineCardController { [weak self] item in self?.jumpToHeading(item) }
+
+    init(document: Document, isWriting: Bool = false) {
         self.document = document
+        self.isWriting = isWriting
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -182,12 +189,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         statusBar.encodingPopup.action = #selector(changeEncoding(_:))
         statusBar.statisticsButton.target = self
         statusBar.statisticsButton.action = #selector(cycleStatisticsMetric(_:))
+        statusBar.readOnlyButton.action = #selector(AppDelegate.toggleReadOnly(_:))
+        setUpOutlineRing()
         statusBar.previewModeControl.target = self
         statusBar.previewModeControl.action = #selector(changeMarkdownPreviewMode(_:))
 
         // 根视图：提示条 / 编辑区 / 状态栏
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 860, height: 620))
-        for subview in [noticeBar, splitView, statusBar] as [NSView] {
+        for subview in (isWriting ? [noticeBar, splitView] : [noticeBar, splitView, statusBar]) as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
             NSLayoutConstraint.activate([
@@ -198,8 +207,8 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         NSLayoutConstraint.activate([
             noticeBar.topAnchor.constraint(equalTo: root.topAnchor),
             splitView.topAnchor.constraint(equalTo: noticeBar.bottomAnchor),
-            splitView.bottomAnchor.constraint(equalTo: statusBar.topAnchor),
-            statusBar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            splitView.bottomAnchor.constraint(equalTo: isWriting ? root.bottomAnchor : statusBar.topAnchor),
+            (isWriting ? splitView : statusBar).bottomAnchor.constraint(equalTo: root.bottomAnchor),
             splitView.heightAnchor.constraint(greaterThanOrEqualToConstant: 60),
         ])
         view = root
@@ -228,6 +237,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         highlighter.onOutlineChange = { [weak self] items in
             guard let self, items != self.outline else { return }
             self.outline = items
+            self.updateOutlineRing()
             NotificationCenter.default.post(name: .editorOutlineDidChange, object: self)
         }
         highlighter.onFoldRegionsChange = { [weak self] regions in
@@ -264,6 +274,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     override func viewDidLayout() {
         super.viewDidLayout()
         applyPreviewDividerPositionIfNeeded()
+        if isWriting { updateWritingLayout() }
     }
 
     override func viewWillAppear() {
@@ -321,6 +332,15 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         let length = document.textStorage.length
         let location = min(range.location, length)
         let target = NSRange(location: location, length: min(range.length, length - location))
+        // 仅预览时编辑区不在窗口里：滚动预览
+        if effectivePreviewMode == .preview, let markdownPreview {
+            textView.setSelectedRange(target)
+            let line = Double(lineIndex.line(at: location))
+            markdownPreview.scroll(toLine: line, atBottom: false)
+            // 程序滚动时预览不会报来位置
+            previewDidScroll(line: line, atBottom: false)
+            return
+        }
         view.window?.makeFirstResponder(textView)
         folding.reveal(target)
         textView.setSelectedRange(target)
@@ -379,7 +399,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         lineNumberView.backgroundColor = theme.background
         lineNumberView.showsGitColumn = settings.showsGitChanges
         lineNumberView.gitColors = (theme.gitAdded, theme.gitModified, theme.gitDeleted)
-        scrollView.rulersVisible = settings.showsLineNumbers
+        scrollView.rulersVisible = settings.showsLineNumbers && !isWriting
+        textView.isEditable = !settings.isReadOnly
+        statusBar.readOnlyButton.isHidden = !settings.isReadOnly
 
         folding.lineHeightMultiple = CGFloat(settings.lineHeight)
         if let layoutManager = textView.layoutManager as? EditorLayoutManager {
@@ -391,13 +413,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         folding.hiddenCharacterWidth = max(4, (font.pointSize * 0.5).rounded())
         folding.marksHiddenCharacters = settings.marksHiddenCharacters
 
-        setWrapsLines(settings.wrapsLines)
+        setWrapsLines(settings.wrapsLines || isWriting)
+        if isWriting { applyWritingSettings() }
         highlighter?.colors = theme.syntaxColors
         highlighter?.tabWidth = tabWidth
         if isFindActive { scheduleFindRefresh() }
     }
 
-    private func setWrapsLines(_ wraps: Bool) {
+    func setWrapsLines(_ wraps: Bool) {
         guard let container = textView.textContainer else { return }
         let huge = CGFloat.greatestFiniteMagnitude
         if wraps {
@@ -569,6 +592,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         DispatchQueue.main.async { [weak self] in
             self?.updateStatus()
             self?.updateStickyScroll()
+            self?.updateOutlineRing()
         }
     }
 
@@ -580,13 +604,14 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         if (isFindActive && !needsFindRefresh) || !batchHighlights.isEmpty { applyFindHighlights() }
         if markdownPreview != nil, !isScrollingFromPreview { schedulePreviewSync() }
         updateStickyScroll()
+        updateOutlineRing()
         invalidateRestoration()
     }
 
     // MARK: 粘性滚动
 
     func updateStickyScroll() {
-        stickyScroll?.update(blocks: stickyBlocks, lineIndex: lineIndex, enabled: settings.showsStickyScroll)
+        stickyScroll?.update(blocks: stickyBlocks, lineIndex: lineIndex, enabled: settings.showsStickyScroll && !isWriting)
     }
 
     /// 点了顶部固定的一行：滚到那一行（它上面的各层仍固定着），光标放到行内容开头
@@ -619,6 +644,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
         selectionInstances.selectionDidChange()
         lineNumberView.needsDisplay = true
         updateStatus()
+        if isWriting { writingSelectionDidChange() }
         if settings.showsStatistics { scheduleStatistics() }
         NotificationCenter.default.post(name: .editorSelectionDidChange, object: self)
     }
@@ -715,6 +741,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
 
     @objc func changeLineEnding(_ sender: Any?) {
         guard let tag = Self.tag(of: sender), let ending = LineEnding(tag: tag) else { return }
+        guard !settings.isReadOnly else {
+            NSSound.beep()
+            return updateStatus()
+        }
         document.setLineEnding(ending)
     }
 
@@ -753,6 +783,10 @@ final class EditorViewController: NSViewController, NSTextViewDelegate, NSMenuIt
     }
 
     private func convertEncoding(to target: FileEncoding) {
+        guard !settings.isReadOnly else {
+            NSSound.beep()
+            return updateStatus()
+        }
         if target.encode(document.textStorage.string) == nil {
             let alert = NSAlert()
             alert.messageText = String(localized: "Some characters can’t be represented in \(target.name)")
@@ -1078,6 +1112,7 @@ extension EditorViewController {
 
     /// 替换当前选中的匹配。选区不是匹配时只查找下一处。thenFind：替换后接着选中下一处
     func replaceCurrentMatch(thenFind: Bool) -> Bool {
+        guard textView.isEditable else { return false }
         refreshFindMatchesIfNeeded()
         let string = document.textStorage.string
         let selection = textView.selectedRange()
@@ -1096,6 +1131,7 @@ extension EditorViewController {
 
     /// 全部替换（一步撤销），返回替换数
     func replaceAllMatches() -> Int {
+        guard textView.isEditable else { return 0 }
         refreshFindMatches()
         let string = document.textStorage.string
         // 零宽匹配是在那里插入（如 ^ 给每行加前缀）；插入空串的跳过
@@ -1144,8 +1180,8 @@ extension EditorViewController {
 extension EditorViewController {
     /// 分屏副栏显示的是别的文档时，保存、打印、版本等文档命令交给这一栏的文档，而不是窗口的文档
     override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
-        if let windowDocument = view.window?.windowController?.document as? Document, windowDocument !== document,
-           document.responds(to: action) {
+        // 专注写作窗口不属于任何文档，也走这里
+        if view.window?.windowController?.document as? Document !== document, document.responds(to: action) {
             return document
         }
         return super.supplementalTarget(forAction: action, sender: sender)
@@ -1153,8 +1189,11 @@ extension EditorViewController {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(toggleWritingMode(_:)):
+            menuItem.state = isWriting ? .on : .off
         case #selector(changeLineEnding(_:)):
             menuItem.state = menuItem.tag == document.lineEnding.tag ? .on : .off
+            return !settings.isReadOnly
         case #selector(changeEncoding(_:)):
             menuItem.state = menuItem.tag == document.fileEncoding.presetTag ? .on : .off
         case #selector(changeSyntax(_:)):
@@ -1164,8 +1203,10 @@ extension EditorViewController {
         case #selector(compareWithSaved(_:)), #selector(showVersionHistory(_:)):
             return document.fileURL != nil
         case #selector(nextGitChange(_:)), #selector(previousGitChange(_:)), #selector(showGitChangeAtCursor(_:)),
-             #selector(revertGitChange(_:)), #selector(compareWithLastCommit(_:)), #selector(revertFileToLastCommit(_:)):
+             #selector(compareWithLastCommit(_:)):
             return document.fileURL != nil && GitRepository.executable != nil
+        case #selector(revertGitChange(_:)), #selector(revertFileToLastCommit(_:)):
+            return textView.isEditable && document.fileURL != nil && GitRepository.executable != nil
         case #selector(useSelectionForFind(_:)), #selector(useSelectionForReplace(_:)):
             return textView.selectedRange().length > 0
         default:
@@ -1173,6 +1214,8 @@ extension EditorViewController {
             if let valid = validateBatchCommand(menuItem) { return valid }
             if let valid = validateFoldingCommand(menuItem) { return valid }
             if let valid = validateMarkdownPreviewCommand(menuItem) { return valid }
+            if let valid = validateMarkdownFormatCommand(menuItem) { return valid }
+            if let valid = validateReadOnlyCommand(menuItem) { return valid }
         }
         return true
     }
